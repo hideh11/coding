@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MoriJSON · 일본어 JSON 번역기</title>
+    <link rel="icon" href="/mori.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/ui.js" defer></script>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
+      <symbol id="folder" viewBox="0 0 24 24">
+        <path
+          d="M3 18V6a2 2 0 0 1 2-2h5l2.5 3H19a2 2 0 0 1 2 2v2M3 18l2.8-7h16L19 20H5a2 2 0 0 1-2-2Z"
+        />
+      </symbol>
+      <symbol id="lens" viewBox="0 0 24 24">
+        <circle cx="10" cy="10" r="6.8" />
+        <path d="m15 15 6 6" />
+      </symbol>
+      <symbol id="exit" viewBox="0 0 24 24"><path d="M12 2v9M6 5a9 9 0 1 0 12 0" /></symbol>
+      <symbol id="globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5" />
+        <ellipse cx="12" cy="12" rx="4" ry="9.5" />
+        <path d="M3 12h18" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6" /></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m4 13 5 5L20 6" /></symbol>
+      <symbol id="shield" viewBox="0 0 24 24">
+        <path d="M12 2c3 2 7 3 9 3 0 10-1 13-9 17C4 18 3 15 3 5c2 0 6-1 9-3Z" />
+        <path d="m8 12 3 3 5-6" />
+      </symbol>
+    </svg>
+    <header>
+      <div class="wrap nav">
+        <div class="brand"><img width="36" height="36" src="/mori.svg" alt="" />MoriJSON</div>
+        <div class="navTools">
+          <span id="online" class="live">이 PC에서 실행 중</span
+          ><button id="quit" class="plain">
+            <svg><use href="#exit" /></svg>종료
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap" id="main">
+      <div class="intro">
+        <div>
+          <h1>JSON 폴더 번역</h1>
+          <p>폴더 안의 일본어 문구를 찾아 한국어로 번역합니다.</p>
+        </div>
+        <div class="langs">
+          <span lang="ja">日本語</span><svg><use href="#arrow" /></svg><span>한국어</span>
+        </div>
+      </div>
+      <div class="grid">
+        <section class="panel config">
+          <h2><b>1</b> 번역 설정</h2>
+          <fieldset id="inputs">
+            <label for="path">원본 경로</label>
+            <div class="row">
+              <input
+                type="text"
+                id="path"
+                placeholder="폴더 또는 JSON 파일 경로 붙여넣기"
+                spellcheck="false"
+                autocomplete="off"
+              />
+            </div>
+            <div class="row pickers">
+              <button id="pick">
+                <svg><use href="#folder" /></svg>폴더 선택
+              </button>
+              <button id="pickFile">
+                <svg viewBox="0 0 24 24"><path d="M14 3H5v18h14V8Zm0 0v5h5M9 13h6m-6 4h4" /></svg>JSON
+                파일 선택
+              </button>
+            </div>
+            <p class="hint">폴더 선택 창에는 폴더만 보입니다. 선택하면 자동으로 검사합니다.</p>
+            <p id="pickHelp" hidden>선택 창이 보이지 않으면 Alt + Tab으로 전환하세요.</p>
+            <div class="checks">
+              <label><input id="recursive" type="checkbox" checked />하위 폴더 포함</label>
+              <label><input id="kanji" type="checkbox" checked />한자만 있는 문구 포함</label>
+            </div>
+            <p class="hint" id="kanjiHint">‘設定’ 같은 단어와 중국어 문구도 선택될 수 있습니다.</p>
+            <div class="group">
+              <label for="skip">제외할 키 <span>선택 사항</span></label>
+              <input
+                type="text"
+                id="skip"
+                placeholder="예) id, path, script"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <p class="hint">쉼표로 구분하세요. 해당 키 아래의 값은 모두 유지합니다.</p>
+            </div>
+            <div class="group">
+              <label for="engine">번역 서비스</label>
+              <select id="engine">
+                <option value="local" disabled>브라우저 내장 번역 · 지원 확인 중</option>
+                <option value="web" selected>Google 웹 번역 · 키 없이 사용</option>
+                <option value="cloud">Google Cloud Translation · API 키</option>
+              </select>
+              <p class="hint" id="engineHint">
+                비공식 연결로, 요청이 많으면 일시적으로 제한될 수 있습니다.
+              </p>
+              <div id="keyField" hidden>
+                <label for="key">Google Cloud API 키</label
+                ><input
+                  type="password"
+                  id="key"
+                  placeholder="번역을 시작할 때 필요합니다"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </div>
+            </div>
+            <button id="scan" class="wide">
+              <svg><use href="#lens" /></svg>경로 검사
+            </button>
+          </fieldset>
+          <p class="footnote">
+            <svg><use href="#shield" /></svg>검사할 때는 Google에 문구를 전송하지 않습니다.
+          </p>
+        </section>
+        <section class="panel results">
+          <div class="heading">
+            <h2><b>2</b> 검사 결과와 번역</h2>
+            <span id="phase" role="status">검사 전</span>
+          </div>
+          <div class="stats">
+            <div><span>JSON 파일</span><strong id="files">–</strong></div>
+            <div><span>번역할 값</span><strong id="values">–</strong></div>
+            <div><span>중복 제외 문구</span><strong id="unique">–</strong></div>
+          </div>
+          <div id="scope" hidden>
+            <p id="scopePath"></p>
+            <div class="summaryLine">
+              <span id="scopeDetail"></span><button id="showFiles" class="plain">파일 목록 보기</button>
+            </div>
+            <p id="skipHint" hidden></p>
+            <button id="include" class="plain" hidden>하위 폴더까지 다시 검사</button>
+          </div>
+          <div id="empty">
+            <svg viewBox="0 0 224 122" class="art" aria-hidden="true">
+              <ellipse cx="111" cy="106" rx="91" ry="9" fill="#edf2ed" />
+              <path
+                d="m31 88-5-58q-1-7 7-7h34l13 11h60q7 0 6 7l-5 56z"
+                fill="#cbdcd0"
+                stroke="#779184"
+                stroke-width="1.6"
+              />
+              <g transform="rotate(-8 87 56)">
+                <rect
+                  x="46"
+                  y="14"
+                  width="77"
+                  height="82"
+                  rx="7"
+                  fill="#fffdf7"
+                  stroke="#8ba495"
+                  stroke-width="1.6"
+                />
+                <text x="61" y="50" fill="#50725e" font-size="27" font-weight="700">あ</text>
+                <path d="M95 34h15M95 43h11" stroke="#b9c8bd" stroke-width="3" stroke-linecap="round" />
+              </g>
+              <path
+                d="M29 53h120q6 0 5 7l-8 38q-1 6-9 6H43q-7 0-9-6L23 60q-2-7 6-7Z"
+                fill="#dcecdf"
+                stroke="#779184"
+                stroke-width="1.6"
+              />
+              <text x="60" y="86" font-family="monospace" font-size="25" fill="#6a927b">{ }</text>
+              <g transform="rotate(9 159 62)">
+                <rect
+                  x="124"
+                  y="29"
+                  width="66"
+                  height="78"
+                  rx="7"
+                  fill="#fff"
+                  stroke="#62907b"
+                  stroke-width="1.6"
+                />
+                <text x="146" y="68" fill="#326950" font-size="24" font-weight="700">한</text>
+                <path d="M138 82h38m-38 9h25" stroke="#c4dacd" stroke-width="3" stroke-linecap="round" />
+              </g>
+              <path d="m187 8 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#f4b375" />
+              <circle cx="205" cy="36" r="3" fill="#e5a663" />
+            </svg>
+            <h3 id="emptyTitle">폴더나 JSON 파일을 선택하세요</h3>
+            <p id="emptyText">번역할 문구와 예상 전송 글자 수를 확인할 수 있습니다.</p>
+          </div>
+          <div id="activity" hidden>
+            <div class="barlabel"><strong id="status"></strong><span id="percent"></span></div>
+            <progress id="bar" max="100"></progress>
+            <div id="current"></div>
+          </div>
+          <div id="samples" hidden>
+            <div class="barlabel">
+              <h3 id="sampleTitle">문구 미리보기</h3>
+              <span id="chars"></span>
+            </div>
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>일본어 원문</th>
+                    <th>한국어 번역</th>
+                  </tr>
+                </thead>
+                <tbody id="rows"></tbody>
+              </table>
+            </div>
+          </div>
+          <details id="issues" hidden>
+            <summary id="issueTitle"></summary>
+            <ul id="issueList"></ul>
+          </details>
+          <p id="message" hidden role="alert"></p>
+          <div id="output" hidden>
+            <strong>저장 위치</strong>
+            <p id="outPath"></p>
+          </div>
+          <div class="bottom">
+            <div id="notice">
+              <svg><use href="#globe" /></svg
+              ><span id="privacy"
+                >번역을 시작하면 선택된 문구가 Google로 전송됩니다. 민감한 정보가 있는 키는 미리
+                제외하세요.</span
+              >
+            </div>
+            <button class="wide primary" id="start" disabled>
+              <span id="startText">한국어로 번역</span><svg><use href="#arrow" /></svg>
+            </button>
+            <button class="wide warning" id="stop" hidden>작업 중지</button>
+            <button class="wide primary" id="open" hidden>
+              <svg><use href="#folder" /></svg>결과 폴더 열기
+            </button>
+          </div>
+        </section>
+      </div>
+      <div class="footer">
+        <p>원본은 그대로 두고 옆에 <code>원본이름_ko_날짜_시간</code> 폴더를 만듭니다.</p>
+        <span>v1.1.0</span>
+      </div>
+    </main>
+    <dialog id="fileDialog" aria-labelledby="fileTitle">
+      <div class="heading">
+        <h2 id="fileTitle">검사한 파일과 제외 사유</h2>
+        <button id="closeFiles" class="plain">닫기</button>
+      </div>
+      <p id="listPath"></p>
+      <div class="row filters">
+        <input
+          type="text"
+          id="search"
+          autocomplete="off"
+          placeholder="파일명 또는 하위 경로 검색"
+          aria-label="경로 검색"
+        />
+        <select id="kind" aria-label="검사 결과 필터">
+          <option value="all">전체 항목</option>
+          <option value="json">발견한 JSON</option>
+          <option value="match">번역할 값 있음</option>
+          <option value="empty">번역할 값 없음</option>
+          <option value="error">파일 오류</option>
+          <option value="skipped">제외한 경로</option>
+        </select>
+      </div>
+      <div class="scroll records">
+        <table>
+          <thead>
+            <tr>
+              <th>상대 경로</th>
+              <th>검사 결과</th>
+            </tr>
+          </thead>
+          <tbody id="fileRows"></tbody>
+        </table>
+      </div>
+      <div class="summaryLine">
+        <span id="fileTotal" role="status"></span>
+        <div class="row">
+          <button class="plain" id="previous">이전</button
+          ><button class="plain" id="nextPage">다음</button>
+        </div>
+      </div>
+      <p class="hint">
+        목록에는 JSON과 검사에서 제외된 경로가 표시됩니다. 일반 이미지나 문서는 표시하지 않습니다.
+      </p>
+    </dialog>
+  </body>
+</html>

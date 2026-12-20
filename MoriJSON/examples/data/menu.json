@@ -1,0 +1,9 @@
+{
+  "title": "メインメニュー",
+  "commands": ["新しいゲーム", "つづきから", "設定", "終了"],
+  "greeting": "こんにちは",
+  "image": "images/背景.png",
+  "id": "主人公",
+  "enabled": true,
+  "version": 1.0
+}
