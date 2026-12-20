@@ -105,17 +105,39 @@ func TestLocalFailureAndBadData(t *testing.T) {
 		if err := b.reply(id, nil, true); err != nil {
 			t.Fatal(err)
 		}
-		if got := <-done; got.err == nil || got.texts != nil {
+		if got := <-done; got.err == nil || errors.Is(got.err, errBadTranslation) || got.texts != nil {
 			t.Fatal(got)
 		}
-		for _, bad := range [][]string{nil, {"하나", "둘"}, {" "}, {"줄\n바꿈"}, {"줄\u2028바꿈"}, {"\x00"}, {"\xff"}, {"\ufffd"}, {strings.Repeat("a", 8193)}} {
+		for _, bad := range [][]string{nil, {"하나", "둘"}} {
 			id, done := startLocalTest(t, b, t.Context(), "日本語")
-			if err := b.reply(id, bad, false); err == nil {
-				t.Fatal("accepted invalid data")
+			if err := b.reply(id, bad, false); err != nil {
+				t.Fatal("failed to acknowledge ticket", err)
 			}
-			if got := <-done; got.err == nil || got.texts != nil {
+			if got := <-done; !errors.Is(got.err, errBadTranslation) || got.texts != nil {
 				t.Fatal(got)
 			}
+		}
+	})
+}
+
+func TestLocalPreservesValidNeighbours(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := newLocalBridge()
+		for _, bad := range []string{"", " ", "줄\n바꿈", "줄\u2028바꿈", "\x00", "\xff", "\ufffd", strings.Repeat("a", 8193)} {
+			id, done := startLocalTest(t, b, t.Context(), "はい", "日本語", "いいえ")
+			if err := b.reply(id, []string{" 네 ", bad, "아니요"}, false); err != nil {
+				t.Fatal(err)
+			}
+			if got := <-done; got.err != nil || !slices.Equal(got.texts, []string{"네", "", "아니요"}) {
+				t.Fatal(got)
+			}
+		}
+		id, done := startLocalTest(t, b, t.Context(), "日本語")
+		if err := b.reply(id, []string{""}, false); err != nil {
+			t.Fatal(err)
+		}
+		if got := <-done; got.err != nil || !slices.Equal(got.texts, []string{""}) {
+			t.Fatal(got)
 		}
 	})
 }

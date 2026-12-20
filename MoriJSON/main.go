@@ -87,6 +87,10 @@ func (a *app) worker(ctx context.Context, c command, fn translateFunc, work *pla
 		if p.Unique > 0 {
 			a.state.ID = rand.Text()
 		}
+	case p.Untranslated > 0:
+		// Keep the successful cache and allow a new pass for failures only.
+		a.state.Phase = "partial"
+		a.state.ID = rand.Text()
 	default:
 		a.state.Phase = "done"
 		a.state.ID = ""
@@ -169,7 +173,7 @@ func (a *app) handle(c command) (any, error) {
 					return nil, err
 				}
 			}
-			a.state.Progress = a.work.scan.clone()
+			a.state.Progress = a.work.startProgress()
 			a.state.Phase = "translate"
 			a.state.Message = ""
 		}
@@ -231,8 +235,10 @@ func (a *app) handler(host, token string) http.Handler {
 			return
 		}
 		var c command
-		body, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 64*1024))
-		if e != nil || json.Unmarshal(body, &c) != nil {
+		// Eight 8192-byte results, including JSON string escaping and
+		// command metadata, can exceed the ordinary command limit.
+		body, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 192*1024))
+		if e != nil || json.Unmarshal(body, &c) != nil || (len(body) > 64*1024 && c.Action != "reply") {
 			http.Error(w, "입력값이 올바르지 않거나 너무 깁니다.", 400)
 			return
 		}

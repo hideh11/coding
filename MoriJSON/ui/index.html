@@ -193,8 +193,9 @@
           </div>
           <div id="activity" hidden>
             <div class="barlabel"><strong id="status"></strong><span id="percent"></span></div>
-            <progress id="bar" max="100"></progress>
+            <progress id="bar" max="100" aria-labelledby="status"></progress>
             <div id="current"></div>
+            <p id="tally" hidden></p>
           </div>
           <div id="samples" hidden>
             <div class="barlabel">
@@ -212,6 +213,14 @@
                 <tbody id="rows"></tbody>
               </table>
             </div>
+          </div>
+          <div id="failure" hidden>
+            <strong id="failureSummary" role="status"></strong>
+            <details id="failureDetails">
+              <summary id="failureTitle"></summary>
+              <ul id="failureList"></ul>
+            </details>
+            <p id="retryHint"></p>
           </div>
           <details id="issues" hidden>
             <summary id="issueTitle"></summary>
@@ -242,7 +251,7 @@
       </div>
       <div class="footer">
         <p>원본은 그대로 두고 옆에 <code>원본이름_ko_날짜_시간</code> 폴더를 만듭니다.</p>
-        <span>v1.1.0</span>
+        <span>v1.2.0</span>
       </div>
     </main>
     <dialog id="fileDialog" aria-labelledby="fileTitle">

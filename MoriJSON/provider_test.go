@@ -65,14 +65,48 @@ func TestGoogleCloudBatch(t *testing.T) {
 }
 
 func TestGoogleRejectsCorruptResponses(t *testing.T) {
-	for _, s := range []string{`null`, `[]`, `[[]]`, `[[[]]]`, `[[["안녕"],[null]]]`, `[[["안녕\n"]]]`, `[[["   "]]]`, `[[["\ud800"]]]`, `<html>`} {
-		if _, err := decodeGoogle([]byte(s), false, 1); err == nil {
+	for _, s := range []string{`null`, `[]`, `<html>`} {
+		if out, err := decodeGoogle([]byte(s), false, 1); !errors.Is(err, errBadTranslation) || out != nil {
 			t.Error("accepted", s)
 		}
 	}
-	for _, s := range []string{`{}`, `{"data":{"translations":[{"translatedText":"첫 번째"}]}}`, `{"data":{"translations":[{"translatedText":"첫 번째"},{}]}}`} {
-		if _, err := decodeGoogle([]byte(s), true, 2); err == nil {
+	for _, s := range []string{`[[]]`, `[[[]]]`, `[[["안녕"],[null]]]`, `[[["안녕\n"]]]`, `[[["   "]]]`, `[[["\ud800"]]]`} {
+		if out, err := decodeGoogle([]byte(s), false, 1); err != nil || !slices.Equal(out, []string{""}) {
+			t.Error("expected empty result slot", s, out, err)
+		}
+	}
+	for _, s := range []string{`{}`, `{"data":{"translations":[{"translatedText":"첫 번째"}]}}`} {
+		if out, err := decodeGoogle([]byte(s), true, 2); !errors.Is(err, errBadTranslation) || out != nil {
 			t.Error("accepted", s)
+		}
+	}
+}
+
+func TestGoogleCloudPreservesValidNeighbours(t *testing.T) {
+	for _, bad := range []string{`{}`, `null`, `42`, `{"translatedText":false}`, `{"translatedText":" "}`, `{"translatedText":"\u0000"}`, `{"translatedText":"\ud800"}`, `{"translatedText":"` + "\xff" + `"}`} {
+		calls := 0
+		p := googleProvider{cloud: true, client: &http.Client{Transport: googleRoundTrip(func(req *http.Request) (*http.Response, error) {
+			calls++
+			return googleReply(200, `{"data":{"translations":[{"translatedText":" 네 "},`+bad+`,{"translatedText":"아니요"}]}}`), nil
+		})}}
+		out, err := p.translate(t.Context(), []string{"はい", "日本語", "いいえ"})
+		if err != nil || calls != 1 || !slices.Equal(out, []string{"네", "", "아니요"}) {
+			t.Error("wrong result for", bad, out, err, calls)
+		}
+	}
+}
+
+func TestGoogleServiceFailureIsNotAPhraseFailure(t *testing.T) {
+	for _, res := range []*http.Response{
+		googleReply(200, " <html>maintenance</html>"),
+		googleReply(200, strings.Repeat("a", maxResponseBytes+1)),
+		googleReply(403, "Daily Limit Exceeded"),
+	} {
+		p := googleProvider{cloud: true, client: &http.Client{Transport: googleRoundTrip(func(*http.Request) (*http.Response, error) {
+			return res, nil
+		})}}
+		if out, err := p.translate(t.Context(), []string{"はい"}); err == nil || errors.Is(err, errBadTranslation) || out != nil {
+			t.Fatal("incorrectly classified service failure", out, err)
 		}
 	}
 }

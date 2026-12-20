@@ -5,11 +5,8 @@ import (
 	"crypto/rand"
 	"errors"
 	"slices"
-	"strings"
 	"sync"
 	"time"
-	"unicode"
-	"unicode/utf8"
 )
 
 // The browser polls for one batch at a time. The ticket belongs to the batch,
@@ -94,24 +91,19 @@ func (b *localBridge) reply(ticket string, results []string, failed bool) error 
 	}
 	texts, err := validateLocal(results, len(req.texts))
 	req.done <- localResult{texts, err}
-	return err
+	// The ticket has been consumed. Let the browser poll for more work even
+	// when the worker needs to split a misaligned batch.
+	return nil
 }
 
 func validateLocal(results []string, want int) ([]string, error) {
-	invalid := errors.New("브라우저 번역 결과가 비어 있거나 문구 수 또는 형식이 올바르지 않습니다.")
 	if len(results) != want {
-		return nil, invalid
+		return nil, errBadTranslation
 	}
 	clean := make([]string, want)
 	for i, s := range results {
-		if len(s) > 8192 || strings.IndexFunc(s, func(r rune) bool {
-			return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' || r == utf8.RuneError
-		}) != -1 {
-			return nil, invalid
-		}
-		clean[i] = strings.TrimSpace(s)
-		if clean[i] == "" {
-			return nil, invalid
+		if len(s) <= 8192 {
+			clean[i] = cleanTranslation(s)
 		}
 	}
 	return clean, nil

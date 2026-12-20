@@ -14,7 +14,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
 type Options struct {
@@ -23,8 +22,14 @@ type Options struct {
 	SkipKeys  []string
 	Engine    string
 }
-type Sample struct{ Path, Source, Target string }
+type Sample struct {
+	Path, Source, Target string
+	Failed               bool
+}
 type Progress struct {
+	Untranslated, PartialFiles, RetryTotal, RetryDone               int
+	Retrying                                                        bool
+	FailureSample                                                   []Sample
 	Folders, Checked, Other, Similar, Omitted, Blocked              int
 	Single, Listing                                                 bool
 	Files, Done, Failed, Values, Unique, Chars, Translated, Skipped int
@@ -35,6 +40,7 @@ type Progress struct {
 
 func (p Progress) clone() Progress {
 	p.Samples = slices.Clone(p.Samples)
+	p.FailureSample = slices.Clone(p.FailureSample)
 	p.Issues = slices.Clone(p.Issues)
 	return p
 }
@@ -57,6 +63,7 @@ type plan struct {
 	items  []fileItem
 	scan   Progress
 	cache  map[string]string
+	retry  map[string]string // nil during the initial pass, otherwise an explicit allowlist
 }
 type translateFunc func(context.Context, []string) ([]string, error)
 
@@ -111,7 +118,7 @@ func writeResult(out *os.Root, path string, data []byte) error {
 }
 
 func (work *plan) apply(ctx context.Context, translate translateFunc, report func(Progress)) (Progress, error) {
-	p := work.scan.clone()
+	p := work.startProgress()
 	if err := ctx.Err(); err != nil {
 		return p, err
 	}
@@ -137,6 +144,7 @@ func (work *plan) apply(ctx context.Context, translate translateFunc, report fun
 	defer out.Close()
 	p.Output = out.Name()
 	cache := work.cache
+	failed := make(map[string]string)
 	var last time.Time
 	update := func(force bool) {
 		if !force && time.Since(last) < 100*time.Millisecond {
@@ -145,10 +153,12 @@ func (work *plan) apply(ctx context.Context, translate translateFunc, report fun
 		p.Translated = len(cache)
 		for i := range p.Samples {
 			p.Samples[i].Target = cache[p.Samples[i].Source]
+			p.Samples[i].Failed = failed[p.Samples[i].Source] != ""
 		}
 		report(p.clone())
 		last = time.Now()
 	}
+	pass := translationPass{work: work, progress: &p, failed: failed, translate: translate, update: update}
 	update(true)
 	for _, item := range work.items {
 		if err := ctx.Err(); err != nil {
@@ -167,7 +177,12 @@ func (work *plan) apply(ctx context.Context, translate translateFunc, report fun
 			if err := ctx.Err(); err != nil {
 				return "", err
 			}
-			if _, ok := cache[s]; !ok && !added[s] {
+			if _, ok := cache[s]; !ok && !added[s] && failed[s] == "" {
+				// A previously unreadable file may have reappeared. A
+				// phrase-only retry must not submit new, unrequested text.
+				if p.Retrying && work.retry[s] == "" {
+					return "", errors.New("이전 작업에서 처리하지 못한 파일입니다. 새로 검사하세요.")
+				}
 				added[s] = true
 				pending = append(pending, s)
 			}
@@ -181,46 +196,21 @@ func (work *plan) apply(ctx context.Context, translate translateFunc, report fun
 			continue
 		}
 		for len(pending) > 0 {
-			count := 1
-			if work.opts.Engine == "local" {
-				count = min(len(pending), 8)
-			}
-			if work.opts.Engine == "cloud" {
-				n := utf8.RuneCountInString(pending[0])
-				for count < len(pending) && count < 100 {
-					n += utf8.RuneCountInString(pending[count])
-					if n > 4000 {
-						break
-					}
-					count++
-				}
-			}
-			if err := ctx.Err(); err != nil {
+			count := batchSize(work.opts.Engine, pending)
+			if err := pass.request(ctx, pending[:count]); err != nil {
+				update(true)
 				return p, err
 			}
-			batch := pending[:count]
-			if translate == nil {
-				return p, errors.New("번역기가 설정되지 않았습니다.")
-			}
-			result, e := translate(ctx, batch)
-			if ctx.Err() != nil {
-				update(true)
-				return p, ctx.Err()
-			}
-			if e != nil {
-				update(true)
-				return p, e
-			}
-			if len(result) != count {
-				return p, errBadTranslation
-			}
-			for i, s := range batch {
-				cache[s] = result[i]
-			}
 			pending = pending[count:]
-			update(false)
 		}
-		data, _, e := transform(src, work.opts, func(s string) (string, error) { return cache[s], ctx.Err() })
+		partial := false
+		data, _, e := transform(src, work.opts, func(s string) (string, error) {
+			if failed[s] != "" {
+				partial = true
+				return s, ctx.Err()
+			}
+			return cache[s], ctx.Err()
+		})
 		if err := ctx.Err(); err != nil {
 			return p, err
 		}
@@ -231,7 +221,20 @@ func (work *plan) apply(ctx context.Context, translate translateFunc, report fun
 			p.fail(item.path, e)
 		} else {
 			p.Done++
+			if partial {
+				p.PartialFiles++
+			}
 		}
+	}
+	if ctx.Err() == nil {
+		// A missing or modified original cannot be translated safely. Keep
+		// its outstanding phrases available in case the source is restored.
+		for source, path := range work.retry {
+			if _, ok := cache[source]; !ok && failed[source] == "" {
+				pass.keepOriginal(source, path)
+			}
+		}
+		work.retry = failed
 	}
 	p.Current = ""
 	update(true)

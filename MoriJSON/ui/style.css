@@ -323,6 +323,7 @@ input[type='checkbox'] {
 #phase {
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   padding: 4px 11px;
   border-radius: 17px;
   color: #637068;
@@ -433,6 +434,7 @@ h3 {
 }
 #samples,
 #activity,
+#failure,
 #issues,
 #output,
 #message {
@@ -446,6 +448,14 @@ h3 {
 #current {
   font-size: 12px;
   color: var(--muted);
+}
+#tally {
+  font-size: 13px;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+#status {
+  word-break: keep-all;
 }
 .scroll {
   border: 1px solid var(--line);
@@ -502,6 +512,7 @@ progress {
   margin-bottom: 6px;
 }
 #message,
+#failure,
 #issues,
 #output {
   border-radius: 9px;
@@ -509,6 +520,7 @@ progress {
   padding: 11px 14px;
 }
 #issues,
+#failure,
 #message {
   color: #863f29;
   background: #fff3ea;
@@ -518,6 +530,38 @@ progress {
   overflow: auto;
   padding-left: 20px;
   margin-bottom: 2px;
+}
+#failure {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#failureDetails {
+  margin-top: 6px;
+}
+#failureList {
+  color: var(--ink);
+  margin: 6px 0 0;
+  padding: 0 12px;
+  list-style: none;
+  background: white;
+  border-radius: 7px;
+  max-height: 195px;
+  overflow: auto;
+}
+#failureList li {
+  padding: 7px 0;
+}
+#failureList li + li {
+  border-top: 1px solid var(--line);
+}
+#failureList small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+#retryHint {
+  margin-top: 7px;
+  color: #694537;
 }
 #output {
   background: #eaf4eb;
@@ -716,7 +760,7 @@ body:has(dialog[open]) {
 .records th:first-child {
   width: 55%;
 }
-.records td[data-warn] {
+td[data-warn] {
   color: var(--warning);
 }
 .records td {

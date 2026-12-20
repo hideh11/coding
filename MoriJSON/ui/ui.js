@@ -21,6 +21,7 @@ const phases = {
   scan: '검사 중',
   ready: '검사 완료',
   translate: '번역 중',
+  partial: '일부 원문 유지',
   done: '저장 완료',
   cancelled: '작업 중지',
   error: '작업 오류',
@@ -79,20 +80,61 @@ function message(m) {
   show('message', !!m);
   set('message', m || '');
 }
+function renderFailures(s) {
+  const partial = s.Phase === 'partial';
+  show('failure', partial);
+  if (!partial) {
+    $('failureDetails').open = false;
+    $('failureList').replaceChildren();
+    return;
+  }
+  set(
+    'failureSummary',
+    '번역 실패 ' + num(s.Untranslated) + '개 · 파일 ' + num(s.PartialFiles) + '개에 원문 유지',
+  );
+  const rows = s.FailureSample || [];
+  show('failureDetails', rows.length > 0);
+  set(
+    'failureTitle',
+    '실패한 문구와 파일 경로 보기' +
+      (s.Untranslated > rows.length ? ' · 첫 ' + num(rows.length) + '개' : ''),
+  );
+  $('failureList').replaceChildren(
+    ...rows.map(({ Path, Source }) => {
+      const li = document.createElement('li'),
+        file = document.createElement('small'),
+        text = document.createElement('span');
+      file.textContent = Path;
+      text.lang = 'ja';
+      text.textContent = Source;
+      li.append(file, text);
+      return li;
+    }),
+  );
+  const engine = s.Options.Engine;
+  set(
+    'retryHint',
+    (engine === 'local' ? '실패한 문구만 이 PC에서 다시 번역합니다. ' : '실패한 문구만 Google에 다시 보냅니다. ') +
+      (engine === 'cloud' ? 'Cloud API 키를 다시 입력하세요. ' : '') +
+      '이전 번역과 합쳐 새 폴더에 저장합니다. 다시 검사하거나 종료하면 재시도 기록이 사라집니다.',
+  );
+}
 let prevRows = '';
 function render(s) {
   state = s;
   const working = active(s),
     done = s.Phase === 'done',
+    partial = s.Phase === 'partial',
+    retrying = s.Phase === 'translate' && s.Retrying,
     ready = s.Phase === 'ready',
     idle = s.Phase === 'idle',
     err = s.Phase === 'error',
     retry = ['error', 'cancelled'].includes(s.Phase) && !!s.ID;
-  const status =
-    done && (s.Failed || s.Blocked) ? (s.Done ? '일부 저장' : '저장 실패') : phases[s.Phase];
+  let status = retrying ? '재시도 중' : phases[s.Phase];
+  if ((done || partial) && (s.Failed || s.Blocked)) status = s.Done ? '일부 저장' : '저장 실패';
   set('phase', status);
   $('phase').dataset.type =
-    s.Failed || s.Blocked || err || s.Phase === 'cancelled' ? 'warn' : idle ? '' : 'good';
+    partial || s.Failed || s.Blocked || err || s.Phase === 'cancelled' ? 'warn' : idle ? '' : 'good';
   document.title = working ? status + ' · MoriJSON' : 'MoriJSON · 일본어 JSON 번역기';
   $('inputs').disabled = working || busy;
   $('quit').disabled = working || busy;
@@ -100,9 +142,10 @@ function render(s) {
   show('stop', working);
   show('start', !working && !done);
   $('start').disabled = busy || !s.ID;
-  set('startText', retry ? '이전 번역을 재사용해 재시도' : '한국어로 번역');
+  set('startText', partial ? '실패한 문구만 재시도' : retry ? '이전 번역을 재사용해 재시도' : '한국어로 번역');
   show('open', !!s.Output && !working);
-  show('notice', !done && !working);
+  $('open').classList.toggle('primary', !partial);
+  show('notice', !done && !partial && !working);
   set('files', idle ? '–' : num(s.Files));
   show('scope', !!s.Report);
   if (s.Report) {
@@ -164,20 +207,28 @@ function render(s) {
   show('activity', working || !!s.Output);
   if (working || s.Output) {
     const scanning = s.Phase === 'scan';
-    const pc = s.Unique ? Math.floor(((s.Translated || 0) / s.Unique) * 100) : 0;
+    const total = retrying ? s.RetryTotal : s.Unique;
+    const processed = retrying ? s.RetryDone : (s.Translated || 0) + (s.Untranslated || 0);
+    const pc = total ? Math.min(100, Math.floor((100 * processed) / total)) : 0;
     set(
       'status',
       scanning
         ? s.Listing
           ? '폴더에서 JSON을 찾고 있습니다'
           : 'JSON 내용 검사 ' + num(s.Checked) + ' / ' + num(s.Files)
-        : '문구 ' + num(s.Translated) + ' / ' + num(s.Unique) + ' · 파일 ' + num(s.Done) + '개 저장',
+        : (retrying ? '실패 문구 재시도 ' : '문구 처리 ') +
+            num(processed) + ' / ' + num(total) + ' · 파일 ' + num(s.Done) + '개 저장',
     );
     set('percent', scanning ? '' : pc + '%');
     if (scanning && (!s.Files || s.Listing)) $('bar').removeAttribute('value');
     else if (scanning) $('bar').value = (100 * s.Checked) / s.Files;
     else $('bar').value = pc;
     set('current', s.Current || '');
+    show('tally', !scanning && !!(s.Untranslated || retrying || s.RetryTotal));
+    set(
+      'tally',
+      '누적 번역 성공 ' + num(s.Translated) + '개 · 이번 실패 ' + num(s.Untranslated) + '개',
+    );
   }
   show('samples', !!s.Samples?.length);
   set('sampleTitle', s.Unique > 10 ? '문구 미리보기 · 첫 10개' : '문구 미리보기');
@@ -194,11 +245,15 @@ function render(s) {
       file.textContent = sample.Path;
       file.title = sample.Path;
       from.append(file, document.createTextNode(sample.Source));
-      to.textContent = sample.Target || '–';
+      if (sample.Failed) {
+        to.dataset.warn = '';
+        to.textContent = '원문 유지';
+      } else to.textContent = sample.Target || '–';
       tr.append(from, to);
       $('rows').append(tr);
     }
   }
+  renderFailures(s);
   show('issues', !!(s.Failed || s.Skipped));
   if (s.Failed || s.Skipped) {
     set('issueTitle', '파일 오류 ' + num(s.Failed) + '개 · 건너뛴 경로 ' + num(s.Skipped) + '개');
@@ -431,33 +486,55 @@ async function prepareLocal() {
   }
   return !!translator;
 }
+const utf8 = new TextEncoder();
+// Preserve the position of a failed phrase. The server validates every slot again.
+function localResult(value) {
+  if (typeof value !== 'string' || value.length > 8192 || !value.trim()) return '';
+  for (const ch of value) {
+    const r = ch.codePointAt(0);
+    if (
+      r < 32 || (r >= 127 && r <= 159) || (r >= 0xd800 && r <= 0xdfff) ||
+      r === 0x2028 || r === 0x2029 || r === 0xfffd
+    ) return '';
+  }
+  return utf8.encode(value).length <= 8192 ? value : '';
+}
 async function runLocal(ID) {
   const mine = ++sequence;
-  while (!closed && sequence === mine && state.Phase === 'translate' && state.ID === ID) {
+  const current = () => !closed && sequence === mine && state.Phase === 'translate' && state.ID === ID;
+  while (current()) {
     try {
       const { Ticket, Texts, Closed } = await api('next', { ID });
-      if (Closed || sequence !== mine) return;
+      if (Closed || !current()) return;
       if (!Ticket) {
         await new Promise((done) => setTimeout(done, 45));
         continue;
       }
       let Failed = false;
       const Results = [];
-      try {
-        for (const text of Texts) {
-          if (sequence !== mine || state.Phase !== 'translate') return;
-          Results.push(await translator.translate(text));
+      for (const text of Texts) {
+        if (!current()) return;
+        try {
+          Results.push(localResult(await translator.translate(text)));
+        } catch (error) {
+          if (!current()) return;
+          // A destroyed or revoked translator must be recreated by a user action.
+          if (!translator || ['InvalidStateError', 'NotAllowedError', 'SecurityError'].includes(error?.name)) {
+            Failed = true;
+            try {
+              translator?.destroy();
+            } catch {}
+            translator = null;
+            break;
+          }
+          Results.push('');
         }
-      } catch {
-        Failed = true;
-        translator?.destroy();
-        translator = null;
       }
-      if (sequence !== mine) return;
+      if (!current()) return;
       const reply = await api('reply', { ID, Ticket, Results, Failed });
       if (reply.Closed || Failed) return;
     } catch {
-      if (sequence !== mine || state.Phase !== 'translate') return;
+      if (!current()) return;
       await new Promise((done) => setTimeout(done, 500));
     }
   }

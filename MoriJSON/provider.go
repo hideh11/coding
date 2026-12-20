@@ -23,7 +23,18 @@ const (
 	maxResponseBytes = 1 << 20
 )
 
-var errBadTranslation = errors.New("Google 번역 응답이 비어 있거나 형식이 올바르지 않습니다. 잠시 후 다시 시도하세요.")
+var errBadTranslation = errors.New("번역 결과를 요청한 문구와 대응할 수 없습니다.")
+
+// Keep one result slot per input. An empty slot means the caller must keep
+// the original phrase and may retry it later. transform restores edge spaces.
+func cleanTranslation(s string) string {
+	if strings.IndexFunc(s, func(r rune) bool {
+		return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' || r == utf8.RuneError
+	}) != -1 {
+		return ""
+	}
+	return strings.TrimSpace(s)
+}
 
 type googleProvider struct {
 	cloud   bool
@@ -124,9 +135,12 @@ func (p *googleProvider) translate(ctx context.Context, texts []string) ([]strin
 			return nil, ctx.Err()
 		}
 		if readErr != nil || len(data) > maxResponseBytes {
-			return nil, errBadTranslation
+			return nil, errors.New("Google 번역 응답을 끝까지 읽지 못했습니다. 잠시 후 다시 시도하세요.")
 		}
 		if res.StatusCode == http.StatusOK {
+			if bytes.HasPrefix(bytes.TrimSpace(data), []byte("<")) {
+				return nil, errors.New("Google 번역 서비스에서 웹 페이지가 반환되었습니다. 잠시 후 다시 시도하세요.")
+			}
 			return decodeGoogle(data, p.cloud, len(texts))
 		}
 		retry, reason := googleFailure(p.cloud, res.StatusCode, data)
@@ -171,49 +185,41 @@ func googleFailure(cloud bool, code int, body []byte) (bool, error) {
 }
 
 func decodeGoogle(data []byte, cloud bool, want int) ([]string, error) {
-	if !utf8.Valid(data) {
-		return nil, errBadTranslation
-	}
-	out := make([]string, 0, want)
 	if cloud {
 		var response struct {
 			Data struct {
-				Translations []struct{ TranslatedText string }
+				Translations []json.RawMessage
 			}
 		}
 		if json.Unmarshal(data, &response) != nil || len(response.Data.Translations) != want {
 			return nil, errBadTranslation
 		}
-		for _, item := range response.Data.Translations {
-			out = append(out, item.TranslatedText)
-		}
-	} else {
-		var response []json.RawMessage
-		var rows [][]json.RawMessage
-		if json.Unmarshal(data, &response) != nil || len(response) == 0 || json.Unmarshal(response[0], &rows) != nil {
-			return nil, errBadTranslation
-		}
-		var combined strings.Builder
-		for _, row := range rows {
-			var part string
-			if len(row) == 0 || json.Unmarshal(row[0], &part) != nil || part == "" {
-				return nil, errBadTranslation
+		// Parsing each entry independently keeps successful neighbours even
+		// if one translatedText has the wrong JSON type or is absent.
+		out := make([]string, want)
+		for i, raw := range response.Data.Translations {
+			var item struct{ TranslatedText string }
+			if utf8.Valid(raw) && json.Unmarshal(raw, &item) == nil {
+				out[i] = cleanTranslation(item.TranslatedText)
 			}
-			combined.WriteString(part)
 		}
-		out = append(out, combined.String())
+		return out, nil
 	}
-	for i, s := range out {
-		if strings.IndexFunc(s, func(r rune) bool {
-			return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' || r == utf8.RuneError
-		}) != -1 {
-			return nil, errBadTranslation
-		}
-		// Whitespace bordering a phrase is restored by transform.
-		out[i] = strings.TrimSpace(s)
-		if out[i] == "" {
-			return nil, errBadTranslation
-		}
+
+	// All web segments belong to the same phrase. Never use a partial phrase.
+	var response []json.RawMessage
+	var rows [][]json.RawMessage
+	if want != 1 || !utf8.Valid(data) || json.Unmarshal(data, &response) != nil ||
+		len(response) == 0 || json.Unmarshal(response[0], &rows) != nil {
+		return nil, errBadTranslation
 	}
-	return out, nil
+	var combined strings.Builder
+	for _, row := range rows {
+		var part string
+		if len(row) == 0 || json.Unmarshal(row[0], &part) != nil || part == "" {
+			return []string{""}, nil
+		}
+		combined.WriteString(part)
+	}
+	return []string{cleanTranslation(combined.String())}, nil
 }
