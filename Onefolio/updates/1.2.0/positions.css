@@ -1,0 +1,33 @@
+/* Name and quantity share a row. Let contract details span the full card. */
+.of-positions tbody td:nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
+@container(max-width:720px){
+ .of-positions tbody tr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 6px;align-items:start}
+ .of-positions tbody td:first-child,.of-positions .of-position-name{display:contents}
+ .of-positions .of-position-name strong{grid-row:1;grid-column:1/5;min-width:0;white-space:normal;line-height:1.45;overflow-wrap:anywhere;text-align:left}
+ .of-positions .of-position-name small{grid-row:2;grid-column:1/-1;margin-top:-5px;min-width:0;text-align:left}
+ .of-positions tbody td:nth-child(2){grid-column:5/7;grid-row:1;font-size:13px;font-weight:600;color:#d3c7ff;text-align:right;min-width:0;line-height:1.45;overflow-wrap:anywhere}
+ .of-positions tbody td:nth-child(2)::before{display:inline;font-size:10px;color:#a5adc6;margin-right:5px;font-weight:400;white-space:nowrap}
+ .of-positions tbody td:nth-child(n+3):nth-child(odd){grid-column:1/4;text-align:left}
+ .of-positions tbody td:nth-child(n+4):nth-child(even){grid-column:4/7;text-align:right}
+}
+
+@media(max-width:720px){
+ .of-positions table,.of-positions tbody{display:block;width:100%;white-space:normal}
+ .of-positions thead{display:none}
+ .of-positions tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 18px;border-top:1px solid #252a38;align-items:center}
+ .of-positions tbody td{border:0;text-align:left;padding:0;overflow-wrap:anywhere;line-height:1.4;font-size:13px}
+ .of-positions tbody td:nth-child(even){text-align:right}
+ .of-positions tbody td:not(:first-child)::before{content:attr(data-label);display:block;font-size:10px;color:#a5adc6;margin-bottom:3px}
+ .of-positions tbody td:first-child{grid-column:1;grid-row:1}
+ .of-positions tbody td:nth-child(2){grid-column:2;grid-row:1}
+ .of-positions tbody tr{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+
+ .of-positions tbody tr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 6px;align-items:start}
+ .of-positions tbody td:first-child,.of-positions .of-position-name{display:contents}
+ .of-positions .of-position-name strong{grid-row:1;grid-column:1/5;min-width:0;white-space:normal;line-height:1.45;overflow-wrap:anywhere;text-align:left}
+ .of-positions .of-position-name small{grid-row:2;grid-column:1/-1;margin-top:-5px;min-width:0;text-align:left}
+ .of-positions tbody td:nth-child(2){grid-column:5/7;grid-row:1;font-size:13px;font-weight:600;color:#d3c7ff;text-align:right;min-width:0;line-height:1.45;overflow-wrap:anywhere}
+ .of-positions tbody td:nth-child(2)::before{display:inline;font-size:10px;color:#a5adc6;margin-right:5px;font-weight:400;white-space:nowrap}
+ .of-positions tbody td:nth-child(n+3):nth-child(odd){grid-column:1/4;text-align:left}
+ .of-positions tbody td:nth-child(n+4):nth-child(even){grid-column:4/7;text-align:right}
+}
