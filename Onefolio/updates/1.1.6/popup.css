@@ -1,0 +1,12 @@
+.search-popover.search116{display:flex;flex-direction:column;overflow:hidden;max-height:min(70dvh,calc(100dvh - 84px))}
+.search116 .search-title{padding:10px 14px 6px;color:#f2f3fc;border-bottom:none;font-size:15px}
+.search116 .field116{display:flex;align-items:center;flex:none;background:white;color:#42475d;margin:0 14px 10px;border-radius:9px;padding:0 12px;gap:8px}
+.search116 .field116:focus-within{outline:2px solid #aa9bff}
+.search116 .field116 input{display:block;flex:1;width:100%;min-width:0;padding:11px 0;color:#000;background:white;border:0;outline:0;font-size:15px;-webkit-text-fill-color:#000;caret-color:#000;color-scheme:light}
+.search116 .field116 input::placeholder{color:#505767;-webkit-text-fill-color:#505767;opacity:1}
+.search116 .results116{overflow-y:auto;min-height:0;overscroll-behavior:contain;border-top:1px solid #303443}
+.search116 .search-result>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+.search116 .search-result small{color:#b9bed4}
+.search116 .search-result{width:100%;min-height:57px;padding:11px 14px}
+.search116 .search-result>.tag{white-space:nowrap}
+@media(max-width:560px){.search-popover.search116{width:calc(100vw - 24px);right:12px;top:60px;max-height:min(77dvh,calc(100dvh - 72px))}}

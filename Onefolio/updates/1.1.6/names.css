@@ -1,0 +1,9 @@
+.of-position-name small,.instrument-title p.of-contract-meta,.watch114 .ticker114>span small,.overseas-contract>div>small{white-space:normal;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.of-position-name small{color:#b9c4de;font-size:12px}
+@container(max-width:720px){
+ .of-positions tbody tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .of-positions tbody td:first-child{grid-column:1/-1;grid-row:1}
+ .of-positions tbody td:nth-child(2){grid-column:1;grid-row:2}
+ .of-positions tbody td:nth-child(even){text-align:left}
+ .of-positions tbody td:nth-child(odd):not(:first-child){text-align:right}
+}
