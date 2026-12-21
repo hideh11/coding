@@ -1,0 +1,72 @@
+
+/* Onefolio 1.2.5 — keep text and WebView text fill in sync. */
+:root{--muted:#c0c8dc;--text:#f7f8ff;--up:#ff93a4;--down:#8fb8ff}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+button:disabled,.of-pages button:disabled,.nav115 button:disabled,.strike117 button:disabled,
+input:disabled,select:disabled{opacity:1;cursor:not-allowed;border-style:dashed;border-color:#777f99;color:#bdc5d9}
+button:disabled{box-shadow:inset 0 0 0 1px #8088a0;filter:grayscale(1)}
+input:disabled,select:disabled{-webkit-text-fill-color:currentColor}
+.workspace-label,.sidebar-caption,.sidebar-account small,.mode-info p,.profile small,.topbar-title small,
+.eyebrow,.page-heading p,.market-card span,.portfolio-label>span:last-child,.portfolio-change>small,.hero-bottom,
+.account-summary-item>div:nth-child(2)>small,.account-summary-item>div:last-child small,.cash-summary,
+.instrument-title p,.instrument-title p>span,.quote-line .quote-source,.chart-key,.quote-stats span,.count,
+.watch-tabs button:not(.active),.watch-name small,th,td small,.app-footer,.book-head,.book-mid,.book-total,
+.order-side>button:not(.buy):not(.sell),.form-row,.field-label>span:not(.row),.number-field>button,
+.quantity-shortcuts>button,.order-total>span,.order-total>strong small,.order-note,.quick-watch>button span,
+.contract-fields>label,.builder-note,.derivative-note p,.asset-stats>.panel>span,.asset-stats>.panel>strong>small,
+.asset-stats>.panel>p,.empty>p,.connection-start>p,.setting-option p,.settings-guide p,.settings-guide .panel>small,
+.connected-account-heading small,.search-title,.search-result small,.search-message,.secret-field>button,.micro-note,
+.confirm-details span,.confirm-note,.alert-row small,.buying-power-summary>span,.overseas-empty,
+.overseas-selected-heading>span,.overseas-contract-filters>label,.overseas-contract>div>small,
+.of-position-name small,.of-positions td em,.orderRow124 small,.nav115 small,.unavailable115,
+.sidebar nav button:not(.active),.segmented button:not(.active),.icon-button:not(.active){color:var(--muted)}
+.market-asof,.fx118{color:var(--muted)!important;font-size:12px!important}
+.workspace-label,.sidebar nav button small,.sidebar-account small,.profile small,.eyebrow,.market-card span,
+.market-card small,.portfolio-label>span:last-child,.portfolio-change>small,.hero-bottom,
+.account-summary-item>div:nth-child(2)>small,.account-summary-item>div:last-child small,
+.quote-line .quote-source,.quote-stats span,.chart-key,.watch-name small,.watch-price small,th,td small,
+.app-footer,.book-head,.book-row,.book-mid,.book-total,.order-note,.builder-note,.asset-stats>.panel>p,
+.search-result small,.buying-power-summary>span,.order-account-heading>small,.order-account-values,
+.order-summary-time,.overseas-product small,.overseas-contract>div>small,.ticker114>small,
+.ticker114>span small,.of-positions td em,.nav115 small,.orderRow124 small,.order-body>select,
+.tag,.order-panel .tag,.order-panel .panel-title .tag,.contract-builder .panel-title .tag,
+.book-panel .panel-title .secondary,.mode-switch,.field-label>span:not(.row){font-size:12px}
+.of-positions tbody td:not(:first-child)::before,.of-positions tbody td:nth-child(2)::before{font-size:12px;color:#d1daef}
+.of-positions .of-position-name strong{font-size:15px}
+.order-submit,.button.primary{font-size:14px;font-weight:700}
+.quantity-shortcuts{flex-wrap:wrap}
+.quantity-shortcuts>button{font-size:12px;flex:1 0 46px;min-height:32px}
+.order-total>span,.option-theory .theory-inputs .field-label{font-size:12px}
+.book-note{font-size:12px!important}
+.order-account-summary,.overseas-product,.global-search,.overseas-search,.search116 .field116,
+.contract-fields input,.overseas-contract-filters input,.overseas-contract-filters select,
+.overseas-selected-heading>.cycle118{color-scheme:light}
+html .global-search,html .global-search *,html .overseas-search,html .overseas-search *,
+html .search116 .field116,html .search116 .field116 *,html .contract-fields input,
+html .overseas-contract-filters input,html .overseas-contract-filters select,
+html .overseas-contract-filters option,html .overseas-selected-heading>.cycle118,
+html .cycle118 option,html .overseas-picker .overseas-product,html .overseas-product,
+html .overseas-product *,html .order-account-summary,html .order-account-summary *,
+html .button.primary,html .button.primary *,html .order-submit,html .order-submit *,
+html .price117[aria-pressed=true],html .price117[aria-pressed=true] *{
+ color:#000!important;-webkit-text-fill-color:#000!important;caret-color:#000;opacity:1!important
+}
+html .global-search input:focus,html .global-search input::placeholder,html .overseas-search input::placeholder,
+html .contract-fields input::placeholder,html .overseas-contract-filters input::placeholder,
+html .search116 .field116 input::placeholder{color:#000!important;-webkit-text-fill-color:#000!important;opacity:1}
+input:-webkit-autofill{box-shadow:0 0 0 1000px #fff inset!important;-webkit-text-fill-color:#000!important;caret-color:#000!important}
+html .cycle118 option,html .overseas-contract-filters option{background:white}
+.overseas-product.selected,.order-account-card.selected{box-shadow:inset 0 0 0 2px #50349e}
+.order-account-card.selected{padding:8px;border-radius:8px}
+.order-account-summary .text-button{text-decoration:underline}
+.order-account-summary .icon-button:hover{background:#e1dcfa}
+.book-row.ask .ask-size{color:#b7d0ff}
+.book-row.bid .bid-size{color:#ffc3d0}
+.book-head,.book-row{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr)}
+.book-head span{word-break:keep-all}
+.book-row>*{min-width:0;overflow-wrap:anywhere}
+.book-mid,.book-total{flex-wrap:wrap;gap:4px}
+@media(max-width:540px){
+ .book-mid strong{font-size:13px}
+ .book-row,.book-head{padding-inline:3px}
+}
