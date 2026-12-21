@@ -1,0 +1,39 @@
+/* Stock options only. Native month controls must not size their grid tracks. */
+.contract-builder{--option-inset:20px;max-width:100%;padding-bottom:16px}
+.contract-builder>.panel-title{padding:16px var(--option-inset) 12px;flex-wrap:wrap;gap:8px}
+.contract-builder>.broker-selector{padding:0 var(--option-inset);margin-bottom:12px}
+.contract-builder>.broker-selector>button{min-width:0;white-space:normal;overflow-wrap:anywhere;gap:6px;line-height:1.4}
+.contract-builder>select{display:block;box-sizing:border-box;width:calc(100% - 2 * var(--option-inset));max-width:calc(100% - 2 * var(--option-inset));min-width:0;margin:0 var(--option-inset) 14px;text-overflow:ellipsis}
+.contract-builder>.notice,.contract-builder>.inline-error{margin:10px var(--option-inset);overflow-wrap:anywhere}
+.contract-builder>.contract-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(128px,1fr);min-width:0;max-width:100%;padding:0 var(--option-inset);gap:12px;box-sizing:border-box}
+.contract-builder>.contract-fields>label{min-width:0;max-width:100%;gap:6px;font-size:12px;color:#b6bed2}
+.contract-builder>.contract-fields input,.contract-builder>.contract-fields select,.contract-builder>.contract-fields>.button{display:block;box-sizing:border-box;min-width:0;width:100%;max-width:100%;height:44px;min-height:44px;padding:9px 10px;font-size:13px}
+.contract-builder>.contract-fields input[type=month]{padding-inline:7px;color-scheme:light}
+.contract-builder>.contract-fields input[type=month]::-webkit-date-and-time-value{min-width:0;text-align:left}
+.contract-builder>.contract-fields input[type=month]::-webkit-datetime-edit{min-width:0;padding:0}
+.contract-builder>.contract-fields select{padding-right:28px;background-position:right 9px center}
+.contract-builder>.contract-fields>.button{display:flex;white-space:normal;grid-column:auto;margin:0}
+.contract-builder>.contract-result{margin:12px var(--option-inset) 0;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:9px;align-items:center}
+.contract-builder>.contract-result>div{min-width:0}
+.contract-builder>.contract-result strong,.contract-builder>.contract-result code{overflow-wrap:anywhere;white-space:normal;line-height:1.45}
+.contract-builder>.contract-result>.tag,.contract-builder>.contract-result>.button{margin:0}
+@media(max-width:1120px){
+ .contract-builder>.contract-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .contract-builder>.contract-fields>.button{grid-column:1/-1}
+}
+@media(max-width:600px){
+ .contract-builder{--option-inset:14px}
+ .contract-builder>.broker-selector>button{font-size:11px;padding:10px 5px}
+ .contract-builder>.contract-fields{gap:12px 9px}
+ .contract-builder>.contract-result{grid-template-columns:minmax(0,1fr) auto;padding:11px 10px;gap:8px}
+ .contract-builder>.contract-result>.contract-icon{display:none}
+ .contract-builder>.contract-result>div{grid-column:1/-1}
+ .contract-builder>.contract-result strong{font-size:13px}
+ .contract-builder>.contract-result code{font-size:12px}
+ .contract-builder>.contract-result>.tag{justify-self:start}
+ .contract-builder>.contract-result>.button{min-height:38px;font-size:12px}
+}
+@media(max-width:374px){
+ .contract-builder>.contract-fields{grid-template-columns:minmax(0,1fr)}
+ .contract-builder>.broker-selector .broker-icon{display:none}
+}

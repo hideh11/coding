@@ -1,0 +1,13 @@
+.overseas-contract-filters .strike117{display:grid;gap:7px;flex-basis:100%;min-width:0;grid-template-columns:minmax(0,1fr);color:#c3c6d5;font-size:11px}
+.entry117{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+.entry117 input{min-width:0;width:100%;border:1px solid #dce0e9;padding:10px 9px;border-radius:8px;font-variant-numeric:tabular-nums;font-size:14px}
+.entry117 input[aria-invalid=true]{border-color:#ff8493}
+.strike-error117{color:#ffacb1;font-size:12px}
+.strike117 button{color:#e1dcff;background:#282738;border:1px solid #48445f;min-height:40px;min-width:0;border-radius:8px;padding:6px 10px;font-size:12px}
+.strike117 button:disabled{opacity:.45}
+.chips117{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.chips117 .price117{padding:6px 3px;overflow-wrap:anywhere}
+.price117[aria-pressed=true]{background:#c1aeff;border-color:#c1aeff;color:#151120}
+.nav117{display:flex;align-items:center;gap:14px;justify-content:center;padding-top:8px;font-variant-numeric:tabular-nums}
+.nav117 button{min-width:64px}
+@media(max-width:520px){.chips117{grid-template-columns:repeat(2,minmax(0,1fr))}}
