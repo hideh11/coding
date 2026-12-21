@@ -1,0 +1,5 @@
+@media(max-width:540px){
+ .overseas-contract-filters>label:first-child:has(.weekly119){flex-basis:100%}
+ .overseas-contract-filters .weekly119{font-size:14px}
+ .trading-order .buying-power-summary{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+}

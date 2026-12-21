@@ -1,0 +1,20 @@
+/* Keep the two-column quote/order layout when a contract is selected. */
+@media(max-width:700px){
+ .trading-layout.watch-layout119{grid-template-columns:minmax(0,1fr)}
+ .trading-layout.watch-layout119>.trading-book,.trading-layout.watch-layout119>.trading-order{grid-column:1/-1}
+}
+.watch114 .remove114{flex:0 0 auto;min-width:42px;min-height:40px;white-space:nowrap}
+.watch114 .panel-title{flex-wrap:wrap;gap:6px}
+.trading-book>.watch114 .line114{padding:0 10px;gap:8px}
+.trading-book>.watch114 .ticker114{
+ display:flex;flex-wrap:wrap;text-align:left;justify-content:space-between;
+ gap:5px 8px;padding:12px 0;line-height:1.45
+}
+.trading-book>.watch114 .ticker114>span:first-child{flex:0 0 100%;min-width:0;font-size:13px;word-break:keep-all;overflow-wrap:anywhere}
+.trading-book>.watch114 .ticker114>:not(:first-child){min-width:0;max-width:100%;overflow-wrap:anywhere}
+.trading-book>.watch114 .ticker114>span:nth-child(3){font-size:11px}
+@media(max-width:540px){
+ .watch114 .ticker114{display:flex;flex-wrap:wrap;text-align:left;justify-content:space-between;gap:5px 10px;padding:11px 0;line-height:1.45}
+ .watch114 .ticker114>span:first-child{flex:0 0 100%;min-width:0;font-size:13px;word-break:keep-all;overflow-wrap:anywhere}
+ .watch114 .ticker114>:not(:first-child){min-width:0;max-width:100%;overflow-wrap:anywhere}
+}
