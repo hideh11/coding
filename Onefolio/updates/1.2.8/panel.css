@@ -1,0 +1,16 @@
+.option-theory .greeks128{margin:12px 0;border-top:1px solid #3b4053;min-width:0;font-variant-numeric:tabular-nums}
+.greeks128 h4{font-size:14px;margin:12px 0 6px;color:#ded6ff}
+.greeks128 dl,.greeks128 dd{margin:0}
+.greeks128 dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:3px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid #303646;line-height:1.4}
+.greeks128 dt{font-size:13px;color:#e3e7f5}
+.greeks128 small{font-size:11px;margin-left:4px;color:#c3cde4}
+.greeks128 dd{font-size:14px;color:#fff;font-weight:650;margin-left:auto;overflow-wrap:anywhere}
+.option-theory .edit128{min-width:0;max-width:100%;box-sizing:border-box}
+.edit128 summary,.edit128 .reset123{cursor:pointer;width:100%;min-height:40px;box-sizing:border-box;border-radius:9px}
+.edit128 summary{display:flex;align-items:center;justify-content:space-between;background:#302a49;border:1px solid #71669d;padding:8px 10px;color:#f3efff;font-size:14px;font-weight:600}
+.edit128 summary::-webkit-details-marker{display:none}
+.edit128 summary:after{content:"＋"}
+.edit128[open] summary:after{content:"−"}
+.edit128 summary:focus-visible{outline:2px solid #c7bbff;outline-offset:2px}
+.edit128 .reset123{margin-top:10px}
+.edit128 .field-label,.edit128 .micro-note{overflow-wrap:anywhere}
