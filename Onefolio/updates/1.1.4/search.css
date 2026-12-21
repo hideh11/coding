@@ -1,0 +1,19 @@
+/* Legible input text on light search surfaces. */
+.global-search,.overseas-search{background:#fff;color:#49505d;color-scheme:light}
+.global-search input,.overseas-search input,.overseas-contract-filters select,.overseas-contract-filters option{color:#000!important;-webkit-text-fill-color:#000;background:#fff;caret-color:#000;color-scheme:light}
+.global-search input::placeholder,.overseas-search input::placeholder{color:#555969;-webkit-text-fill-color:#555969;opacity:1}
+.global-search:focus-within,.overseas-search:focus-within{outline:2px solid #bca8ff}
+.overseas-picker .overseas-product,.overseas-product strong,.overseas-product-name{color:#000}
+.overseas-product small{color:#464958}
+.overseas-picker .overseas-products{max-height:none;overflow:visible}
+.overseas-picker .panel-title{gap:8px;flex-wrap:wrap;padding-inline:15px}
+.overseas-picker .panel-title h3{margin-right:auto}
+.of-pages{display:flex;align-items:center;justify-content:center;gap:12px;margin:10px 0;font-size:13px;color:#e5dffd;font-variant-numeric:tabular-nums}
+.of-pages button,.of-fold{font-size:12px;line-height:1.3;border-radius:8px;border:1px solid #48445f;background:#262531;color:#e5dffd;padding:9px 13px;min-height:38px}
+.of-pages button{min-width:62px}
+.of-pages button:disabled{opacity:.42}
+.of-products-fold{display:block;margin:10px 0 0 auto}
+.overseas-selected-product{border-color:#373748}
+.overseas-selected-heading>span,.overseas-contract-filters>label,.overseas-contract>div>small,.overseas-picker .overseas-empty{color:#c3c6d5}
+.overseas-picker .overseas-contract{padding:12px;margin:10px 0;gap:8px}
+.overseas-contract>div>code{color:#d1c0fc}

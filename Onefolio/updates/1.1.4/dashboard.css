@@ -1,0 +1,25 @@
+.global-search{background:white!important;color:#171927!important}
+.global-search input,.global-search input:focus{color:#090909!important;-webkit-text-fill-color:#090909;caret-color:#090909}
+.global-search input::placeholder{color:#505663!important;-webkit-text-fill-color:#505663;opacity:1}
+.line114,.ticker114{display:flex;align-items:center;min-width:0}
+.line114{border-top:1px solid var(--line);padding:0 14px;gap:6px}
+.line114:first-child{border:0}
+.ticker114{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:12px;flex:1;min-height:52px;text-align:right;padding:9px 0;font-size:13px;font-variant-numeric:tabular-nums}
+.ticker114>span:first-child{text-align:left;overflow-wrap:anywhere}
+.ticker114 small{display:block;color:#a7afc4;font-size:11px}
+.ticker114>span small{margin-top:4px}
+.ticker114>span:nth-child(3){min-width:62px}
+.ticker114>small{min-width:48px}
+.remove114{font-size:11px;font-weight:600;color:#cec5ff;border-radius:6px;background:#27273a;padding:10px 6px}
+.watch114,.indices114,.index114{margin-bottom:16px}
+.watch114 .panel-title{padding:14px;font-size:16px;font-weight:bold}
+.index114{padding:15px}
+.chart-panel{scroll-margin-top:80px}
+.explainer114,.order-note,.mode-info p,.live-note,.app-footer,.settings-guide,.builder-note,.topbar-title small,.asset-stats p,.settings-layout p:not(.inline-error),.workspace-label,.eyebrow,.page-heading p, .portfolio-chart .panel-title p, .order-summary-time, .toss-guide, .hero-bottom>span{display:none!important}
+.settings-layout{grid-template-columns:minmax(0,1fr)!important}
+@media(max-width:540px){.line114{padding:0 9px;gap:5px}.ticker114{font-size:12px;gap:6px}.ticker114>small{min-width:38px;font-size:10px}.ticker114>span:nth-child(3){min-width:46px;font-size:11px}.ticker114>span small{font-size:10px}.indices114 .ticker114{font-size:13px}.watch114 .ticker114>span:first-child{font-size:11px}.page-heading h1{font-size:20px!important}}
+.contract-fields input,.overseas-contract-filters input{background:white!important;color:#000!important;-webkit-text-fill-color:#000;caret-color:#000}
+.contract-fields input::placeholder,.overseas-contract-filters input::placeholder{-webkit-text-fill-color:#606676}
+.watch114 .panel-title>button:first-child{display:flex;align-items:center;gap:8px;font-weight:650}
+.watchNav114{color:#cbbcff}
+@media(max-width:600px){.topbar{gap:6px!important;padding:0 10px!important}.topbar-right{gap:3px!important}.topbar-title{gap:6px!important;white-space:nowrap}.global-search{min-width:0;flex:1}.global-search input{min-width:0}.topbar .header-avatar{display:none}.watchNav114{display:inline-flex!important}}
