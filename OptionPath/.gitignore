@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+node_modules/
+.env
+.env.*
+*.jks
+*.keystore
+*.pem
+*.key
+*.p12
+build/
+.cache/
+private/
+screenshots/
