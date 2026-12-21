@@ -1,0 +1,7 @@
+.fx118{display:block!important;font-size:11px!important;color:#abb4cc!important;line-height:1.55;margin-top:5px;font-weight:400;white-space:normal}
+button.amount118{padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:inherit;max-width:100%;overflow-wrap:anywhere;min-height:26px;cursor:pointer;opacity:1}
+button.amount118:focus-visible{outline:2px solid #af99ff}
+.of-positions .gain118 small{font:inherit;font-size: .92em;color:inherit;display:inline-block;white-space:pre;margin:0}
+@media(max-width:480px){.of-positions .gain118{font-size:12px}.of-positions tbody td:nth-child(6){align-self:end;min-height:44px}}
+.asset-stats .amount118 small{font-size:14px;color:#abb4cc;white-space:nowrap}
+.overseas-selected-heading>strong{overflow-wrap:anywhere;min-width:0}

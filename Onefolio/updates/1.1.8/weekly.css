@@ -1,0 +1,3 @@
+.overseas-selected-heading:has(.cycle118){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,7.5rem);gap:4px 8px;align-items:center}
+.overseas-selected-heading>.cycle118{grid-column:2;grid-row:1/3;min-width:0;width:100%;padding:8px 4px;border-radius:9px;background:#fff;color:#111827;-webkit-text-fill-color:#111827;font-size:14px;min-height:42px}
+.overseas-contract small,.of-contract-meta{white-space:normal;overflow-wrap:anywhere}
