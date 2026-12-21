@@ -1,0 +1,41 @@
+/* Keep the optional calculator under the book and outside the order controls. */
+.trading-book>.option-theory{
+  box-sizing:border-box;min-width:0;max-width:100%;margin:12px 0 0;padding:12px;
+  background:#171b28;border:1px solid #34394c;color:#f4f5ff;border-radius:12px;
+  line-height:1.48;overflow-wrap:anywhere;word-break:keep-all
+}
+.option-theory .panel-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.option-theory .panel-title h3{color:#f5f5ff;line-height:1.45;font-size:14px;display:block}
+.option-theory .tag{background:#352e50;color:#ddd2ff;font-size:10px}
+.option-theory .theory-price{display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:8px 0 0;border-top:1px solid #34394c}
+.option-theory .theory-price strong{font-size:21px;color:#cfbfff;line-height:1.4;font-variant-numeric:tabular-nums;max-width:100%}
+.option-theory .theory-price span,.option-theory .micro-note{color:#c1c8df;font-size:11px;line-height:1.55;white-space:normal}
+.option-theory .micro-note{margin:6px 0 0}
+.option-theory .theory-inputs{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}
+.option-theory .theory-inputs .field-label{font-size:12px;color:#dce2f5;min-width:0;gap:4px;line-height:1.45}
+.option-theory .theory-inputs input{appearance:textfield;box-sizing:border-box;min-width:0;width:100%;min-height:40px;padding:7px 8px;border:1px solid #444c65;background:#0e111a;color:#fff;-webkit-text-fill-color:#fff;caret-color:#d7caff;font-size:15px;font-variant-numeric:tabular-nums;line-height:1.4;color-scheme:dark}
+.option-theory .theory-inputs input::-webkit-inner-spin-button,.option-theory .theory-inputs input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.option-theory .theory-inputs input::placeholder{color:#a8b1cb;-webkit-text-fill-color:#a8b1cb;opacity:1;font-size:12px}
+.option-theory .theory-inputs input:focus-visible,.option-theory .reset123:focus-visible{outline:2px solid #beacff;outline-offset:1px}
+.option-theory .reset123{background:#302a49;color:#e3dcff;border:1px solid #64568e;border-radius:8px;min-height:36px;max-width:100%;padding:6px 8px;font-size:12px;font-weight:600;white-space:normal}
+.option-theory>.reset123{margin-top:10px;width:100%}
+.order-body>.order-total+.order-submit{margin-top:12px}
+@media(max-width:1120px){
+ .trading-layout.pricing123{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pricing123>.trading-main{grid-area:1/1/2/-1}
+ .pricing123>.trading-book{grid-area:2/1}
+ .pricing123>.trading-order{grid-area:2/2}
+}
+@media(min-width:720px) and (max-width:1120px){
+ .option-theory .theory-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:540px){
+ .trading-layout.pricing123{gap:12px 9px}
+ .trading-book>.option-theory{padding:10px 8px}
+ .option-theory .panel-title h3{font-size:13px}
+ .option-theory .theory-inputs .field-label{font-size:11px}
+ .option-theory .theory-inputs input{padding:7px 6px}
+ .pricing123 .order-panel>.panel-title{flex-wrap:wrap;gap:6px}
+ .pricing123 .buying-power-summary{flex:1 0 100%}
+ .pricing123 .order-total strong{overflow-wrap:anywhere}
+}
