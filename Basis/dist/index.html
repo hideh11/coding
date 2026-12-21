@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-src https://www.tradingview-widget.com; base-uri 'none'; form-action 'none'; connect-src 'self' wss://api.derivws.com wss://api.hyperliquid.xyz https://api.hyperliquid.xyz https://markets.newyorkfed.org https://api-fxpractice.oanda.com https://stream-fxpractice.oanda.com https://api-fxtrade.oanda.com https://stream-fxtrade.oanda.com">
+<title>Basis · S&P 500 선물 추정</title>
+<link rel="icon" href="./logo.svg">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
+<symbol id="signal" viewBox="0 0 24 24"><path d="M8.4 8.5a5 5 0 0 0 0 7m7.2 0a5 5 0 0 0 0-7M5.4 5.5a9.1 9.1 0 0 0 0 13m13.2 0a9.1 9.1 0 0 0 0-13"/><circle cx="12" cy="12" r="1.35" fill="currentColor"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.1 2.2c-1.3.9-1.6 1.1-1.6 2.4M12 17h.01"/></symbol>
+<symbol id="iClock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20.6 14.6A9 9 0 0 1 9.4 3.4 9 9 0 1 0 20.6 14.6Z"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+<symbol id="index" viewBox="0 0 24 24"><path d="m3 16 6-6 4 4 8-9m-6 0h6v6M3 20h18"/></symbol>
+<symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+<symbol id="spread" viewBox="0 0 24 24"><path d="M4 4h16M4 20h16M12 7v10m-3-7 3-3 3 3m-6 4 3 3 3-3"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+</svg>
+<header><div class="wrap bar">
+<div class="brand"><img src="./logo.svg" alt="" width="34" height="34">Basis</div>
+<div class="actions"><span class="clock"><svg><use href="#iClock"/></svg><time id="clock">KST</time></span>
+<button id="theme" class="icon" aria-label="어두운 테마 전환" title="테마 전환"><svg><use href="#moon"/></svg></button>
+<button id="guide" class="icon" aria-label="이용 안내" title="이용 안내"><svg><use href="#help"/></svg></button>
+<button id="source" class="connect"><svg><use href="#signal"/></svg>시세 연결</button></div>
+</div></header>
+<main class="wrap">
+<div class="heading"><h1>S&amp;P 500 선물 추정</h1><div class="statusrow"><span id="status" class="status"><i></i><span>연결 중</span></span><span id="update"></span></div></div>
+<div id="warning" hidden role="status"></div>
+<section class="quotes" aria-label="시세 요약">
+<article class="panel card spot">
+<div class="label"><span class="glyph"><svg><use href="#index"/></svg></span><h2 id="spotTitle">SPX500 기준가</h2></div>
+<div class="value"><span id="spotValue">—</span><svg class="spark" id="spotSpark" aria-hidden="true"></svg></div>
+<div class="caption"><span id="provider">데이터 수신 대기</span><button id="compareBtn">FXCM 시세</button></div>
+</article>
+<article class="panel card featured">
+<div class="label"><span class="glyph"><svg><use href="#layers"/></svg></span><h2 id="esTitle">ES1! 추정가</h2><span class="tag" id="modelTag">이론가</span></div>
+<div class="value"><span id="esValue">—</span><svg class="spark" id="esSpark" aria-hidden="true"></svg></div>
+<div class="caption" id="contractMeta"></div>
+</article>
+<article class="panel card spread">
+<div class="label"><span class="glyph"><svg><use href="#spread"/></svg></span><h2>추정 베이시스</h2><button class="hint" id="aboutBasis" aria-label="베이시스 설명"><svg><use href="#info"/></svg></button></div>
+<div class="value"><span id="basisValue">—</span><small>pt</small></div>
+<div class="caption"><strong id="percent">—</strong><span id="spreadText">선물 추정가와 기준가의 차이</span></div>
+</article>
+</section>
+<section class="dashboard">
+<article class="panel graph">
+<div class="chartHead"><h2>가격 추이</h2><div class="ranges" aria-label="차트 기간" role="group">
+<button data-range="15">15분</button><button data-range="60" aria-pressed="true">1시간</button><button data-range="240">4시간</button><button data-range="1440">1일</button></div></div>
+<div class="legend" role="group" aria-label="차트 가격 선택"><button data-line="es" aria-pressed="true"><i></i><span id="chartES">ES1! 추정가</span></button><button data-line="s"><i></i><span id="chartSpot">SPX500 기준가</span></button></div>
+<div id="chart" tabindex="0" role="group" aria-label="시간별 가격 차트. 좌우 방향키로 각 시점 가격을 확인할 수 있습니다.">
+<svg id="plot" role="img" aria-label="가격 추이"></svg>
+<div id="empty">시세를 불러오는 중입니다.</div><div id="tooltip" hidden></div></div>
+<div id="chartNote"></div>
+<div class="summary"><div><span>구간 고가</span><b id="high">—</b></div><div><span>구간 저가</span><b id="low">—</b></div><div><span>구간 변동</span><b id="change">—</b></div></div>
+</article>
+<aside class="panel settings">
+<div class="asideHead"><h2><svg><use href="#settings"/></svg>추정 설정</h2><button id="resetBtn" title="설정 초기화" aria-label="추정 설정 초기화" class="icon"><svg><use href="#reset"/></svg></button></div>
+<div class="tabs" role="group" aria-label="계산 방식"><button data-model="carry" aria-pressed="true">이론가</button><button data-model="fixed">직접 보정</button></div>
+<div class="row"><label for="contract">기준 월물</label><span class="meta" id="remaining"></span></div>
+<div class="select"><select id="contract" aria-label="기준 월물"></select><svg><use href="#down"/></svg></div>
+<div id="carry" class="params">
+<div><div class="row"><label for="rate">연 금리</label><button id="sofrBtn" class="meta">SOFR 조회</button></div>
+<div class="number"><button data-target="rate" data-d="-1" aria-label="금리 감소">−</button><div><input type="number" id="rate" inputmode="decimal" min="-5" max="30" step="0.01" value="4.00"><span>%</span></div><button data-target="rate" data-d="1" aria-label="금리 증가">+</button></div></div>
+<div><div class="row"><label for="dividend">예상 연 배당수익률</label><span class="meta">가정값</span></div>
+<div class="number"><button data-target="dividend" data-d="-1" aria-label="배당수익률 감소">−</button><div><input type="number" id="dividend" inputmode="decimal" min="0" max="20" step="0.01" value="1.20"><span>%</span></div><button data-target="dividend" data-d="1" aria-label="배당수익률 증가">+</button></div></div>
+</div>
+<div id="fixed" class="params" hidden><div>
+<div class="row"><label for="offset">고정 베이시스</label><span class="meta">ES − 기준가</span></div>
+<div class="number"><button data-target="offset" data-d="-1" aria-label="베이시스 감소">−</button><div><input type="number" id="offset" inputmode="decimal" step="0.01" min="-1000" max="1000" value="0.00"><span>pt</span></div><button data-target="offset" data-d="1" aria-label="베이시스 증가">+</button></div>
+</div><button id="calibrate" class="soft">동시 관측값으로 계산</button><span class="meta" id="fixedNote">시세 출처나 월물이 바뀌면 보정을 해제합니다.</span></div>
+<div class="foot" id="formulaNote"></div>
+</aside>
+</section>
+<footer><span><svg><use href="#info"/></svg>ES1!은 추정값이며 실제 CME 체결가와 다를 수 있습니다.</span><button id="detailsBtn">계산 방법과 출처</button></footer>
+</main>
+<dialog id="sourceBox" aria-labelledby="sourceName"><form id="sourceForm" autocomplete="off">
+<div class="dialogHead"><h2 id="sourceName">시세 연결</h2><button class="icon close" type="button" aria-label="닫기"><svg><use href="#x"/></svg></button></div>
+<div class="options">
+<label><input type="radio" name="feed" value="auto" checked><span>자동 선택 <b>기본</b><small>Deriv US 500을 우선 사용하고 휴장이나 수신 지연 시 XYZ로 전환합니다.</small></span></label>
+<label><input type="radio" name="feed" value="oanda"><span>OANDA · SPX500_USD<small>본인 계정의 실시간 CFD 매수·매도 호가 중간값</small></span></label>
+<div id="credentials" hidden>
+<div class="select"><select id="env" aria-label="계정 유형"><option value="practice">모의 계정</option><option value="live">실계정</option></select><svg><use href="#down"/></svg></div>
+<label>계정 ID<input id="account" type="text" maxlength="60" autocomplete="off" spellcheck="false"></label>
+<label>개인 API 토큰<input id="token" type="password" maxlength="255" autocomplete="new-password" spellcheck="false"></label>
+<p>SPX500_USD를 지원하는 v20 계정이 필요합니다. 토큰은 거래 권한도 가질 수 있으므로 본인 기기에서만 사용하세요. 브라우저에서 OANDA로만 전송하며, 연결을 해제하거나 새로고침하면 삭제됩니다.</p>
+</div>
+<label><input type="radio" name="feed" value="deriv"><span>Deriv · US 500<small>OTC_SPC 실시간 시세. 휴장 시 마지막 가격 유지</small></span></label>
+<label><input type="radio" name="feed" value="xyz"><span>XYZ · S&amp;P 500 참조값<small>Hyperliquid의 xyz:SP500 오라클 가격</small></span></label>
+<label><input type="radio" name="feed" value="manual"><span>SPX500 직접 입력<small>원하는 공급자의 기준가로 한 번 계산합니다.</small></span></label>
+<div id="manualEntry" hidden><label>기준가<input type="number" id="manual" step="any" min="100" max="999999" inputmode="decimal"></label></div>
+</div>
+<p id="sourceHelp">공개 시세는 SPX500의 대체 지표입니다. FXCM과 OANDA의 실제 호가에는 차이가 있을 수 있습니다.</p>
+<button type="submit" class="primary">적용하기</button></form></dialog>
+<dialog id="guideBox" aria-labelledby="guideName"><div class="dialogHead"><h2 id="guideName">계산 방법과 출처</h2><button class="icon close" aria-label="닫기"><svg><use href="#x"/></svg></button></div>
+<h3>어떤 가격을 보여주나요?</h3>
+<p>ES1!은 S&amp;P 500 E-mini 선물의 연속선물 기호입니다. 이 화면은 선택한 월물의 현재 가치를 추정합니다. 미래 가격을 예측하지 않습니다.</p>
+<h3>이론가와 베이시스</h3>
+<p class="equation">추정가 = 기준가 × [1 + (연 금리 − 연 배당수익률) × 잔여일 ÷ 360]</p>
+<p>이율은 소수로 환산하고, 배당은 만기까지 고르게 발생한다고 가정합니다. 결과는 0.25포인트 단위로 반올림합니다. 추정가에서 기준가를 빼면 화면의 베이시스가 됩니다.</p>
+<p>뉴욕 연은에서 최근 7일 이내의 SOFR을 받으면 연 금리에 적용합니다. 조회 실패 시 기본 가정은 금리 4.00%, 배당수익률 1.20%입니다. 익일물 금리와 실제 만기 조달금리에는 차이가 있습니다.</p>
+<h3>직접 보정</h3><p>같은 시각에 관측한 비조정 선물 가격과 선택한 기준가의 차이를 입력하세요. 이 차이만 현재 기준가에 더하며 금리와 배당을 중복 적용하지 않습니다. 시간이 지나면 다시 보정하세요.</p>
+<h3>어느 월물을 사용하나요?</h3><p id="rollNote"></p>
+<p>자동 모드는 CME 관행에 따라 만기 셋째 금요일이 속한 주의 월요일 거래 세션부터 다음 분기물로 바꿉니다. TradingView의 전환일이나 휴장일과 다를 수 있습니다. 2028년 이후는 통상 일정으로 추정합니다. 필요하면 월물을 직접 선택하세요.</p>
+<h3>입력 데이터</h3>
+<p id="liveInfo"></p>
+<p>Deriv의 US 500은 장외 지수입니다. XYZ의 오라클은 미국 정규장에는 지수를, 선물만 거래될 때에는 선물에서 환산한 값을 참고합니다. 주말 등에는 외부 지수와 괴리가 커질 수 있습니다. OANDA를 연결하면 해당 브로커의 SPX500 CFD 중간값을 사용합니다.</p>
+<p>차트는 현재 설정으로 다시 계산합니다. 과거 구간은 1분봉 종가, 이후는 수신한 가격 기준입니다. 20초 동안 새 호가를 받지 못하면 지연으로 표시합니다. XYZ 접속 전 구간은 무기한 선물 1분봉에 최초 오라클과 당시 중간가의 차이를 더한 근사치입니다. 실시간 오라클 수신 구간과 분리해 표시합니다. 차트 밑의 고가·저가는 표시한 표본 기준입니다.</p>
+<div class="links">
+<a href="https://www.cmegroup.com/trading/equity-index/fairvalue.html" target="_blank" rel="noopener noreferrer">CME 이론가</a>
+<a href="https://www.cmegroup.com/trading/equity-index/rolldates.html" target="_blank" rel="noopener noreferrer">CME 월물 교체일</a>
+<a href="https://www.newyorkfed.org/markets/reference-rates/sofr" target="_blank" rel="noopener noreferrer">뉴욕 연은 SOFR</a>
+<a href="https://developers.deriv.com/docs/workflows/" target="_blank" rel="noopener noreferrer">Deriv</a>
+<a href="https://docs.trade.xyz/perpetuals/markets/equity-indices/" target="_blank" rel="noopener noreferrer">XYZ</a>
+<a href="https://developer.oanda.com/rest-live-v20/pricing-ep/" target="_blank" rel="noopener noreferrer">OANDA</a>
+<a href="https://www.tradingview.com/symbols/SPX500/?exchange=FX" target="_blank" rel="noopener noreferrer">FXCM 시세 확인</a>
+<a href="https://www.tradingview.com/symbols/CME_MINI-ES1!/" target="_blank" rel="noopener noreferrer">TradingView ES1!</a>
+</div></dialog>
+<dialog id="pairBox" aria-labelledby="pairTitle"><form id="pairForm">
+<div class="dialogHead"><h2 id="pairTitle">동시 관측값 보정</h2><button class="icon close" type="button" aria-label="닫기"><svg><use href="#x"/></svg></button></div>
+<p id="pairDesc"></p><label>관측한 기준가<input id="observed" type="number" min="100" max="999999" step="any" required inputmode="decimal"></label>
+<label>같은 시각의 ES 가격<input id="future" type="number" min="100" max="999999" step=".25" required inputmode="decimal"></label>
+<p id="pairText">지연 시세를 사용할 때는 기준가도 같은 시각으로 맞추세요.</p>
+<button class="primary" type="submit">베이시스 적용</button></form></dialog>
+<dialog id="compareBox" aria-labelledby="compareTitle"><div class="dialogHead"><h2 id="compareTitle">FXCM · SPX500</h2><button class="icon close" aria-label="닫기"><svg><use href="#x"/></svg></button></div>
+<div id="widget"></div>
+<p>TradingView의 FXCM 시세는 비교용입니다. 추정에는 대시보드에 표시된 시세 출처를 사용합니다.</p>
+<div class="links"><a href="https://www.tradingview.com/symbols/SPX500/?exchange=FX" target="_blank" rel="noopener noreferrer">SPX500 by TradingView</a></div></dialog>
+<div role="status" id="toast" hidden></div>
+</body></html>
