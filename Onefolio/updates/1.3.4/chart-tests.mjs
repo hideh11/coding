@@ -1,0 +1,44 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const src=readFileSync(process.argv[2],"utf8");
+const state=[];
+let i=0;
+const dt={useMemo:f=>f(),useState:v=>{const k=i++;return [state[k]??v,x=>state[k]=x]}};
+const h=(type,props)=>({type,...props});
+const draw=Function("dt","VL","V",src.slice(src.indexOf("const assetKinds115="),src.indexOf("function XL(",src.indexOf("function oh(")))+";return oh")(dt,()=>({width:330}),{jsx:h,jsxs:h});
+function record(id,stocks,live125=false){
+ const totalKRW=stocks+75;
+ return {id,timestamp:new Date(1000*id).toISOString(),totalKRW,accounts:[{totalKRW,parts:{cash:25,derivatives:50,stocks}}],live125};
+}
+let snapshots=[record(2,25,true),record(1,0)];
+const nodes=x=>Array.isArray(x)?x.flatMap(nodes):x?.type?[x,...nodes(x.children)]:[];
+function view(height=120){i=0;return nodes(draw({height,snapshots}))}
+const btn=label=>view().find(n=>n.type==="button"&&(n["aria-label"]===label||n.children===label));
+function check(status,value){
+ for(const height of [120,220]){
+ const tree=view(height);
+ assert(tree.some(n=>n.type==="strong"&&n.children===status));
+ assert.equal(tree.find(n=>n.className==="stock125").children,value);
+ assert.match(tree.find(n=>n.type==="time").children,/1970-01-01 09:00:/);
+ }
+}
+check("현재","25원");
+view().find(n=>n.type==="svg").onPointerMove({pointerType:"mouse",buttons:0});
+check("현재","25원");
+btn("이전 기록").onClick();
+snapshots.push(record(3,50,true));
+check("과거 기록","0원");
+btn("현재로").onClick();
+check("현재","50원");
+snapshots=[record(1,0),record(2,25)];
+check("최근 기록","25원");
+btn("이전 기록").onClick();
+btn("최신으로").onClick();
+check("최근 기록","25원");
+console.log("PASS dashboard and asset chart dates, stock values, current vs saved selection, return to latest");
+snapshots=[record(1,35),{...record(2,75),note:"추정 포함 · 주식 체결가 · 미확인 현금 제외"}];
+check("최근 기록 · 추정","75원");
+snapshots.push(record(3,90,true));
+btn("이전 기록").onClick();
+check("과거 기록 · 추정","75원");
+assert(!src.includes("추정 포함 · 자동 기록 보류"));
