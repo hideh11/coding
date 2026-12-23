@@ -1,0 +1,49 @@
+
+.time138{color:#c0bdd3;font-size:13px}
+.markets138{--mut:#bfc2d3;--ink:#f5f6fd;--accent:#cab8ff;background:#151821;color:var(--ink);font-size:14px;max-width:880px;margin:0 auto 24px;width:100%;padding:0 clamp(13px,4vw,27px);line-height:1.55;overflow-wrap:anywhere}
+.markets138 :is(button,a){font-size:inherit;text-decoration:none;line-height:1.45;cursor:pointer;color:inherit;min-width:0}
+.markets138 button{border:0;background:transparent;padding:0}
+.markets138 :is(button,a):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.markets138 small{font-size:12px;color:var(--mut);line-height:1.6}
+.markets138 .tabs138{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #323441;margin-bottom:15px}
+.markets138 .tabs138 button{color:var(--mut);padding:16px 0 14px;border-bottom:3px solid transparent;font-size:16px;font-weight:650}
+.markets138 .tabs138 button[aria-pressed=true]{border-color:#b79bff;color:var(--accent)}
+.markets138 .chips138{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.markets138 .chips138 button{flex:1 0 auto;background:#202430;color:#d5d8e7;padding:8px 6px;border-radius:9px;font-weight:600;font-size:13px;border:1px solid #333644}
+.markets138 .topics138 button{flex:0 1 auto;padding:7px 11px;border-radius:18px}
+.markets138 .chips138 button[aria-pressed=true]{background:#38304f;border-color:#655787;color:#e0d5ff}
+.markets138 .search138{display:flex;align-items:center;gap:9px;padding:0 12px;border-radius:10px;background:#fff;color:#000}
+.markets138 .search138 input{width:100%;min-width:0;flex:1;padding:0;height:43px;background:#fff;color:#000!important;-webkit-text-fill-color:#000!important;font-size:15px;border:none;box-shadow:none}
+.markets138 .search138 input::placeholder{color:#181818;opacity:1}
+.markets138 .search138 button{font-size:21px;color:black;width:30px}
+.markets138 .tools138,.markets138 .tools138>div{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.markets138 .tools138{margin:8px 0;gap:6px}
+.markets138 .tools138 button{display:inline-flex;align-items:center;gap:6px;min-height:38px;font-size:13px;color:var(--mut);font-weight:550}
+.markets138 .tools138 button[aria-pressed=true]{color:var(--accent);font-weight:750}
+.markets138 .date138{padding:15px 0 7px;color:#e4e7f3;font-weight:650;font-size:14px}
+.markets138 .date138 b{color:#cab8ff;margin-right:7px}
+.markets138 .event138{--tag:#88bcff;display:grid;grid-template-columns:minmax(0,1fr) 36px;border-top:1px solid #303443;align-items:center}
+.markets138 .event138.fed{--tag:#c7a4ff}
+.markets138 .event138.earn{--tag:#62d8bb}
+.markets138 .row138{display:flex;align-items:center;text-align:left;gap:11px;padding:15px 0}
+.markets138 .clock138{flex:0 0 69px;font-size:16px;font-variant-numeric:tabular-nums;font-weight:650;border-right:2px solid var(--tag)}
+.markets138 .row138 small{display:block;font-weight:450;margin-top:3px}
+.markets138 .clock138 small{color:var(--tag);font-size:11.5px}
+.markets138 .title138{min-width:0;word-break:keep-all}
+.markets138 .title138 strong{font-weight:650;font-size:15px;display:block}
+.markets138 .star138{height:46px;display:grid;place-items:center;color:#a3a9c4}
+.markets138 .star138[aria-pressed=true]{color:#ffd184}
+.markets138 .detail138,.markets138 footer>div{display:flex;align-items:center;gap:5px 15px;flex-wrap:wrap}
+.markets138 .detail138{grid-column:1/-1;background:#202432;padding:10px 12px;margin-bottom:10px;border-radius:10px}
+.markets138 .detail138 small{flex-basis:100%}
+.markets138 .link138,.markets138 .detail138 button{color:#d2c2ff;font-size:13px;padding:7px 0}
+.markets138 .more138,.markets138 .external138{display:block;background:#2b2840;color:#e5dbff;font-weight:600;border-radius:10px;width:100%;text-align:center;margin:15px 0;padding:12px}
+.markets138 .empty138{text-align:center;padding:25px 8px;color:var(--mut)}
+.markets138 .article138{display:block;border-top:1px solid #303443;padding:14px 0}
+.markets138 .article138 strong{display:block;font-size:15px;font-weight:600;line-height:1.55;margin-top:5px}
+.markets138 footer{display:block;border-top:1px solid #303443;padding:16px 0;margin:15px 0 0;text-align:left}
+.markets138 footer>div{margin-top:5px}
+@media(max-width:380px){.markets138 .chips138 button{font-size:12px;padding:8px 5px}.markets138 .clock138{flex-basis:60px}.markets138 .row138{gap:8px}.markets138 .clock138 small{font-size:11px}}
+.sidebar{overflow-y:auto;overscroll-behavior:contain}
+.sidebar nav{flex-shrink:0}
+.markets138 .clock138 small{padding-right:3px;line-height:1.35}
