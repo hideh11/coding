@@ -1,0 +1,48 @@
+# 턴코치 1.0.0
+
+한국어 포켓몬 챔피언스 싱글배틀 연습과 복기용 Android 앱입니다. 내 파티를 등록해 두면 화면에 보이는 이름과 HP 바를 읽고, 현재 기술과 교체 후보를 비교합니다. 게임 조작은 플레이어가 직접 합니다.
+
+**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.0.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.0.0-source.zip)
+
+![가상 예시 파티로 실행한 대전 분석](docs/preview.png)
+
+## 시작하기
+
+1. Android 8.0 이상과 최신 Android System WebView가 필요합니다. 기존 배틀 어시스턴트와 별개의 패키지인 `app.turncoach`로 설치됩니다. 기존 파티를 자동으로 가져오지 않습니다.
+2. **내 파티**에서 예시를 수정하거나 지우고 3~6마리를 등록하세요. 각 포켓몬의 실제 기술, 도구, 특성, 성격과 능력 포인트를 맞춘 후 세 마리를 선출합니다.
+3. **대전 분석 → 캡처 불러오기**에서 한국어 가로 기술 선택 화면을 열어 양쪽 이름과 체력 추정값을 점검하세요. 이름이 틀리면 **수정**을 누르고 원하는 이름으로 학습할 수 있습니다.
+4. 허용된 연습에서 **플로팅 시작**을 누르고 다른 앱 위에 표시와 화면 공유를 허용하세요. 가능하면 게임 하나만 공유하세요. 내 포켓몬은 선출한 세 마리에서 찾습니다.
+5. 작은 창의 윗부분을 끌어 위치를 바꿀 수 있습니다. **상세 · 수정**으로 다른 후보와 추정 근거를 확인하세요. 수동 적용 후에는 **인식 재개**를 눌러야 합니다. **×** 또는 종료 알림을 누르면 공유가 끝납니다.
+6. 게임에서 실제 선택한 행동을 기록한 뒤 **효과적** 또는 **아쉬움**으로 평가하면 기기에서 모델을 갱신합니다.
+
+화면 이미지는 파일로 저장하거나 전송하지 않습니다. 앱에 인터넷, 접근성 서비스, 마이크 또는 게임 제어 권한이 없습니다. 파티, 학습에 사용한 축소 글자 특징, 모델과 최근 행동은 앱의 로컬 저장소에 남습니다. 사용자가 이미지를 따로 저장했다면 원래 파일은 기기에 남습니다.
+
+## 지원 범위
+
+- 싱글 M-D 도감 288개 등록 항목과 배틀 중 폼을 포함한 383개 계산 항목을 지원합니다. 이름표가 같은 폼, 별명, 상태와 필드는 직접 확인하세요. 더블배틀과 선출 화면의 그림 인식은 지원하지 않습니다.
+- 상대 정보가 없으면 2026년 11월 Pokémon Showdown 싱글 M-C 집계 또는 습득 가능 기술로 추정합니다. 개인화는 사용자가 남긴 선택 평가로 학습합니다. 추천 점수는 승률과 다릅니다.
+- HP는 바의 길이로 추정하므로 오차가 있습니다. 같은 값을 연속 확인해도 오인식이 반복될 수 있습니다. 이름표가 가려지거나 화면 공유가 차단된 환경에서는 직접 입력하세요.
+- 한국어 공개 화면 표본과 브라우저 통합 시험을 거쳤습니다. 실제 Android 휴대폰과 태블릿의 화면 공유·회전·발열·게임 호환성은 검증하지 못했습니다.
+- 비공식 도구입니다. [온라인 대전 주의사항](https://web-view.app.pokemonchampions.jp/battle/pages/events/rs179440087330payxlf/ko/event.html)과 대회 규정을 확인하고 외부 조언이 허용된 연습 또는 경기 후 복기에만 사용하세요.
+
+## 검증 및 빌드
+
+Linux x86-64에서 JDK 17 이상과 Python 3.10 이상을 사용합니다. 빌드 스크립트가 공식 Android SDK 35와 Build Tools 35를 내려받아 체크섬을 검증합니다. SDK 사용 조건은 [Android Developers](https://developer.android.com/studio/terms)를 참고하세요. 도감과 모델은 APK에 포함됩니다.
+
+```sh
+node tests/vision.cjs
+node tests/coach.cjs --all
+python3 tools/check-catalog.py
+python3 build_android.py --output local-build/TurnCoach-1.0.0.apk
+```
+
+선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.0.0.apk.sha256`에서 확인할 수 있습니다.
+
+최초 로컬 빌드는 프로젝트의 `private-signing`에 별도의 서명키를 만듭니다. 이 폴더는 비공개로 두세요. 직접 만든 키로 서명한 파일은 공개 APK와 서명이 달라 덮어쓸 수 없습니다. 서명키와 테스트에 사용한 게임 캡처는 배포본에 포함하지 않습니다.
+
+## 코드와 데이터
+
+- [화면 인식과 보정](docs/vision.md) · [상대 정보 추정](docs/prior.md) · [행동 순위와 학습](docs/model.md) · [검증 내역과 기기 점검표](docs/qa.md)
+- `android/src/main`은 MediaProjection과 WebView를 연결합니다. `web/app.js`는 입력과 상태 관리를 담당합니다. 화면 판독은 `web/vision.js`, 기술·교체 비교와 학습은 `web/coach.js`에서 처리합니다.
+- 데이터와 계산 엔진은 Battle Assistant 1.11.0의 공개 가능한 도감과 MIT 배포 번들을 재사용했습니다. `web/engine.bundle.js`는 Champions용 @smogon/calc 0.12.0을 포함한 사전 빌드 의존성입니다. 수정한 도감과 출처는 `web/data.js`의 meta에 남겼습니다. 도감은 [공식 M-D 목록](https://champions-news.pokemon-home.com/ko/page/878.html), Pokémon Showdown과 PokeAPI에 기반합니다.
+- Noto Sans CJK KR 글자를 렌더링한 뒤 특징량만 생성합니다. 재생성에는 Python Pillow와 해당 글꼴이 필요합니다. 게임 그림·음악·화면을 배포하지 않습니다. Pokémon 관련 명칭과 상표는 각 권리자에게 귀속됩니다. 관련 라이선스는 LICENSE, docs와 앱의 **학습 기록 → 라이선스 보기**에 있습니다.

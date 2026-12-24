@@ -1,0 +1,1322 @@
+'use strict';
+const el = (id) => document.getElementById(id);
+const d = CHAMPIONS_DATA,
+  db = Object.fromEntries(
+    ['species', 'moves', 'abilities', 'items', 'types', 'natures'].map((k) => [
+      k,
+      new Map(d[k].map((s) => [s.name, s])),
+    ]),
+  );
+const sp = (n) => db.species.get(n),
+  ko = (k, n) => db[k].get(n)?.ko || n || '',
+  pn = (n) => ko('species', n),
+  mn = (n) => ko('moves', n);
+const h = (s) =>
+  String(s ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+const copy = (p) => JSON.parse(JSON.stringify(p)),
+  pct = (n) => (Number.isFinite(n) ? n + '%' : '?');
+const stats = { hp: 'HP', atk: '공격', def: '방어', spa: '특공', spd: '특방', spe: '스피드' };
+const cond = { '': '정상', par: '마비', brn: '화상', psn: '독', tox: '맹독', slp: '잠듦', frz: '얼음' };
+const weather = { '': '맑음 (기본)', Sun: '쾌청', Rain: '비', Sand: '모래바람', Snow: '눈' };
+const terrain = {
+  '': '필드 없음',
+  Electric: '일렉트릭',
+  Psychic: '사이코',
+  Misty: '미스트',
+  Grassy: '그래스',
+};
+const colors = {
+  Grass: '#3c9068',
+  Dark: '#705d78',
+  Fairy: '#bd5387',
+  Steel: '#55728e',
+  Fire: '#cc5438',
+  Dragon: '#694ab8',
+  Electric: '#b27822',
+  Water: '#347ac2',
+  Ice: '#228591',
+  Normal: '#757a80',
+  Ground: '#ad6c3b',
+  Fighting: '#bd5140',
+  Rock: '#947438',
+  Flying: '#6774a5',
+  Ghost: '#715796',
+  Poison: '#9450a2',
+  Psychic: '#c34470',
+  Bug: '#78892e',
+};
+const symbols = {
+  battle: '<path d="m4 4 4 1 12 12-3 3L5 8zM20 4l-4 1-3 3m-5 5-4 4 3 3 4-4m2 2 5-5M6 13l5 5"/>',
+  party:
+    '<circle cx="9" cy="8" r="4"/><path d="M2 20v-2c0-6 14-6 14 0v2M16 4a4 4 0 0 1 0 8m2 2c3 0 4 2 4 4v2"/>',
+  scan: '<path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3m0 8v3q0 2-2 2h-3m-8 0H5q-2 0-2-2v-3M2 12h20"/><path d="M9 8h6m-6 8h6"/>',
+  brain: '<path d="M3 18V6m0 13h18m-14-5 4-5 4 3 6-8M16 4h5v5"/>',
+  arrow: '<path d="m9 6 6 6-6 6"/>',
+  switch: '<path d="M3 8h17l-4-4M21 16H4l4 4"/>',
+  edit: '<path d="m4 16 12-12 4 4L8 20H4zm10-10 4 4"/>',
+  again: '<path d="M4 11a8 8 0 1 1 3 7M4 4v7h7"/>',
+  photo:
+    '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m4 17 5-5 3 3 4-4 5 5"/><circle cx="9" cy="9" r="1"/>',
+  bolt: '<path d="M14 2 4 14h7l-1 8 10-13h-7z"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  tick: '<path d="m4 12 5 5 11-11"/>',
+  close: '<path d="m6 6 12 12M6 18 18 6"/>',
+  field: '<path d="M3 6h12a2 2 0 1 0-2-2M2 12h17a2 2 0 1 0-2-2M5 17h8a2 2 0 1 1-2 2"/>',
+  play: '<path d="m7 4 12 8-12 8z"/>',
+};
+const icon = (key, w = 20) =>
+  `<svg width="${w}" height="${w}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9">${symbols[key]}</svg>`;
+const btn = (action, label, cl = '', idx = '') =>
+  `<button class="${cl}" data-a="${action}" data-i="${idx}">${label}</button>`;
+const badge = (s, c = '') => `<span class="tag ${c}">${h(s)}</span>`;
+const typed = (t) => `<span class="type" style="--type:${colors[t]}">${ko('types', t)}</span>`;
+const types = (n) => (sp(n)?.types || []).map(typed).join('');
+const hpbar = (v) =>
+  `<div class="meter"><i style="width:${v || 0}%;background:${v > 50 ? '#23ab81' : v > 20 ? '#eea041' : '#ea5764'}"></i></div>`;
+const section = (title, extra = '') => `<div class="row sec"><h2>${title}</h2>${extra}</div>`;
+const label = (s, inpt) => `<label><span>${s}</span>${inpt}</label>`;
+const select = (id, opts, val) =>
+  `<select id="${id}">${Object.entries(opts)
+    .map(([k, s]) => `<option value="${h(k)}" ${k === val ? 'selected' : ''}>${h(s)}</option>`)
+    .join('')}</select>`;
+const key = 'turncoach.1',
+  live = location.search.includes('live'),
+  native = window.Turn;
+const exampleTeam = () =>
+  [
+    {
+      species: 'Garchomp',
+      moves: ['Earthquake', 'Dragon Claw', 'Rock Slide', 'Swords Dance'],
+      ability: 'Rough Skin',
+      item: 'Life Orb',
+      nature: 'Jolly',
+      points: { hp: 2, atk: 32, spe: 32 },
+    },
+    {
+      species: 'Primarina',
+      moves: ['Moonblast', 'Sparkling Aria', 'Ice Beam', 'Aqua Jet'],
+      ability: 'Torrent',
+      item: 'Assault Vest',
+      nature: 'Modest',
+      points: { hp: 32, spa: 32, def: 2 },
+    },
+    {
+      species: 'Meowscarada',
+      moves: ['Flower Trick', 'Knock Off', 'U-turn', 'Triple Axel'],
+      ability: 'Protean',
+      item: 'Focus Sash',
+      nature: 'Jolly',
+      points: { hp: 2, atk: 32, spe: 32 },
+    },
+  ].map((p) => ({ ...p, selected: true, hpPercent: 100 }));
+const blank = (n = '', hp = null) => ({ species: n, hpPercent: hp, ability: '', item: '', moves: [] });
+function defaults() {
+  return {
+    team: exampleTeam(),
+    active: 0,
+    foe: blank('Lucario', 76),
+    example: true,
+    source: '예시',
+    field: {},
+    regions: {},
+    history: [],
+    model: null,
+    seen: {},
+    pin: false,
+  };
+}
+let S = defaults();
+try {
+  S = JSON.parse(localStorage.getItem(key)) || S;
+} catch {}
+let page = 0,
+  timer,
+  modal = '',
+  chooser = null,
+  result,
+  editing = null,
+  focusSide = '',
+  lastFrame = null,
+  reading = null,
+  regionKey = 'foeName';
+let waiting = live,
+  held = false,
+  busy = false,
+  lastStamp = 0,
+  notice = '이름과 체력바를 찾는 중',
+  lastObserved = '',
+  repeat = 0;
+let ranksKey = '',
+  pendingRegion,
+  previousFoe = null;
+function tip(s) {
+  el('toast').textContent = s;
+  el('toast').classList.add('up');
+  clearTimeout(timer);
+  timer = setTimeout(() => el('toast').classList.remove('up'), 2600);
+}
+function save() {
+  try {
+    localStorage.setItem(key, JSON.stringify(S));
+  } catch {
+    tip('저장 공간이 부족합니다.');
+  }
+}
+function team() {
+  return S.team.filter((x) => x.selected);
+}
+function mine() {
+  return S.team[S.active];
+}
+function forgetFrame() {
+  if (S.foe.species) previousFoe = copy(S.foe);
+  S.foe = blank();
+  waiting = true;
+}
+function recall(n, hp) {
+  if (previousFoe && !S.foe.species) S.foe = previousFoe;
+  previousFoe = null;
+  if (S.foe.species && S.foe.species !== n) S.seen[S.foe.species] = { ...S.foe, boosts: {} };
+  if (S.foe.species !== n) S.foe = copy(S.seen[n] || blank(n));
+  if (hp !== undefined) S.foe.hpPercent = hp;
+}
+function activate(i) {
+  if (i !== S.active) {
+    if (mine()) {
+      clearSelections(mine());
+    }
+    S.active = i;
+  }
+}
+function resetBattle() {
+  for (let x of S.team) {
+    x.hpPercent = 100;
+    delete x.status;
+    delete x.boosts;
+    delete x.trapped;
+    delete x.taunted;
+  }
+  previousFoe = null;
+  S.seen = {};
+  S.foe = blank();
+  S.field = {};
+  S.source = '대기';
+  held = false;
+  waiting = live;
+  reading = lastFrame = null;
+  repeat = 0;
+  lastObserved = '';
+  lastStamp = 0;
+}
+function rank() {
+  const a = { team: S.team, active: S.active, foe: S.foe, field: S.field, model: S.model };
+  let k = JSON.stringify(a);
+  if (ranksKey !== k) {
+    try {
+      result = Coach.rank(a);
+    } catch (e) {
+      result = { actions: [], threat: '계산에 실패했습니다. 파티 설정을 확인해 주세요.' };
+      console.error(e);
+    }
+    ranksKey = k;
+  }
+  return result;
+}
+function vs(p, side) {
+  const own = side === 'own';
+  return `<button class="mon" data-a="state" data-i="${side}"><div class="row"><span class="caps ${own ? '' : 'rival'}">${own ? '내 포켓몬' : '상대'}</span>${icon('edit', 14)}</div>
+ <strong>${h(pn(p?.species) || '이름 선택')}</strong><div class="types">${types(p?.species)}${p?.status ? badge(cond[p.status]) : ''}</div>
+ <div class="hp"><b>HP</b><strong>${pct(p?.hpPercent)}</strong></div>${hpbar(p?.hpPercent)}</button>`;
+}
+function suggestion(a, i) {
+  const top = !i;
+  return `<article class="${top ? 'hero' : 'alt'}">
+ ${top ? `<div class="row"><span class="inline">${icon(a.kind === 'move' ? 'bolt' : 'switch', 17)} 이번 턴 추천</span>${badge(a.kind === 'move' ? '기술' : '교체')}</div>` : ''}
+ <div class="row"><h3>${top ? '' : `<i class="nr">${i + 1}</i>`}${h(a.title)}</h3>${top ? '' : btn('log', '기록', 'plain', i)}</div>
+ <p>${h(a.reason)}</p><small>${h(a.detail)}</small>
+ ${top ? btn('log', icon('tick', 17) + ' 이 행동 기록', 'heroBtn', 0) : ''}</article>`;
+}
+function recent() {
+  const j = S.history.findIndex((x) => x.good == null);
+  if (j < 0) return '';
+  return `<div class="card mini">${badge('평가 대기', 'violet')}<b>${h(S.history[j].action.title)}</b>${grade(j)}</div>`;
+}
+function grade(i) {
+  return `<div class="pair">${btn('good', '효과적', 'sub', i)}${btn('bad', '아쉬움', 'soft', i)}</div>`;
+}
+function manualRow() {
+  return `<div class="pair">${btn('state', icon('party', 16) + ' 출전 · HP', 'soft', 'own')}${btn('state', icon('edit', 16) + ' 상대 수정', 'soft', 'foe')}</div>`;
+}
+function analysis() {
+  const r = rank(),
+    a = r.actions[0];
+  const control = live
+    ? `<div class="pair">${btn('unfold', '작게 보기', 'soft')}${btn('hold', held ? '인식 재개' : '일시 정지', 'sub')}</div>`
+    : '';
+  const speed = r.speed
+    ? `<small>스피드 · 내 ${r.speed.attacker} / 상대 ${r.speed.defender} (추정)</small>`
+    : '';
+  const head = `<div class="row head"><h1>대전 분석</h1>${btn('reset', icon('again', 16) + ' 새 대전', 'plain')}</div>`;
+  const bar = `<div class="row tools">${btn('field', icon('field', 17) + ' ' + (S.field.weather ? weather[S.field.weather] : '필드 설정') + (S.field.isTrickRoom ? ' · 트릭룸' : ''), 'plain')}${badge(live ? (held ? '고정' : waiting ? '미확인' : S.source) : S.source, 'violet')}</div>`;
+  const problem = live && waiting && !held;
+  const hero =
+    problem || !a
+      ? `<div class="card empty"><b>${h(problem ? notice : r.threat)}</b><p>출전 중인 내 포켓몬과 상대의 이름·HP를 확인하세요.</p>${manualRow()}</div>`
+      : suggestion(a, 0);
+  const more =
+    !problem && a
+      ? `<div class="card risk"><b>상대 공격 예상</b><p>${h(r.threat)}</p>${speed}
+ ${r.candidates?.length ? `<small>후보 · ${r.candidates.map(mn).join(' / ')}</small>` : ''}</div>
+ ${
+   r.actions.length > 1
+     ? `${section('다른 선택지', badge(r.actions.length - 1 + '개'))}<div class="card altList">${r.actions
+         .slice(1)
+         .map((x, i) => suggestion(x, i + 1))
+         .join('')}</div>`
+     : ''
+ }`
+      : '';
+  return `${control}${head}${live ? `<p class="tip">${h(held ? '직접 입력 상태 · 재개하면 화면을 다시 읽습니다.' : notice)}</p>` : ''}
+ <div class="cols"><div><section class="card versus"><div class="duo">${vs(mine(), 'own')}${vs(S.foe, 'foe')}</div>${bar}</section>
+ ${!live ? `<div class="pair startbar">${btn('start', icon('scan', 18) + ' 플로팅 시작', 'primary')}${btn('photo', icon('photo', 18) + ' 캡처 불러오기', 'outline')}</div>` : manualRow()}
+ ${S.example && !live ? `<div class="example">${btn('party', '예시 파티 사용 중 · 내 파티 등록하기 ' + icon('arrow', 15), 'plain')}</div>` : ''}
+ ${live ? btn('scan', '인식 결과 · 이름 학습', 'wide soft') + btn('lineup', '선출 변경', 'wide soft') : ''}
+ </div><div>${hero}${recent()}${more}</div></div>`;
+}
+function compact() {
+  const a = rank().actions[0],
+    problem = waiting && !held;
+  return `<div class="compact"><div class="row smallNames">${btn('state', h(pn(mine()?.species)) + ' ' + pct(mine()?.hpPercent), 'plain', 'own')}<i>VS</i>${btn('state', problem ? '상대 확인' : h(pn(S.foe.species) || '상대') + ' ' + pct(S.foe.hpPercent), 'plain', 'foe')}</div>
+ <button data-a="unfold" class="recommend"><b>${problem ? '화면 확인 중' : h(a?.title || '대전 정보 확인')}</b><small>${h(problem ? notice : a?.reason || result.threat)}</small></button>
+ <div class="triple">${btn('hold', held ? '인식 재개' : '일시 정지', 'soft')}${!problem && a ? btn('log', '기록', 'sub', 0) : btn('scan', '인식', 'soft')}${btn('unfold', '상세 · 수정', 'sub')}</div>
+ <div class="foot">${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : notice)}</div></div>`;
+}
+function party() {
+  const n = team().length;
+  return `<div class="row head"><h1>내 파티</h1>${badge('선출 ' + n + ' / 3', 'violet')}</div>
+ <p class="lead">${S.example ? '예시 파티입니다. 아래 세트를 수정하거나 새로 등록하세요.' : '대전에 내보낼 세 마리를 체크하고 선봉을 지정하세요.'}</p>
+ <div class="squad">${S.team
+   .map(
+     (p, i) => `<article class="card member"><div class="row">
+ ${btn('choose', p.selected ? icon('tick', 18) : '+', 'check ' + (p.selected ? 'on' : ''), i)}
+ <button class="grow" data-a="edit" data-i="${i}"><strong>${h(pn(p.species))}</strong><div class="types">${types(p.species)}</div></button>
+ ${btn('edit', icon('edit', 16) + ' 수정', 'plain', i)}</div>
+ <small>${h(ko('items', p.item) || '도구 없음')} · ${h(ko('abilities', p.ability))} · ${h(ko('natures', p.nature))}</small>
+ <div class="movelist">${p.moves.map((m) => `<span><i style="background:${colors[db.moves.get(m)?.type]}"></i>${h(mn(m))}</span>`).join('')}</div>
+ <div class="row">${btn('state', `HP ${pct(p.hpPercent)} · 수정`, 'plain', 't' + i)}${p.selected ? btn('active', i === S.active ? '현재 출전 중' : '출전시키기', i === S.active ? 'sub' : 'soft', i) : badge('미선출')}</div></article>`,
+   )
+   .join('')}
+ ${S.team.length < 6 ? btn('edit', icon('plus') + ' 포켓몬 추가', 'add', -1) : ''}</div>
+ <div class="pair bottom">${S.example ? btn('fresh', '예시 지우고 등록', 'soft') : ''}${btn('home', '대전 분석으로', 'primary')}</div>`;
+}
+function journal() {
+  const count = S.model?.count || 0;
+  return `<div class="row head"><h1>학습 기록</h1>${btn('wipe', '초기화', 'plain')}</div>
+ <div class="card lesson"><div class="pair"><div><span>행동 평가</span><b>${count}회</b></div><div><span>이름 학습</span><b>${window.Vision?.count() || 0}개</b></div></div>
+ <p>실제로 선택한 행동을 기록하고 결과를 평가하세요. 비슷한 상황에서 추천 순위가 조금씩 달라집니다.</p><small>이전 시즌의 기술 채용률과 대미지 계산을 활용합니다. 평가 횟수는 승률이 아닙니다.</small></div>
+ ${section('최근 행동', badge('최대 50건'))}
+ ${
+   S.history
+     .map(
+       (
+         x,
+         i,
+       ) => `<div class="card log"><div class="row"><strong>${h(x.action.title)}</strong>${x.good == null ? badge('평가 대기') : badge(x.good ? '효과적' : '아쉬움', x.good ? 'green' : '')}</div>
+ <p>${h(x.match)}</p><small>${h(x.action.reason)} · ${h(x.date)}</small>${x.good == null ? grade(i) + btn('discard', '기록 취소', 'plain', i) : ''}</div>`,
+     )
+     .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
+ }
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 1.0.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 추정은 11월 M-C 싱글 통계를 이용합니다. 상대 교체, 기술 선택, 급소는 확정할 수 없습니다.</p>
+ <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 파티와 기록, 직접 학습한 이름 특징은 기기에만 남습니다.</small>
+ <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
+ ${btn('license', '라이선스 보기', 'plain')}</div>`;
+}
+const regionNames = {
+  foeName: '상대 이름',
+  foeBar: '상대 HP 바',
+  ownName: '내 이름',
+  ownBar: '내 HP 바',
+};
+const options = () => ({ ...S.regions, team: team().map((p) => p.species) });
+function okName(p) {
+  return p?.name && p.confidence >= 0.72;
+}
+function okHp(p) {
+  return Number.isFinite(p?.hp) && p.hpConfidence >= 0.65;
+}
+function analyze() {
+  if (!lastFrame) return;
+  reading = Vision.scan(lastFrame, options());
+  const f = reading.foe,
+    o = reading.own;
+  const ownIndex = okName(o) ? S.team.findIndex((x) => x.selected && x.species === o.name) : -1;
+  const key = [f.name, f.hp, o.name, o.hp].join('/');
+  repeat = key === lastObserved ? repeat + 1 : 1;
+  lastObserved = key;
+  const recognized = okName(f) && okHp(f) && !reading.multiple;
+  if (live && (!recognized || repeat < 2)) {
+    forgetFrame();
+    notice = reading.multiple
+      ? '더블배틀은 지원하지 않습니다'
+      : recognized
+        ? '한 번 더 확인 중'
+        : okName(f)
+          ? '상대 HP를 확인하세요'
+          : '이름과 HP가 보이는 화면을 기다립니다';
+    return;
+  }
+  if (!live && !recognized) {
+    S.foe = blank(okName(f) ? f.name : '', okHp(f) ? f.hp : null);
+    S.source = '확인 필요';
+  }
+  if (recognized) {
+    recall(f.name, f.hp);
+    S.source = '화면 인식';
+    waiting = false;
+  }
+  if (ownIndex !== -1) {
+    activate(ownIndex);
+    if (okHp(o)) mine().hpPercent = o.hp;
+  }
+  if (ownIndex === -1 || !okHp(o)) {
+    notice = ownIndex === -1 ? '내 출전 정보 확인 필요' : '내 HP는 입력값 사용';
+    if (recognized) S.source = '상대 인식 · 내 정보 확인';
+  } else notice = '양쪽 인식 · HP 추정';
+  save();
+}
+async function loadFrame(url, auto) {
+  if (auto && (busy || held || modal || page !== 0)) return;
+  busy = true;
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    if (auto && (held || modal || page !== 0)) return;
+    const before = auto ? JSON.stringify([S.foe, S.active, mine(), waiting, notice, S.source]) : null;
+    const c = document.createElement('canvas');
+    const k = Math.min(1, 1440 / Math.max(img.naturalWidth, img.naturalHeight));
+    c.width = Math.round(k * img.naturalWidth);
+    c.height = Math.round(k * img.naturalHeight);
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    lastFrame = ctx.getImageData(0, 0, c.width, c.height);
+    lastStamp = Date.now();
+    analyze();
+    if (!auto) {
+      page = 2;
+      window.scrollTo(0, 0);
+    }
+    if (!auto || before !== JSON.stringify([S.foe, S.active, mine(), waiting, notice, S.source]))
+      render();
+  } catch (e) {
+    notice = '이미지를 인식할 수 없습니다.';
+    if (auto) {
+      forgetFrame();
+      render();
+    } else tip(notice);
+    console.error(e);
+  } finally {
+    busy = false;
+  }
+}
+window.liveFrame = (s) => loadFrame('data:image/jpeg;base64,' + s, true);
+window.lostFrame = () => {
+  if (!held && page === 0 && !modal) {
+    forgetFrame();
+    notice = '화면 공유 상태 확인';
+    repeat = 0;
+    reading = lastFrame = null;
+    render();
+  }
+};
+el('image').onchange = async (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = '';
+  if (!f) return;
+  if (f.size > 30000000) return tip('30MB 이하의 캡처를 선택하세요.');
+  const u = URL.createObjectURL(f);
+  try {
+    await loadFrame(u, false);
+  } finally {
+    URL.revokeObjectURL(u);
+  }
+};
+function scanPage() {
+  const head = live
+    ? btn('home', '분석으로', 'plain')
+    : btn('photo', icon('photo', 16) + ' 캡처 선택', 'plain');
+  const top = `<div class="row head"><h1>화면 인식</h1>${head}</div>`;
+  const how = `<div class="card info"><h2>화면을 읽는 방법</h2>
+ <p><b>1</b> 내 파티에서 출전할 세 마리를 선택합니다.</p>
+ <p><b>2</b> 연습 화면의 오른쪽 위 상대 이름과 HP, 왼쪽 아래 내 이름과 HP를 모두 보이게 합니다.</p>
+ <p><b>3</b> 이름이 틀리면 정답을 선택하고 학습하세요. HP는 색이 채워진 길이로 추정합니다.</p>
+ <small>한국어 가로 화면 전용입니다. 닉네임과 폼은 직접 확인하세요. 새 이미지를 읽으면 자동 판독된 정보가 바뀝니다.</small></div>`;
+  if (!lastFrame)
+    return (
+      top +
+      `<div class="card onboarding">${icon('scan', 52)}<h2>대전 중 캡처를 불러오세요</h2><p>화면을 기기 안에서 분석합니다.</p>
+ ${!live ? btn('photo', '캡처 불러오기', 'primary wide') + btn('start', '실시간 플로팅 시작', 'soft wide') : btn('home', '돌아가기', 'sub wide')}</div>` +
+      how
+    );
+  const readout = (side, title) => {
+    const x = reading[side],
+      own = side === 'own',
+      n = own ? mine()?.species : S.foe.species;
+    const picks = own ? team().map((x) => x.species) : x.candidates || [];
+    return `<article class="card detection"><div class="row"><h2>${title}</h2>${badge(okName(x) && okHp(x) ? '인식됨' : '확인 필요', okName(x) && okHp(x) ? 'green' : '')}</div>
+  <div class="row"><strong>${h(pn(x.name) || '이름 미확인')} · ${pct(x.hp)}</strong>${btn('state', '수정', 'sub', side)}</div>
+  <small>적용값 · ${h(pn(n) || '미지정')} ${pct((own ? mine() : S.foe)?.hpPercent)}</small>
+  <div class="chips">${picks.map((p, i) => btn('candidate', h(pn(p)), 'soft', side + ':' + i)).join('')}</div>
+  ${btn('teach', '이 화면의 이름을 ' + h(pn(n) || '직접 선택') + '(으)로 학습', 'plain', side)}</article>`;
+  };
+  return (
+    top +
+    `<div class="card capture"><canvas id="preview"></canvas>
+ <div class="row">${btn('calibrate', '영역 직접 지정', 'sub')}${btn('clearRect', '자동 영역 복원', 'plain')}</div></div>
+ <div class="squad">${readout('foe', '상대')}${readout('own', '내 포켓몬')}</div>
+ ${btn('apply', '현재 값으로 대전 분석', 'primary wide')}${how}`
+  );
+}
+function preview(c, frame, regions, selected) {
+  c.width = frame.width;
+  c.height = frame.height;
+  const ctx = c.getContext('2d');
+  ctx.putImageData(frame, 0, 0);
+  for (const [k, r] of Object.entries(regions)) {
+    if (!r || (selected && k !== selected)) continue;
+    ctx.strokeStyle = k.endsWith('Name') ? '#00ffea' : '#ffbc3e';
+    ctx.lineWidth = Math.max(2, c.width / 360);
+    ctx.strokeRect(r.x * c.width, r.y * c.height, r.w * c.width, r.h * c.height);
+  }
+}
+function calibrate() {
+  pendingRegion = S.regions[regionKey] || reading.regions[regionKey];
+  sheet(
+    'calibrate',
+    '인식 영역 지정',
+    `${select('region', regionNames, regionKey)}
+ <p>두 모서리를 드래그해 ${regionKey.endsWith('Bar') ? '비어 있는 부분까지 HP 바 전체 길이와 얇은 높이' : '흰색 이름 글자만'}를 선택하세요.</p>
+ <canvas id="crop"></canvas><canvas id="detail"></canvas><div class="pair">${btn('revert', '이 영역 자동', 'soft')}${btn('setRect', '이 영역 저장', 'primary')}</div>`,
+  );
+  const c = el('crop'),
+    zoom = el('detail'),
+    foe = regionKey.startsWith('foe');
+  const src = document.createElement('canvas');
+  preview(src, lastFrame, {});
+  const sx = foe ? 0.49 : 0,
+    sy = foe ? 0 : 0.62,
+    sw = 0.51,
+    sh = 0.38;
+  c.width = Math.floor(src.width * sw);
+  c.height = Math.floor(src.height * sh);
+  function draw() {
+    const ctx = c.getContext('2d');
+    ctx.drawImage(src, -src.width * sx, -src.height * sy);
+    const r = pendingRegion;
+    if (!r) {
+      zoom.hidden = true;
+      return;
+    }
+    ctx.strokeStyle = '#12ffee';
+    ctx.lineWidth = 2;
+    ctx.strokeRect((r.x - sx) * src.width, (r.y - sy) * src.height, r.w * src.width, r.h * src.height);
+    zoom.hidden = false;
+    zoom.width = Math.ceil(r.w * src.width);
+    zoom.height = Math.ceil(r.h * src.height);
+    zoom.getContext('2d').drawImage(src, -r.x * src.width, -r.y * src.height);
+  }
+  let start;
+  function point(e) {
+    const q = c.getBoundingClientRect();
+    return [
+      sx + sw * Math.max(0, Math.min(1, (e.clientX - q.left) / q.width)),
+      sy + sh * Math.max(0, Math.min(1, (e.clientY - q.top) / q.height)),
+    ];
+  }
+  c.onpointerdown = (e) => {
+    start = point(e);
+    c.setPointerCapture(e.pointerId);
+  };
+  c.onpointermove = (e) => {
+    if (!start) return;
+    let [x, y] = point(e),
+      [a, b] = start;
+    if (Math.abs(x - a) > 0.008 && Math.abs(y - b) > 0.002) {
+      pendingRegion = { x: Math.min(a, x), y: Math.min(b, y), w: Math.abs(x - a), h: Math.abs(y - b) };
+      draw();
+    }
+  };
+  c.onpointerup = c.onpointercancel = () => {
+    start = null;
+  };
+  el('region').onchange = (e) => {
+    regionKey = e.target.value;
+    calibrate();
+  };
+  draw();
+}
+let expanded = false;
+function sync() {
+  if (!live) return;
+  native?.expand(expanded || page !== 0 || !!modal);
+  native?.pause(held || page !== 0 || !!modal);
+}
+function render() {
+  let root = el('app');
+  if (live) {
+    document.body.className = 'live';
+    root.innerHTML = page === 2 ? scanPage() : expanded ? analysis() : compact();
+    sync();
+  } else {
+    const tabs = [
+      ['battle', '대전 분석'],
+      ['party', '내 파티'],
+      ['scan', '화면 인식'],
+      ['brain', '학습 기록'],
+    ];
+    root.innerHTML = `<header><div class="row brand"><div class="inline"><svg viewBox="0 0 36 36" width="33" height="33"><rect width="36" height="36" rx="11" fill="#5442d8"/><path fill="white" d="M8 9H30L28 14H21L15 28H10L16 14H6Z"/><path fill="#ffbf82" d="M23 17H28L23 28H18Z"/></svg>턴코치</div><span>싱글 배틀 <b>M-D</b></span></div></header>
+  <main>${[analysis, party, scanPage, journal][page]()}</main>
+  <nav><div>${tabs.map(([ic, s], i) => btn('nav', icon(ic, 22) + s, i === page ? 'active' : '', i)).join('')}</div></nav>`;
+  }
+  if (el('preview') && reading) preview(el('preview'), lastFrame, reading.regions);
+}
+function go(n) {
+  page = n;
+  closeSheet();
+  render();
+  window.scrollTo(0, 0);
+}
+function sheet(kind, title, html) {
+  modal = kind;
+  el('veil').hidden = false;
+  el('veil').innerHTML =
+    `<section class="sheet" role="dialog" aria-label="${h(title)}"><div class="row sheetHead"><h2>${h(title)}</h2>${btn('back', icon('close'), 'plain')}</div><div class="sheetBody">${html}</div></section>`;
+  sync();
+}
+function closeSheet() {
+  modal = '';
+  chooser = null;
+  el('veil').hidden = true;
+  el('veil').innerHTML = '';
+  native?.keyboard?.(false);
+  sync();
+}
+function ask(title, desc, yes, label = '확인') {
+  sheet(
+    'ask',
+    title,
+    `<p class="desc">${desc}</p><div class="pair">${btn('back', '취소', 'soft')}${btn(yes, label, 'primary')}</div>`,
+  );
+}
+window.appBack = () => {
+  if (chooser) {
+    const b = chooser.back;
+    chooser = null;
+    b();
+    return true;
+  }
+  if (modal) {
+    closeSheet();
+    return true;
+  }
+  if (page !== 0) {
+    go(0);
+    return true;
+  }
+  return false;
+};
+function pick(kind, title, names, selected, onPick, back, empty = '') {
+  chooser = { kind, names, selected, onPick, back, empty };
+  sheet(
+    'pick',
+    title,
+    `<input id="search" type="search" placeholder="한글 또는 영어로 검색" autocomplete="off"><div id="results"></div>`,
+  );
+  el('search').oninput = matches;
+  matches();
+  el('search').focus();
+}
+function matches() {
+  const { kind, names, selected, empty } = chooser,
+    clean = (s) => s.toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
+  const q = clean(el('search').value),
+    ks = names
+      .map((n, i) => [n, i])
+      .filter(([n]) => clean(ko(kind, n)).includes(q) || clean(n).includes(q))
+      .sort(([a], [b]) => ko(kind, a).localeCompare(ko(kind, b), 'ko'));
+  el('results').innerHTML =
+    (empty ? btn('pick', empty, 'choice', -1) : '') +
+    ks
+      .map(([n, i]) => {
+        const t = db[kind].get(n);
+        let sub =
+          kind === 'species'
+            ? types(n)
+            : kind === 'moves'
+              ? typed(t.type) +
+                ' ' +
+                (t.category === 'Status'
+                  ? '변화'
+                  : (t.category === 'Physical' ? '물리 ' : '특수 ') + (t.basePower || '–'))
+              : '';
+        return btn(
+          'pick',
+          `<span>${h(ko(kind, n))}${n === selected ? ' ✓' : ''}</span><span>${sub}</span>`,
+          'choice',
+          i,
+        );
+      })
+      .join('') +
+    (ks.length ? '' : '<p>검색 결과가 없습니다.</p>');
+}
+function currentOptions(names, k) {
+  return Object.fromEntries(names.map((n) => [n, ko(k, n)]));
+}
+function editButton(a, title, value, i = '', k = '') {
+  return label(title, btn(a, `<span>${h(value || '선택')}</span>${icon('arrow', 15)}`, 'input ' + k, i));
+}
+function moveButtons(p) {
+  return `<div class="pair moves">${Array.from({ length: 4 }, (_, i) => editButton('pickMove', '기술 ' + (i + 1), mn(p.moves[i]) || '비어 있음', i)).join('')}</div>`;
+}
+function initEdit(i) {
+  const p =
+    i < 0
+      ? { ...blank('', 100), selected: team().length < 3, nature: 'Serious', points: {} }
+      : copy(S.team[i]);
+  editing = { p, i };
+  if (i < 0) chooseSpecies();
+  else editor();
+}
+function chooseSpecies() {
+  const p = editing.p,
+    back = p.species ? editor : closeSheet;
+  pick(
+    'species',
+    '포켓몬 선택',
+    d.species.map((s) => s.name),
+    p.species,
+    (n) => {
+      if (n !== p.species)
+        Object.assign(p, {
+          ...blank(n, 100),
+          ability: sp(n).abilities[0],
+          item: sp(n).requiredItem || '',
+          nature: 'Serious',
+          points: {},
+          status: '',
+          boosts: {},
+        });
+      editor();
+    },
+    back,
+  );
+}
+function editor() {
+  const p = editing.p,
+    s = sp(p.species);
+  sheet(
+    'edit',
+    editing.i < 0 ? '새 포켓몬' : '포켓몬 수정',
+    `${editButton('species', '포켓몬 · 계산할 폼', pn(p.species))}
+ <div class="pair">${editButton('pickItem', '도구', ko('items', p.item) || '없음')}${label('특성', select('ability', currentOptions(s.abilities, 'abilities'), p.ability))}</div>
+ ${moveButtons(p)}
+ <div class="pair">${label(
+   '성격',
+   select(
+     'nature',
+     currentOptions(
+       d.natures.map((n) => n.name),
+       'natures',
+     ),
+     p.nature,
+   ),
+ )}<div class="total">능력 포인트 <b id="sum"></b></div></div>
+ <div class="stats">${Object.entries(stats)
+   .map(([k, v]) =>
+     label(
+       v,
+       `<input data-stat="${k}" type="number" min="0" max="32" inputmode="numeric" value="${p.points?.[k] || 0}">`,
+     ),
+   )
+   .join('')}</div>
+ <p class="tip">한 능력당 0~32, 합계 66까지. 메가진화 후의 능력치를 쓰려면 해당 폼을 직접 선택하세요.</p>
+ ${btn('saveEdit', '파티에 저장', 'wide primary')}${editing.i >= 0 ? btn('remove', '파티에서 삭제', 'wide danger') : ''}`,
+  );
+  const sum = () =>
+    (el('sum').textContent = Object.values(p.points).reduce((a, b) => a + b, 0) + ' / 66');
+  sum();
+  el('ability').onchange = (e) => (p.ability = e.target.value);
+  el('nature').onchange = (e) => (p.nature = e.target.value);
+  document.querySelectorAll('[data-stat]').forEach(
+    (input) =>
+      (input.oninput = () => {
+        p.points[input.dataset.stat] = Number(input.value);
+        sum();
+      }),
+  );
+}
+function saveEdit() {
+  const { p, i } = editing,
+    pairs = S.team.filter((_, j) => i !== j),
+    nums = Object.values(p.points);
+  if (nums.some((v) => !Number.isInteger(v) || v < 0 || v > 32) || nums.reduce((a, b) => a + b, 0) > 66)
+    return tip('능력 포인트 범위를 확인하세요.');
+  if (pairs.some((x) => sp(x.species).num === sp(p.species).num))
+    return tip('같은 도감 번호의 포켓몬이 있습니다.');
+  if (sp(p.species).mega && p.selected && pairs.some((x) => x.selected && sp(x.species).mega))
+    return tip('선출에는 메가진화 후의 폼을 하나만 선택하세요.');
+  if (p.item && pairs.some((x) => x.item === p.item)) return tip('이미 사용 중인 도구입니다.');
+  p.moves = p.moves.filter(Boolean);
+  if (!p.moves.includes(p.lockedMove)) p.lockedMove = '';
+  if (!p.moves.length) return tip('기술을 하나 이상 선택하세요.');
+  if (i < 0) S.team.push(p);
+  else S.team[i] = p;
+  if (!mine()?.selected) S.active = S.team.findIndex((x) => x.selected);
+  S.example = false;
+  save();
+  go(1);
+}
+function pickItem() {
+  const self = modal === 'edit',
+    p = editing.p,
+    back = self ? editor : stateSheet;
+  if (sp(p.species)?.requiredItem) return tip('메가진화 폼에는 전용 도구가 필요합니다.');
+  pick(
+    'items',
+    '도구 선택',
+    d.items.map((x) => x.name),
+    p.item,
+    (n) => {
+      p.item = n;
+      back();
+    },
+    back,
+    self ? '도구 없음' : '통계로 추정',
+  );
+}
+function pickMove(i) {
+  const self = modal === 'edit',
+    p = editing.p,
+    back = self ? editor : stateSheet;
+  if (!p.species) return tip('포켓몬을 먼저 선택하세요.');
+  const names = sp(p.species).moves.filter(
+    (n) => db.moves.has(n) && (!p.moves.includes(n) || n === p.moves[i]),
+  );
+  pick(
+    'moves',
+    '기술 ' + (i + 1) + ' 선택',
+    names,
+    p.moves[i],
+    (n) => {
+      p.moves[i] = n;
+      back();
+    },
+    back,
+    '비우기',
+  );
+}
+function openState(side) {
+  const foe = side === 'foe',
+    i = side.startsWith('t') ? Number(side.slice(1)) : S.active;
+  if (!foe && !S.team[i]) {
+    tip('내 파티를 먼저 등록하세요.');
+    return;
+  }
+  editing = { i, foe, fieldOnly: side === 'own', p: copy(foe ? S.foe : S.team[i]) };
+  if (foe && !S.foe.species) {
+    if (waiting && okHp(reading?.foe)) editing.p.hpPercent = reading.foe.hp;
+    chooseFoe();
+  } else stateSheet();
+}
+function chooseFoe() {
+  pick(
+    'species',
+    '상대 포켓몬',
+    d.species.map((s) => s.name),
+    editing.p.species,
+    (n) => {
+      const p = editing.p;
+      if (n !== p.species) {
+        editing.p = copy(S.seen[n] || blank(n));
+        if (!p.species && Number.isFinite(p.hpPercent)) editing.p.hpPercent = p.hpPercent;
+        if (page === 2 && okHp(reading?.foe)) editing.p.hpPercent = reading.foe.hp;
+      }
+      stateSheet();
+    },
+    editing.p.species ? stateSheet : closeSheet,
+  );
+}
+const toggle = (id, text, on) =>
+  `<label class="toggle"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}>${text}</label>`;
+function stateSheet() {
+  const { p, i, foe, fieldOnly } = editing;
+  const slots = S.team.map((t, j) => [j, t]).filter(([, t]) => t.selected);
+  const skills = p.moves.filter(Boolean);
+  if (foe && sp(p.species)?.requiredItem) p.item = sp(p.species).requiredItem;
+  const list = foe
+    ? editButton('foeSpecies', '상대', pn(p.species))
+    : fieldOnly
+      ? `<div class="chips">${slots.map(([j, t]) => btn('changeSlot', h(pn(t.species)) + ' ' + pct(t.hpPercent), i === j ? 'sub' : 'soft', j)).join('')}</div>`
+      : `<strong>${h(pn(p.species))}</strong>`;
+  const hp = p.hpPercent;
+  sheet(
+    'state',
+    foe ? '상대 정보' : fieldOnly ? '출전 포켓몬 · 상태' : 'HP와 상태',
+    `${list}
+ <div class="hpEdit"><b>HP</b><input type="range" id="bar" min="0" max="100" value="${hp ?? 100}"><input type="number" min="0" max="100" inputmode="numeric" id="hp" placeholder="?" value="${hp ?? ''}"><b>%</b></div>
+ <div class="pair">${btn('faint', '기절 · 0%', 'soft')}${btn('full', '전부 회복 · 100%', 'soft')}</div>
+ ${label('상태 이상', select('status', cond, p.status || ''))}
+ ${
+   foe
+     ? `<div class="pair">${label('특성', select('ability', { '': '통계로 추정', ...currentOptions(sp(p.species).abilities, 'abilities') }, p.ability || ''))}${editButton('pickItem', '지닌 도구', p.item === 'none' ? '도구 없음' : ko('items', p.item) || '통계로 추정')}</div>
+ ${btn('noItem', '도구 없음으로 설정', 'plain')}<p class="tip">직접 선택한 기술만 상대 후보로 봅니다. 모두 비우면 자동으로 추정합니다.</p>${moveButtons(p)}`
+     : `<div class="pair checks">${toggle('trapped', '교체 불가', p.trapped)}${toggle('taunted', '도발 상태', p.taunted)}${toggle('firstTurn', '첫 턴', p.firstTurn)}</div>
+ ${label('고정된 기술', select('lockedMove', { '': '고정 안 함', ...currentOptions(skills, 'moves') }, p.lockedMove || ''))}`
+ }
+ <details><summary>능력치 랭크 조정</summary><div class="stats ranks">${Object.entries(stats)
+   .slice(1)
+   .map(([k, v]) =>
+     label(
+       v,
+       select(
+         'rank' + k,
+         Object.fromEntries(Array.from({ length: 13 }, (_, i) => [i - 6, i > 6 ? '+' + (i - 6) : i - 6])),
+         String(p.boosts?.[k] || 0),
+       ),
+     ),
+   )
+   .join('')}</div></details>
+ ${btn('saveState', !foe && fieldOnly && i !== S.active ? '이 포켓몬으로 교체' : '적용', 'primary wide')}`,
+  );
+  const setHp = (v) => {
+    el('bar').value = v;
+    el('hp').value = v;
+    p.hpPercent = v === '' ? null : Number(v);
+  };
+  el('hp').oninput = (e) => {
+    p.hpPercent = e.target.value === '' ? null : Number(e.target.value);
+    el('bar').value = e.target.value;
+  };
+  el('bar').oninput = (e) => setHp(e.target.value);
+  for (const id of ['status', 'ability', 'trapped', 'taunted', 'firstTurn', 'lockedMove']) {
+    const input = el(id);
+    if (input) input.onchange = () => (p[id] = input.type === 'checkbox' ? input.checked : input.value);
+  }
+  for (const id of Object.keys(stats).slice(1))
+    el('rank' + id).onchange = (e) => {
+      (p.boosts ??= {})[id] = Number(e.target.value);
+    };
+}
+function setState() {
+  const { p, foe, fieldOnly, i } = editing;
+  if (!Number.isInteger(p.hpPercent) || p.hpPercent < 0 || p.hpPercent > 100)
+    return tip('HP를 0~100 사이의 정수로 입력하세요.');
+  if (foe) {
+    p.moves = p.moves.filter(Boolean);
+    recall(p.species);
+    S.foe = p;
+  } else {
+    if (fieldOnly) activate(i);
+    S.team[i] = p;
+  }
+  if (live && (foe || !waiting)) held = true;
+  S.source = '직접 입력';
+  save();
+  closeSheet();
+  render();
+}
+function fieldSheet() {
+  const f = S.field;
+  const sides = (which, title) =>
+    `<h3>${title}</h3><div class="pair checks">${[
+      ['isTailwind', '순풍'],
+      ['isSR', '스텔스록'],
+      ['isReflect', '리플렉터'],
+      ['isLightScreen', '빛의장막'],
+    ]
+      .map(([key, s]) => toggle(which + key, s, f[which]?.[key]))
+      .join('')}</div>`;
+  sheet(
+    'field',
+    '필드 설정',
+    `<div class="pair">${label('날씨', select('weather', weather, f.weather))}${label('필드', select('terrain', terrain, f.terrain))}</div>
+ ${toggle('trick', '트릭룸', f.isTrickRoom)}${sides('attackerSide', '내 진영')}${sides('defenderSide', '상대 진영')}
+ ${btn('applyField', '적용', 'primary wide')}${btn('clearField', '필드 초기화', 'plain wide')}`,
+  );
+}
+function saveField() {
+  const f = {
+    weather: el('weather').value,
+    terrain: el('terrain').value,
+    isTrickRoom: el('trick').checked,
+  };
+  for (const side of ['attackerSide', 'defenderSide'])
+    f[side] = Object.fromEntries(
+      ['isTailwind', 'isSR', 'isReflect', 'isLightScreen'].map((k) => [k, el(side + k).checked]),
+    );
+  S.field = f;
+  save();
+  closeSheet();
+  render();
+}
+function training(side) {
+  const n = side === 'own' ? mine()?.species : S.foe.species;
+  if (!n) return tip('먼저 수정에서 이름을 지정하세요.');
+  focusSide = side;
+  ask(
+    '이름 학습',
+    `현재 캡처의 ${side === 'own' ? '내' : '상대'} 이름을 <b>${h(pn(n))}</b>(으)로 기억합니다. 화면과 이름이 일치할 때만 저장하세요. 원본 이미지는 저장하지 않습니다.`,
+    'teachYes',
+    '학습',
+  );
+}
+function applyTraining() {
+  const n = focusSide === 'own' ? mine().species : S.foe.species;
+  const ok = Vision.learn(lastFrame, options(), focusSide, n);
+  closeSheet();
+  if (ok) reading = Vision.scan(lastFrame, options());
+  render();
+  tip(ok ? '이름의 글자 모양을 학습했습니다.' : '인식 영역을 지정하고 다시 시도하세요.');
+}
+function candidate(id) {
+  const [side, j] = id.split(':');
+  if (side === 'own') {
+    const p = team()[j];
+    if (!p) return;
+    activate(S.team.indexOf(p));
+    if (okHp(reading.own)) p.hpPercent = reading.own.hp;
+  } else {
+    const n = reading.foe.candidates[j];
+    if (!sp(n)) return;
+    recall(n, okHp(reading.foe) ? reading.foe.hp : null);
+  }
+  S.source = '직접 선택';
+  if (live && (side === 'foe' || !waiting)) held = true;
+  save();
+  render();
+}
+function openLive() {
+  if (team().length !== 3 || !mine()?.selected) return tip('내 파티에서 세 마리를 선출하세요.');
+  if (!native?.start) return tip('플로팅은 Android 앱에서 지원합니다.');
+  ask(
+    '화면 공유로 분석하기',
+    `${S.example ? '<b>현재 예시 파티입니다.</b><br>' : ''}다른 앱 위에 표시 권한을 허용하세요. 가능하면 공유할 앱으로 게임 하나만 선택하세요.<br><br>이름과 HP가 보이는 동안 약 1.2초 간격으로 읽습니다. 이미지를 저장하거나 전송하지 않습니다.<br><br>허용된 연습에서만 사용하세요. 랭크배틀·대회에서 비인가 도구 사용은 제재 대상이 될 수 있습니다. 창의 ×를 누르면 공유가 끝납니다.`,
+    'begin',
+    '공유 요청',
+  );
+}
+function clearSelections(p) {
+  p.boosts = {};
+  p.trapped = false;
+  p.taunted = false;
+  p.firstTurn = false;
+  p.lockedMove = '';
+}
+function logAction(i) {
+  const action = result.actions[i];
+  if (!action || (live && waiting && !held)) return;
+  const match =
+    pn(mine().species) +
+    ' ' +
+    pct(mine().hpPercent) +
+    ' vs ' +
+    pn(S.foe.species) +
+    ' ' +
+    pct(S.foe.hpPercent);
+  S.history.unshift({
+    action: copy(action),
+    match,
+    date: new Date().toLocaleDateString('ko-KR'),
+    good: null,
+  });
+  S.history = S.history.slice(0, 50);
+  if (mine()) mine().firstTurn = false;
+  save();
+  render();
+  tip('행동을 기록했습니다. 결과를 보고 평가하세요.');
+}
+function gradeAction(i, good) {
+  const a = S.history[i];
+  if (!a || a.good != null) return;
+  S.model = Coach.learn(S.model, a.action, good);
+  a.good = good;
+  save();
+  render();
+  tip('평가를 학습에 반영했습니다.');
+}
+function assignSelected(i) {
+  let p = S.team[i];
+  if (!p.selected && sp(p.species).mega && team().some((x) => sp(x.species).mega))
+    return tip('메가진화 후의 폼은 한 마리만 선출하세요.');
+  if (!p.selected && team().length >= 3) return tip('현재 선출된 한 마리를 먼저 해제하세요.');
+  p.selected = !p.selected;
+  if (!mine()?.selected) activate(S.team.findIndex((x) => x.selected));
+  save();
+  render();
+}
+function removeRow() {
+  const i = editing.i;
+  S.team.splice(i, 1);
+  if (S.active === i) S.active = S.team.findIndex((x) => x.selected);
+  else if (i < S.active) S.active--;
+  S.example = false;
+  save();
+  go(1);
+}
+function applyRegions() {
+  closeSheet();
+  repeat = 0;
+  if (live) {
+    reading = Vision.scan(lastFrame, options());
+    held = true;
+    tip('저장했습니다. 인식을 재개하면 자동 적용됩니다.');
+  } else analyze();
+  save();
+  render();
+}
+let line = [];
+function lineup() {
+  sheet(
+    'lineup',
+    '선출 변경 · ' + line.length + ' / 3',
+    `<div class="quick">${S.team.map((t, i) => btn('slot', (line.includes(i) ? '✓ ' : '') + h(pn(t.species)), line.includes(i) ? 'sub' : 'soft', i)).join('')}</div>
+ <p class="tip">저장하면 HP와 상태가 새 대전 기준으로 초기화됩니다.</p>${btn('lineupSave', '새 대전 시작', 'primary wide')}`,
+  );
+}
+const actions = {
+  lineup: () => {
+    line = S.team.map((x, i) => (x.selected ? i : -1)).filter((i) => i >= 0);
+    lineup();
+  },
+  slot: (i) => {
+    i = +i;
+    if (line.includes(i)) line = line.filter((j) => j !== i);
+    else if (line.length < 3) line.push(i);
+    else return tip('기존 선출을 먼저 해제하세요.');
+    lineup();
+  },
+  lineupSave: () => {
+    if (line.length !== 3 || line.filter((i) => sp(S.team[i].species).mega).length > 1)
+      return tip('메가진화 폼 최대 한 마리, 총 세 마리를 선택하세요.');
+    S.team.forEach((p, i) => (p.selected = line.includes(i)));
+    if (!line.includes(S.active)) activate(line[0]);
+    actions.resetYes();
+  },
+  nav: (i) => go(+i),
+  home: () => go(0),
+  party: () => go(1),
+  scan: () => go(2),
+  back: () => appBack(),
+  start: openLive,
+  begin: () => {
+    save();
+    closeSheet();
+    native.start();
+  },
+  photo: () => el('image').click(),
+  state: openState,
+  foeSpecies: chooseFoe,
+  saveState: setState,
+  changeSlot: (i) => {
+    editing.i = +i;
+    editing.p = copy(S.team[+i]);
+    stateSheet();
+  },
+  faint: () => {
+    editing.p.hpPercent = 0;
+    stateSheet();
+  },
+  full: () => {
+    editing.p.hpPercent = 100;
+    stateSheet();
+  },
+  noItem: () => {
+    if (sp(editing.p.species)?.requiredItem) return tip('전용 도구가 필요합니다.');
+    editing.p.item = 'none';
+    stateSheet();
+  },
+  field: fieldSheet,
+  applyField: saveField,
+  clearField: () => {
+    S.field = {};
+    save();
+    closeSheet();
+    render();
+  },
+  reset: () =>
+    ask(
+      '새 대전',
+      '선출과 학습 기록을 유지하고 HP, 상태, 필드와 상대 정보를 초기화합니다.',
+      'resetYes',
+      '새 대전',
+    ),
+  resetYes: () => {
+    resetBattle();
+    S.team.forEach(clearSelections);
+    save();
+    go(0);
+  },
+  active: (i) => {
+    activate(+i);
+    save();
+    render();
+  },
+  choose: (i) => assignSelected(+i),
+  edit: (i) => initEdit(+i),
+  species: chooseSpecies,
+  pickItem,
+  pickMove: (i) => pickMove(+i),
+  pick: (i) => {
+    const f = chooser;
+    chooser = null;
+    f.onPick(+i < 0 ? '' : f.names[+i]);
+  },
+  saveEdit,
+  remove: () => ask('포켓몬 삭제', '이 포켓몬을 내 파티에서 삭제할까요?', 'removeYes', '삭제'),
+  removeYes: removeRow,
+  fresh: () => ask('내 파티 만들기', '예시 세 마리를 지우고 직접 등록합니다.', 'freshYes', '등록 시작'),
+  freshYes: () => {
+    S.team = [];
+    S.active = -1;
+    S.example = false;
+    resetBattle();
+    save();
+    go(1);
+    initEdit(-1);
+  },
+  log: (i) => logAction(+i),
+  good: (i) => gradeAction(+i, true),
+  bad: (i) => gradeAction(+i, false),
+  discard: (i) => {
+    if (S.history[i]?.good == null) S.history.splice(+i, 1);
+    save();
+    render();
+  },
+  wipe: () =>
+    ask(
+      '학습 기록 초기화',
+      '기록한 행동, 평가 모델과 직접 학습한 이름을 지웁니다. 내 파티는 유지됩니다.',
+      'wipeYes',
+      '초기화',
+    ),
+  wipeYes: () => {
+    Vision.clear();
+    S.history = [];
+    S.model = null;
+    save();
+    go(3);
+  },
+  teach: training,
+  teachYes: applyTraining,
+  candidate,
+  calibrate,
+  clearRect: () => {
+    S.regions = {};
+    applyRegions();
+  },
+  revert: () => {
+    delete S.regions[regionKey];
+    applyRegions();
+  },
+  setRect: () => {
+    if (!pendingRegion) return tip('영역을 드래그하세요.');
+    S.regions[regionKey] = pendingRegion;
+    applyRegions();
+  },
+  apply: () => {
+    if (!S.foe.species || !Number.isFinite(S.foe.hpPercent))
+      return tip('상대 이름과 HP를 먼저 확인하세요.');
+    if (live) held = true;
+    go(0);
+  },
+  hold: () => {
+    held = !held;
+    if (!held) {
+      forgetFrame();
+      lastObserved = '';
+      repeat = 0;
+      notice = '다시 인식 중';
+      lastStamp = Date.now();
+    } else if (waiting) {
+      S.foe = blank();
+      S.source = '직접 입력';
+      save();
+    }
+    render();
+  },
+  unfold: () => {
+    expanded = !expanded;
+    go(0);
+  },
+  license: () => sheet('license', '라이선스와 출처', '<pre id="lic"></pre>'),
+};
+document.addEventListener('click', (e) => {
+  if (e.target === el('veil')) return appBack();
+  const b = e.target.closest('button[data-a]');
+  if (!b) return;
+  const fn = actions[b.dataset.a];
+  if (fn) fn(b.dataset.i);
+  if (b.dataset.a === 'license') el('lic').textContent = window.NOTICES;
+});
+document.addEventListener('focusin', (e) => {
+  if (e.target.matches('input[type=search],input[type=number]')) native?.keyboard?.(true);
+});
+document.addEventListener('focusout', () =>
+  setTimeout(() => {
+    if (!document.activeElement.matches('input[type=search],input[type=number]'))
+      native?.keyboard?.(false);
+  }, 80),
+);
+if (live) {
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (e.target.matches('select')) e.preventDefault();
+    },
+    true,
+  );
+  // Use an in-page menu because an overlay WebView may lack an Activity token.
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!e.target.matches('select')) return;
+      e.preventDefault();
+      const target = e.target;
+      const menu = document.createElement('div');
+      menu.className = 'dropdown';
+      menu.innerHTML =
+        `<div class="row"><b>선택</b>${btn('cancelDrop', icon('close'), 'plain')}</div>` +
+        [...target.options]
+          .map((op, i) => btn('drop', (op.selected ? '✓ ' : '') + h(op.text), 'choice', i))
+          .join('');
+      menu.onclick = (event) => {
+        const b = event.target.closest('button');
+        if (!b) return;
+        if (b.dataset.a === 'drop') {
+          target.selectedIndex = Number(b.dataset.i);
+          target.dispatchEvent(new Event('change'));
+        }
+        menu.remove();
+      };
+      document.body.appendChild(menu);
+    },
+    true,
+  );
+  held = false;
+  waiting = true;
+  S.foe = blank();
+  S.source = '대기';
+  setInterval(() => {
+    if (!held && !modal && page === 0 && !waiting && lastStamp && Date.now() - lastStamp > 6500)
+      lostFrame();
+  }, 1500);
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') appBack();
+});
+render();
+if (live) native?.ready();

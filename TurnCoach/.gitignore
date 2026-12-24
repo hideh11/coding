@@ -1,0 +1,9 @@
+private-signing/
+android/build/
+*.jks
+*.p12
+*.idsig
+.env
+*.log
+__pycache__/
+node_modules/

@@ -1,0 +1,381 @@
+package app.turncoach;
+
+import android.app.*;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.content.res.Configuration;
+import android.graphics.*;
+import android.hardware.display.*;
+import android.media.*;
+import android.media.projection.*;
+import android.os.*;
+import android.util.*;
+import android.view.*;
+import android.view.inputmethod.InputMethodManager;
+import android.webkit.*;
+import android.widget.*;
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+
+public final class CaptureService extends Service {
+  private static final String CHANNEL = "turncoach";
+  private final Handler ui = new Handler(Looper.getMainLooper());
+  private final HandlerThread thread = new HandlerThread("frame-reader");
+  private Handler worker;
+  private MediaProjection projection;
+  private VirtualDisplay display;
+  private ImageReader reader;
+  private Context overlayContext;
+  private WindowManager wm;
+  private WindowManager.LayoutParams params;
+  private LinearLayout panel;
+  private WebView web;
+  private boolean collapsed, large, editing;
+  private volatile boolean ready, paused, closed, hidden;
+  private volatile long next;
+  private int width, height;
+  private final MediaProjection.Callback callback =
+      new MediaProjection.Callback() {
+        @Override
+        public void onStop() {
+          stopSelf();
+        }
+
+        @Override
+        public void onCapturedContentResize(int w, int h) {
+          resize(w, h);
+        }
+
+        @Override
+        public void onCapturedContentVisibilityChanged(boolean visible) {
+          hidden = !visible;
+          if (!visible && web != null)
+            web.evaluateJavascript("window.lostFrame && lostFrame()", null);
+        }
+      };
+
+  public class Bridge {
+    @JavascriptInterface
+    public void ready() {
+      ready = true;
+      next = 0;
+    }
+
+    @JavascriptInterface
+    public void pause(boolean value) {
+      paused = value;
+    }
+
+    @JavascriptInterface
+    public void expand(boolean value) {
+      ui.post(
+          () -> {
+            large = value;
+            layout();
+          });
+    }
+
+    @JavascriptInterface
+    public void keyboard(boolean focus) {
+      ui.post(
+          () -> {
+            if (web == null || editing == focus) return;
+            editing = focus;
+            if (focus) params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+            else {
+              overlayContext
+                  .getSystemService(InputMethodManager.class)
+                  .hideSoftInputFromWindow(web.getWindowToken(), 0);
+              params.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+            }
+            layout();
+            if (focus) {
+              web.requestFocus();
+              web.postDelayed(
+                  () -> {
+                    if (web != null && editing)
+                      overlayContext
+                          .getSystemService(InputMethodManager.class)
+                          .showSoftInput(web, InputMethodManager.SHOW_IMPLICIT);
+                  },
+                  180);
+            }
+          });
+    }
+  }
+
+  @Override
+  public IBinder onBind(Intent i) {
+    return null;
+  }
+
+  @Override
+  public int onStartCommand(Intent start, int flags, int id) {
+    if (start == null || "stop".equals(start.getAction())) {
+      stopSelf();
+      return START_NOT_STICKY;
+    }
+    if (projection != null) return START_NOT_STICKY;
+    try {
+      Intent grant = start.getParcelableExtra("grant");
+      if (grant == null) {
+        stopSelf();
+        return START_NOT_STICKY;
+      }
+      NotificationManager nm = getSystemService(NotificationManager.class);
+      nm.createNotificationChannel(
+          new NotificationChannel(CHANNEL, "화면 공유", NotificationManager.IMPORTANCE_LOW));
+      PendingIntent stop =
+          PendingIntent.getService(
+              this,
+              9,
+              new Intent(this, CaptureService.class).setAction("stop"),
+              PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+      Notification n =
+          new Notification.Builder(this, CHANNEL)
+              .setSmallIcon(R.drawable.notify)
+              .setContentTitle("턴코치 · 화면 공유 중")
+              .setContentText("여기를 누르면 화면 공유와 플로팅 창이 종료됩니다.")
+              .setContentIntent(stop)
+              .setOngoing(true)
+              .addAction(new Notification.Action.Builder(null, "공유 종료", stop).build())
+              .build();
+      if (Build.VERSION.SDK_INT >= 29)
+        startForeground(25, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+      else startForeground(25, n);
+      thread.start();
+      worker = new Handler(thread.getLooper());
+      projection =
+          getSystemService(MediaProjectionManager.class)
+              .getMediaProjection(Activity.RESULT_OK, grant);
+      if (projection == null) throw new IllegalStateException();
+      projection.registerCallback(callback, ui);
+      Context displayContext = this;
+      if (Build.VERSION.SDK_INT >= 30) {
+        Display screen = getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
+        displayContext =
+            createDisplayContext(screen)
+                .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null);
+      }
+      overlayContext = new ContextThemeWrapper(displayContext, R.style.Theme);
+      wm = overlayContext.getSystemService(WindowManager.class);
+      makePanel();
+      Point p = screen();
+      resize(p.x, p.y);
+    } catch (Exception e) {
+      fail();
+    }
+    return START_NOT_STICKY;
+  }
+
+  private void fail() {
+    if (!closed)
+      Toast.makeText(this, "화면 공유를 시작할 수 없습니다. 캡처 이미지로 분석해 주세요.", Toast.LENGTH_LONG).show();
+    stopSelf();
+  }
+
+  private Point screen() {
+    if (Build.VERSION.SDK_INT >= 30) {
+      Rect r = wm.getMaximumWindowMetrics().getBounds();
+      return new Point(r.width(), r.height());
+    }
+    Point p = new Point();
+    wm.getDefaultDisplay().getRealSize(p);
+    return p;
+  }
+
+  private void resize(int w, int h) {
+    if (closed || w <= 0 || h <= 0 || projection == null) return;
+    float ratio = Math.min(1f, 1440f / Math.max(w, h));
+    int x = Math.max(1, Math.round(w * ratio)), y = Math.max(1, Math.round(h * ratio));
+    if (width == x && height == y) return;
+    width = x;
+    height = y;
+    try {
+      int dpi = getResources().getConfiguration().densityDpi;
+      ImageReader old = reader;
+      reader = ImageReader.newInstance(x, y, PixelFormat.RGBA_8888, 3);
+      reader.setOnImageAvailableListener(this::read, worker);
+      if (display == null) {
+        display =
+            projection.createVirtualDisplay(
+                "TurnCoach",
+                x,
+                y,
+                dpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                reader.getSurface(),
+                null,
+                ui);
+        if (display == null) throw new IllegalStateException();
+      } else {
+        display.resize(x, y, dpi);
+        display.setSurface(reader.getSurface());
+      }
+      if (old != null) worker.post(old::close);
+    } catch (Exception e) {
+      fail();
+    }
+  }
+
+  private void read(ImageReader source) {
+    try (Image image = source.acquireLatestImage()) {
+      if (image == null
+          || !ready
+          || paused
+          || hidden
+          || closed
+          || SystemClock.elapsedRealtime() < next) return;
+      next = SystemClock.elapsedRealtime() + 1200;
+      int w = image.getWidth(), h = image.getHeight();
+      if (w < h) return;
+      Image.Plane p = image.getPlanes()[0];
+      int stride = p.getRowStride();
+      if (p.getPixelStride() != 4 || stride < 4 * w) return;
+      ByteBuffer pixels = p.getBuffer();
+      Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+      try {
+        if (stride == 4 * w) bmp.copyPixelsFromBuffer(pixels);
+        else {
+          ByteBuffer dest = ByteBuffer.allocateDirect(4 * w * h);
+          for (int i = 0; i < h; i++) {
+            pixels.limit(i * stride + 4 * w);
+            pixels.position(i * stride);
+            dest.put(pixels);
+          }
+          dest.flip();
+          bmp.copyPixelsFromBuffer(dest);
+        }
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        bmp.compress(Bitmap.CompressFormat.JPEG, 95, buf);
+        String data = Base64.encodeToString(buf.toByteArray(), Base64.NO_WRAP);
+        ui.post(
+            () -> {
+              if (web != null && !paused && !hidden && !closed)
+                web.evaluateJavascript("window.liveFrame && liveFrame('" + data + "')", null);
+            });
+      } finally {
+        bmp.recycle();
+      }
+    } catch (RuntimeException ignored) {
+      /* A frame may become invalid when the shared window changes. */
+    }
+  }
+
+  private int dp(int n) {
+    return Math.round(getResources().getDisplayMetrics().density * n);
+  }
+
+  private TextView control(LinearLayout bar, String label, String desc, int w) {
+    TextView t = new TextView(overlayContext);
+    t.setText(label);
+    t.setContentDescription(desc);
+    t.setTextSize(w == 0 ? 13 : 17);
+    t.setTypeface(Typeface.DEFAULT_BOLD);
+    t.setTextColor(Color.WHITE);
+    t.setGravity(Gravity.CENTER);
+    t.setBackgroundColor(0xff322a76);
+    bar.addView(t, new LinearLayout.LayoutParams(dp(w), dp(35), w == 0 ? 1 : 0));
+    return t;
+  }
+
+  private void makePanel() {
+    panel = new LinearLayout(overlayContext);
+    panel.setOrientation(LinearLayout.VERTICAL);
+    panel.setBackgroundColor(0xfff5f6fa);
+    LinearLayout bar = new LinearLayout(overlayContext);
+    panel.addView(bar, new LinearLayout.LayoutParams(-1, dp(35)));
+    TextView handle = control(bar, "⠿  턴코치", "드래그하여 이동", 0);
+    TextView fold = control(bar, "−", "접기 또는 펼치기", 40);
+    TextView close = control(bar, "×", "화면 공유 종료", 40);
+    web = LocalPage.create(overlayContext, new Bridge());
+    panel.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+    params =
+        new WindowManager.LayoutParams(
+            dp(258),
+            dp(222),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            PixelFormat.TRANSLUCENT);
+    params.gravity = Gravity.TOP | Gravity.LEFT;
+    params.x = dp(10);
+    params.y = dp(8);
+    params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+    handle.setOnTouchListener(
+        new View.OnTouchListener() {
+          int x, y;
+          float a, b;
+
+          public boolean onTouch(View v, MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+              x = params.x;
+              y = params.y;
+              a = e.getRawX();
+              b = e.getRawY();
+            } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+              params.x = x + (int) (e.getRawX() - a);
+              params.y = y + (int) (e.getRawY() - b);
+              layout();
+            }
+            return true;
+          }
+        });
+    fold.setOnClickListener(
+        v -> {
+          collapsed = !collapsed;
+          fold.setText(collapsed ? "+" : "−");
+          if (collapsed) new Bridge().keyboard(false);
+          web.setVisibility(collapsed ? View.GONE : View.VISIBLE);
+          layout();
+        });
+    close.setOnClickListener(v -> stopSelf());
+    wm.addView(panel, params);
+    layout();
+    web.loadUrl(LocalPage.URL + "?live");
+  }
+
+  private void layout() {
+    if (panel == null || closed || !panel.isAttachedToWindow() && panel.getParent() == null) return;
+    Point p = screen();
+    params.width = Math.min(p.x - dp(10), dp(collapsed ? 168 : large ? 348 : 258));
+    params.height = Math.min(p.y - dp(36), collapsed ? dp(35) : large ? dp(525) : dp(222));
+    params.x = Math.max(0, Math.min(params.x, p.x - params.width));
+    params.y = Math.max(0, Math.min(params.y, p.y - params.height - dp(28)));
+    wm.updateViewLayout(panel, params);
+  }
+
+  @Override
+  public void onConfigurationChanged(Configuration c) {
+    super.onConfigurationChanged(c);
+    if (panel == null) return;
+    layout();
+    if (Build.VERSION.SDK_INT < 34) {
+      Point p = screen();
+      resize(p.x, p.y);
+    }
+  }
+
+  @Override
+  public void onDestroy() {
+    closed = true;
+    ready = false;
+    if (display != null) display.release();
+    if (projection != null) {
+      projection.unregisterCallback(callback);
+      projection.stop();
+    }
+    if (reader != null && worker != null) worker.post(reader::close);
+    if (thread.isAlive()) thread.quitSafely();
+    if (panel != null && panel.isAttachedToWindow()) wm.removeViewImmediate(panel);
+    if (web != null) {
+      web.removeJavascriptInterface("Turn");
+      web.destroy();
+      web = null;
+    }
+    stopForeground(STOP_FOREGROUND_REMOVE);
+    super.onDestroy();
+  }
+}

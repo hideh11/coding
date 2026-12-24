@@ -1,0 +1,586 @@
+/* TurnCoach. The simulator is the single source of damage rolls and speed.
+ * Unseen sets, action ordering and preferences are estimates, not game state. */
+(function (g) {
+  'use strict';
+  const B = g.BattleEngine,
+    data = g.CHAMPIONS_DATA;
+  const byName = (list) => new Map(list.map((x) => [x.name, x]));
+  const species = byName(data.species),
+    moves = byName(data.moves);
+  const items = byName(data.items),
+    abilities = byName(data.abilities);
+  const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
+  const percent = (x) => Math.round(x * 100) + '%';
+  const span = (r) => r.minPercent + '~' + r.maxPercent + '%';
+  const blocked = new Set([
+    'Counter',
+    'Mirror Coat',
+    'Metal Burst',
+    'Comeuppance',
+    'Spit Up',
+    'Guillotine',
+    'Fissure',
+    'Sheer Cold',
+    'Horn Drill',
+    'Upper Hand',
+    'Last Resort',
+    'Dream Eater',
+    'Focus Punch',
+    'Fling',
+  ]);
+  const selfKO = new Set(['Explosion', 'Self-Destruct', 'Misty Explosion', 'Final Gambit']);
+  const heal = new Set([
+    'Recover',
+    'Soft-Boiled',
+    'Milk Drink',
+    'Morning Sun',
+    'Synthesis',
+    'Moonlight',
+    'Slack Off',
+    'Roost',
+  ]);
+  const protect = new Set(['Protect', 'Detect', "King's Shield", 'Spiky Shield', 'Baneful Bunker']);
+  const pivot = new Set(['U-turn', 'Flip Turn', 'Volt Switch']);
+  const noAction = (threat) => ({ actions: [], threat });
+  const fainted = (p) => p.fainted || p.hpPercent === 0 || p.currentHP === 0;
+  const usable = (p) => p && species.has(p.species) && p.selected === true;
+  const validHP = (p) =>
+    (Number.isFinite(p.hpPercent) && p.hpPercent > 0 && p.hpPercent <= 100) ||
+    (Number.isInteger(p.currentHP) && p.currentHP > 0);
+  const moveList = (p) =>
+    [
+      ...new Set((p.moves || []).filter((x) => moves.has(x) && species.get(p.species).moves.includes(x))),
+    ].slice(0, 4);
+
+  // Logistic feedback on bounded, contextual features. A preference can change
+  // a close ranking but cannot create actions the rules filtered out.
+  const dimensions = 9;
+  function weights(model) {
+    return Array.from({ length: dimensions }, (_, i) => {
+      const w = model?.version === 1 ? model.weights?.[i] : 0;
+      return Number.isFinite(w) ? clamp(w, -2, 2) : 0;
+    });
+  }
+  function dot(w, x) {
+    return w.reduce((s, v, i) => s + v * x[i], 0);
+  }
+  function learn(model, action, good) {
+    const x = action?.features;
+    if (
+      typeof good !== 'boolean' ||
+      !Array.isArray(x) ||
+      x.length !== dimensions ||
+      !x.every((v) => Number.isFinite(v) && v >= 0 && v <= 1)
+    )
+      return model;
+    const w = weights(model),
+      count = model?.version === 1 && Number.isSafeInteger(model.count) ? clamp(model.count, 0, 1e8) : 0;
+    const predicted = 1 / (1 + Math.exp(-dot(w, x)));
+    const rate = 0.42 / Math.sqrt(1 + count / 160);
+    return {
+      version: 1,
+      count: count + 1,
+      weights: w.map((v, i) => clamp(v + rate * ((Number(good) - predicted) * x[i] - 0.025 * v), -2, 2)),
+    };
+  }
+
+  // Fallback for species not represented in the previous regulation.
+  function plausibleMoves(s) {
+    const best = new Map();
+    for (const name of s.moves) {
+      const m = moves.get(name);
+      if (
+        !m ||
+        m.category === 'Status' ||
+        !m.basePower ||
+        m.flags?.charge ||
+        m.flags?.recharge ||
+        selfKO.has(name) ||
+        blocked.has(name) ||
+        ['First Impression', 'Fake Out', 'Snore'].includes(name)
+      )
+        continue;
+      const hits = Array.isArray(m.multihit) ? 3 : m.multihit || 1;
+      const power =
+        Math.min(m.basePower * hits, 130) *
+        (m.accuracy === true ? 1 : m.accuracy / 100) *
+        s.baseStats[m.category === 'Physical' ? 'atk' : 'spa'] *
+        (s.types.includes(m.type) ? 1.6 : 1);
+      if (power > (best.get(m.type)?.power || 0)) best.set(m.type, { name, power });
+    }
+    return [...best.values()]
+      .sort((a, b) => b.power - a.power)
+      .slice(0, 4)
+      .map((x) => [x.name, x.power]);
+  }
+
+  function opponent(input) {
+    const s = species.get(input.species);
+    const prior = g.TURN_PRIOR?.[s.name === 'Aegislash-Blade' ? 'Aegislash-Shield' : s.name];
+    const ability = input.ability || prior?.ability || s.abilities[0];
+    const item = s.requiredItem || (input.item === 'none' ? '' : input.item || prior?.item || '');
+    const known = moveList(input);
+    let opts = known.map((name) => [name, 1]),
+      source = '입력';
+    if (!opts.length) {
+      opts = (prior?.moves || [])
+        .filter(
+          ([name, rate]) =>
+            rate > 0 &&
+            s.moves.includes(name) &&
+            moves.has(name) &&
+            moves.get(name).category !== 'Status' &&
+            !blocked.has(name) &&
+            !['Fake Out', 'First Impression', 'Snore'].includes(name),
+        )
+        .slice(0, 4);
+      source = 'M-C 추정';
+      if (!opts.length) {
+        opts = plausibleMoves(s);
+        source = '습득기 추정';
+      }
+    }
+    const foe = {
+      ...input,
+      ability,
+      item,
+      moves: opts.map((x) => x[0]),
+      nature: input.nature || prior?.nature || 'Serious',
+      points: input.points || prior?.points || {},
+    };
+    const inferred = [];
+    if (!input.ability) inferred.push(abilities.get(ability)?.ko || ability);
+    if (!input.item || (input.item !== item && s.requiredItem))
+      inferred.push(items.get(item)?.ko || '도구 없음');
+    if (!input.points || !input.nature) inferred.push(prior ? 'M-C 배분' : '기본 배분');
+    return { foe, opts, source, inferred: inferred.length ? ' · 가정 ' + inferred.join('/') : '' };
+  }
+
+  function accuracy(m, a, b, field, hits) {
+    if (m.accuracy === true || [a.ability, b.ability].includes('No Guard')) return 1;
+    if (
+      (field.weather === 'Rain' && ['Hurricane', 'Thunder'].includes(m.name)) ||
+      (field.weather === 'Snow' && m.name === 'Blizzard')
+    )
+      return 1;
+    let acc = m.accuracy / 100;
+    if (field.weather === 'Sun' && ['Hurricane', 'Thunder'].includes(m.name)) acc = 0.5;
+    if (a.ability === 'Compound Eyes') acc *= 1.3;
+    if (a.ability === 'Hustle' && m.category === 'Physical') acc *= 0.8;
+    if (field.isGravity) acc *= 5 / 3;
+    return clamp(acc) ** (m.multiaccuracy && a.ability !== 'Skill Link' ? hits : 1);
+  }
+
+  // Without turn counters, sleep/freeze discounts express uncertainty only.
+  function actionPenalty(p, m) {
+    if (p.status === 'slp' && !['Snore', 'Sleep Talk'].includes(m.name))
+      return [35, '잠에서 깰 때만 가능'];
+    if (p.status === 'frz' && !m.flags?.defrost) return [45, '얼음이 녹을 때만 가능'];
+    if (p.status === 'par') return [9, '마비로 행동 실패 가능'];
+    return [0, ''];
+  }
+
+  function attack(a, b, name, field) {
+    const m = moves.get(name);
+    if (!m || m.category === 'Status' || blocked.has(name)) return null;
+    if (['Fake Out', 'First Impression'].includes(name) && !a.firstTurn) return null;
+    if (name === 'Snore' && a.status !== 'slp') return null;
+    if (
+      m.flags?.charge &&
+      !(name === 'Electro Shot' && field.weather === 'Rain') &&
+      !(['Solar Beam', 'Solar Blade'].includes(name) && field.weather === 'Sun') &&
+      !(a.item === 'Power Herb' && !field.isMagicRoom)
+    )
+      return null;
+    let r;
+    try {
+      r = B.calculate(a, b, name, field);
+    } catch (_) {
+      return null;
+    }
+    const priority = r.move.priority || 0;
+    const pierces = a.ability === 'Mold Breaker' || ['Sunsteel Strike', 'Moongeist Beam'].includes(name);
+    const nullified =
+      priority > 0 &&
+      ((!pierces && ['Queenly Majesty', 'Armor Tail', 'Dazzling'].includes(b.ability)) ||
+        (field.terrain === 'Psychic' && B.priorityContext(b, field).grounded));
+    if (nullified || r.max === 0) return { m, priority, loss: 0, ko: 0, text: '0%', harmless: true };
+    const full = r.currentHP === r.maxHP,
+      single = r.move.hits === 1;
+    const disguise = full && b.ability === 'Disguise' && !pierces;
+    const sash =
+      full &&
+      single &&
+      ((b.item === 'Focus Sash' && !field.isMagicRoom && b.ability !== 'Klutz') ||
+        (b.ability === 'Sturdy' && !pierces));
+    const acc = accuracy(m, a, b, field, r.move.hits);
+    const absorbed = disguise && single;
+    const ko = sash || disguise ? 0 : clamp(r.immediateKOChance) * acc;
+    const loss = absorbed ? 0.125 : clamp((r.min + r.max) / (2 * r.currentHP)) * acc;
+    const note = disguise ? ' · 탈 유지 가정' : sash ? ' · 1타 생존 보정' : '';
+    const text = absorbed ? '탈 소모' : span(r) + (r.move.hits > 1 ? ' (' + r.move.hits + '회)' : '');
+    return { m, r, priority, acc, ko, loss, text, note };
+  }
+
+  // The same possible enemy attacks are compared for every switch-in.
+  function risk(p, ctx, current) {
+    const { foe, opts, reverse, field } = ctx;
+    const speed = B.battleSpeeds(p, foe, field);
+    const attacks = [];
+    for (const [name, weight] of opts) {
+      const hit = attack(foe, p, name, reverse);
+      if (!hit) continue;
+      // Adoption alone gives equal credit to attacks that cannot affect the
+      // target. Discount these using the *current* target, not a future switch.
+      const reference = current?.attacks.find((x) => x.m.name === name) || hit;
+      const bias = 0.2 + 0.8 * reference.loss + 1.25 * reference.ko;
+      attacks.push({ ...hit, weight: weight * bias });
+    }
+    const total = attacks.reduce((t, x) => t + x.weight, 0);
+    let ko = 0,
+      loss = 0,
+      worst = null;
+    for (const x of attacks) {
+      x.p = x.weight / total;
+      ko += x.p * x.ko;
+      loss += x.p * x.loss;
+      if (!worst || x.loss + x.ko > worst.loss + worst.ko) worst = x;
+    }
+    const first =
+      speed.attacker === speed.defender
+        ? 0.5
+        : speed.attacker > speed.defender !== !!field.isTrickRoom
+          ? 1
+          : 0;
+    return { speed, attacks, first, ko, loss, worst };
+  }
+
+  function turn(risk, priority) {
+    let before = 0,
+      beforeLoss = 0;
+    for (const x of risk.attacks) {
+      const faster = priority === x.priority ? risk.first : Number(priority > x.priority);
+      before += x.p * x.ko * (1 - faster);
+      beforeLoss += x.p * x.loss * (1 - faster);
+    }
+    return { before, beforeLoss };
+  }
+
+  function status(m, p, foe, field, danger) {
+    if ((p.item === 'Assault Vest' && !field.isMagicRoom) || p.taunted) return null;
+    const priority = m.priority + Number(p.ability === 'Prankster');
+    const { before } = turn(danger, priority);
+    if (heal.has(m.name) && p.hpPercent < 80) {
+      return {
+        score: 80 * Math.min(0.5, 1 - p.hpPercent / 100) - 75 * before - 25 * danger.loss,
+        reason: '체력 회복을 시도합니다.',
+        detail: '선공에 쓰러지거나 날씨로 회복량이 줄 수 있습니다.',
+      };
+    }
+    if (protect.has(m.name))
+      return {
+        score: 3 + 5 * danger.ko,
+        reason: '상대 기술을 확인합니다.',
+        detail: '연속 사용 시 실패하거나 상대가 능력치를 올릴 수 있습니다.',
+      };
+    if (
+      m.target === 'self' &&
+      m.boosts &&
+      Object.entries(m.boosts).some(([k, v]) => v > 0 && (p.boosts?.[k] || 0) < 6)
+    ) {
+      if (foe.ability === 'Unaware' && p.ability !== 'Mold Breaker' && !m.boosts.spe) return null;
+      const useful = Object.entries(m.boosts).some(
+        ([k, v]) =>
+          v > 0 &&
+          (p.boosts?.[k] || 0) < 6 &&
+          ((k !== 'atk' && k !== 'spa') ||
+            moveList(p).some((n) => moves.get(n).category === (k === 'atk' ? 'Physical' : 'Special'))),
+      );
+      if (!useful || p.ability === 'Contrary') return null;
+      return {
+        score: 32 - 58 * danger.loss - 63 * danger.ko - 24 * (danger.worst?.ko || 0),
+        reason: '다음 턴을 위해 능력치를 올립니다.',
+        detail: '상대의 교체·능력치 초기화는 예측하지 않습니다.',
+      };
+    }
+    const effect = m.name === 'Yawn' ? 'slp' : m.status;
+    if (effect) {
+      const types = B.getDefensiveTypes(foe);
+      const grounded = B.priorityContext(foe, field).grounded;
+      const ab = p.ability === 'Mold Breaker' ? '' : foe.ability;
+      if (
+        foe.status ||
+        ['Good as Gold', 'Magic Bounce', 'Purifying Salt'].includes(ab) ||
+        (grounded && (field.terrain === 'Misty' || (field.terrain === 'Psychic' && priority > 0))) ||
+        (priority > 0 && ['Queenly Majesty', 'Armor Tail'].includes(ab)) ||
+        (p.ability === 'Prankster' && types.includes('Dark')) ||
+        (m.flags?.powder && (types.includes('Grass') || ab === 'Overcoat')) ||
+        (m.flags?.sound && ab === 'Soundproof') ||
+        (ab === 'Leaf Guard' && field.weather === 'Sun')
+      )
+        return null;
+      if (
+        effect === 'par' &&
+        (types.includes('Electric') ||
+          ab === 'Limber' ||
+          (m.type === 'Electric' &&
+            (types.includes('Ground') || ['Volt Absorb', 'Motor Drive', 'Lightning Rod'].includes(ab))))
+      )
+        return null;
+      if (
+        effect === 'slp' &&
+        ((grounded && field.terrain === 'Electric') ||
+          ['Vital Spirit', 'Insomnia', 'Sweet Veil'].includes(ab))
+      )
+        return null;
+      if (
+        effect === 'brn' &&
+        (types.includes('Fire') ||
+          ['Water Veil', 'Water Bubble', 'Thermal Exchange', 'Flash Fire', 'Guts'].includes(ab))
+      )
+        return null;
+      if (
+        ['psn', 'tox'].includes(effect) &&
+        (['Immunity', 'Magic Guard', 'Poison Heal', 'Toxic Boost'].includes(ab) ||
+          (p.ability !== 'Corrosion' && (types.includes('Steel') || types.includes('Poison'))))
+      )
+        return null;
+      const label = { brn: '화상', slp: '잠듦', par: '마비', psn: '독', tox: '맹독' }[effect];
+      if (!label) return null;
+      const value = effect === 'slp' && m.name !== 'Yawn' ? 50 : 26;
+      return {
+        score: value * accuracy(m, p, foe, field, 1) - 43 * danger.loss - 70 * before,
+        reason: label + ' 상태를 노립니다.',
+        detail: '상대의 교체와 상태 회복 도구를 주의하세요.',
+      };
+    }
+    if (['Stealth Rock', 'Spikes', 'Toxic Spikes', 'Sticky Web'].includes(m.name)) {
+      if (foe.ability === 'Magic Bounce' && p.ability !== 'Mold Breaker') return null;
+      if (m.name === 'Stealth Rock' && field.defenderSide?.isSR) return null;
+      return {
+        score: 21 - 45 * danger.loss - 40 * danger.ko,
+        reason: '이후 상대 교체를 견제합니다.',
+        detail: '남은 상대가 적으면 효율이 낮습니다.',
+      };
+    }
+    return null;
+  }
+
+  function plan(p, danger, ctx, add) {
+    const { field, foe, selected } = ctx;
+    for (const name of moveList(p)) {
+      if ((p.lockedMove && p.lockedMove !== name) || p.disabledMoves?.includes(name)) continue;
+      if (name === 'Sucker Punch' && !danger.attacks.length) continue;
+      const m = moves.get(name),
+        index = p.moves.indexOf(name);
+      const [penalty, warning] = actionPenalty(p, m);
+      const row = { kind: 'move', index, name, title: m.ko || name };
+      if (m.category === 'Status') {
+        const support = status(m, p, foe, field, danger);
+        if (support) {
+          support.score -= penalty;
+          if (warning) support.detail = warning + ' · ' + support.detail;
+          add({ ...row, ...support }, [0, 0, 1, 0, 0, 0, 0, danger.loss, p.hpPercent / 100]);
+        }
+        continue;
+      }
+      const hit = attack(p, foe, name, field);
+      if (!hit || hit.harmless || (selfKO.has(name) && selected.length < 2)) continue;
+      const { before, beforeLoss } = turn(danger, hit.priority);
+      const survive = 1 - before,
+        incoming = beforeLoss + (danger.loss - beforeLoss) * (1 - hit.ko);
+      let score = survive * (53 * hit.loss + 68 * hit.ko) - 40 * incoming - 55 * before - penalty;
+      let extra = '';
+      if (selfKO.has(name)) {
+        score -= 42;
+        extra = ' · 사용 후 기절';
+      } else if (m.mindBlownRecoil && p.ability !== 'Magic Guard') {
+        score -= 24;
+        extra = ' · 최대 HP 절반 반동';
+      } else if (m.flags?.recharge) {
+        score -= 17;
+        extra = ' · 다음 턴 행동 불가';
+      } else if (m.recoil && !['Rock Head', 'Magic Guard'].includes(p.ability)) {
+        score -= 7;
+        extra = ' · 반동';
+      } else if (name === 'Sucker Punch') {
+        score -= 12;
+        extra = ' · 상대 공격 시';
+      } else if (pivot.has(name) && selected.length > 1) {
+        score += 3;
+        extra = ' · 공격 후 교체';
+      }
+      const order =
+        hit.priority > 0
+          ? '우선도 +' + hit.priority
+          : hit.priority < 0
+            ? '우선도 ' + hit.priority
+            : danger.first === 1
+              ? '동일 우선도 선공'
+              : danger.first === 0
+                ? '동일 우선도 후공'
+                : '동속';
+      const reason = '예상 피해 ' + hit.text + ' · ' + order;
+      const detail =
+        '명중 시 최대 HP 기준' +
+        hit.note +
+        extra +
+        (warning ? ' · ' + warning : '') +
+        (before > 0.35 ? ' · 행동 전 기절 주의' : '') +
+        (hit.acc < 1 ? ' · 명중 추정 ' + percent(hit.acc) : '');
+      add({ ...row, reason, detail, score }, [
+        1,
+        0,
+        0,
+        hit.loss,
+        hit.ko,
+        Number(hit.priority > 0),
+        1 - hit.acc,
+        incoming,
+        p.hpPercent / 100,
+      ]);
+    }
+  }
+
+  function switchIn(p, index, current, ctx, add) {
+    const { foe, field } = ctx,
+      side = field.attackerSide || {};
+    const stats = B.priorityContext(p, field);
+    let hazards = 0;
+    if (p.ability !== 'Magic Guard' && (p.item !== 'Heavy-Duty Boots' || field.isMagicRoom)) {
+      if (side.isSR)
+        hazards += Math.max(
+          1,
+          Math.floor((stats.maxHP * B.effectiveness('Rock', B.getDefensiveTypes(p))) / 8),
+        );
+      if (stats.grounded && [1, 2, 3].includes(side.spikes))
+        hazards += Math.max(1, Math.floor(stats.maxHP / [0, 8, 6, 4][side.spikes]));
+    }
+    if (stats.currentHP <= hazards) return;
+    if (hazards)
+      p = {
+        ...p,
+        currentHP: stats.currentHP - hazards,
+        hpPercent: (100 * (stats.currentHP - hazards)) / stats.maxHP,
+      };
+    const danger = risk(p, ctx, current);
+    let best = 0,
+      follow = '';
+    for (const name of moveList(p)) {
+      const h = attack(p, foe, name, field);
+      if (!h || h.harmless || selfKO.has(name)) continue;
+      const power = (0.62 * h.loss + 0.38 * h.ko) * (1 - turn(danger, h.priority).before);
+      if (power > best) {
+        best = power;
+        follow = (h.m.ko || name) + ' ' + h.text;
+      }
+    }
+    const cost = danger.loss * 53 + danger.ko * 64 + (danger.worst?.ko || 0) * 18;
+    const score =
+      (current ? -14 + 29 * current.loss + 23 * current.ko : 5) +
+      42 * best +
+      (11 * p.hpPercent) / 100 -
+      cost * (current ? 1 : 0.42) -
+      (45 * hazards) / stats.maxHP;
+    const reason = danger.worst
+      ? (current ? '교체 시 ' : '다음 턴 ') +
+        (danger.worst.m.ko || danger.worst.m.name) +
+        ' 피해 ' +
+        danger.worst.text +
+        (danger.worst.note || '')
+      : '상대 공격 정보 부족';
+    const detail =
+      '남은 HP ' +
+      Math.round(p.hpPercent) +
+      '%' +
+      (hazards ? ' (설치기 반영)' : '') +
+      (follow ? ' · 반격 후보 ' + follow : ' · 반격 확인 필요');
+    add(
+      {
+        kind: 'switch',
+        name: p.species,
+        index,
+        title: '교체 · ' + (species.get(p.species).ko || p.species),
+        reason,
+        detail,
+        score,
+      },
+      [0, 1, 0, best, 0, 0, 0, danger.loss, p.hpPercent / 100],
+    );
+  }
+
+  function rank({ team = [], active = 0, foe: input, field = {}, model = null } = {}) {
+    if (!input || !species.has(input.species)) return noAction('상대 포켓몬을 확인해 주세요.');
+    if (fainted(input)) return noAction('상대 기절 · 다음 포켓몬을 기다립니다.');
+    if (!validHP(input)) return noAction('상대 HP를 확인해 주세요.');
+    if (!usable(team[active])) return noAction('현재 출전 중인 포켓몬을 선택해 주세요.');
+    if (!fainted(team[active]) && !validHP(team[active])) return noAction('내 HP를 확인해 주세요.');
+    if (!B.dataStatus().revision) B.setData(data);
+    const selected = team.filter((p) => usable(p) && !fainted(p) && validHP(p));
+    const mine = team[active],
+      out = fainted(mine);
+    const ctx = opponent(input);
+    ctx.selected = selected;
+    ctx.field = { ...field, beatUpParty: selected };
+    ctx.reverse = {
+      ...field,
+      attackerSide: field.defenderSide || {},
+      defenderSide: field.attackerSide || {},
+      beatUpParty: [ctx.foe],
+    };
+    const actions = [],
+      w = weights(model);
+    function add(row, features) {
+      if (!Number.isFinite(row.score) || !features.every(Number.isFinite)) return;
+      row.features = features.map((x) => clamp(x));
+      row.baseScore = row.score;
+      row.score = Math.round((row.score + 9 * Math.tanh(dot(w, row.features))) * 100) / 100;
+      actions.push(row);
+    }
+    let danger;
+    try {
+      if (!B.validatePokemon(ctx.foe).valid || (!out && !B.validatePokemon(mine).valid))
+        return noAction('포켓몬 설정과 능력치 배분을 확인해 주세요.');
+      if (!out) {
+        danger = risk(mine, ctx);
+        plan(mine, danger, ctx, add);
+      }
+      const trapped =
+        !out &&
+        (mine.trapped ||
+          (!B.getDefensiveTypes(mine).includes('Ghost') &&
+            ((input.ability === 'Shadow Tag' && mine.ability !== 'Shadow Tag') ||
+              (input.ability === 'Magnet Pull' && B.getDefensiveTypes(mine).includes('Steel')))));
+      if (!trapped)
+        team.forEach((p, i) => {
+          if (i === active || !selected.includes(p) || !B.validatePokemon(p).valid) return;
+          switchIn(p, i, danger, ctx, add);
+        });
+    } catch (_) {
+      return noAction('현재 설정을 계산할 수 없습니다. HP와 배분을 확인해 주세요.');
+    }
+    actions.sort((a, b) => b.score - a.score);
+    const worst = danger?.worst;
+    const threat = !actions.length
+      ? '추천 가능한 기술·교체가 없습니다. 조건부 기술과 선출을 확인하세요.'
+      : out
+        ? '내 포켓몬 기절 · 다음 출전 후보' + ctx.inferred
+        : (worst
+            ? ctx.source +
+              ' · ' +
+              (worst.m.ko || worst.m.name) +
+              ' 피해 ' +
+              worst.text +
+              (worst.note || '')
+            : '상대 공격 정보 부족') + ctx.inferred;
+    return {
+      actions,
+      threat,
+      candidates: ctx.opts.map(([name]) => name),
+      source: ctx.source,
+      speed: danger?.speed,
+      opponent: ctx.foe,
+    };
+  }
+  g.Coach = { rank, learn };
+})(window);
