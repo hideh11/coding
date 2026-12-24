@@ -50,7 +50,8 @@ const PolicyPanel = (() => {
   }
   load();
   window.addEventListener('storage', (e) => {
-    if (e.key === storageKey || e.key === null) {
+    if (e.key === storageKey || e.key === ForecastFile.key || e.key === null) {
+      ForecastFile.restore();
       load();
       if (!modal) render();
     }
@@ -81,15 +82,23 @@ const PolicyPanel = (() => {
     const use = on();
     const base = Coach.rank(use && !current.personal ? { ...ctx, model: null } : ctx);
     try {
-      return TurnRL.apply(base, ctx, use ? current.policy : null, use ? current.strength : 0);
+      return ForecastPanel.apply(
+        TurnRL.apply(base, ctx, use ? current.policy : null, use ? current.strength : 0),
+        ctx,
+      );
     } catch {
       if (use) warning = '현재 대면에는 모델을 적용하지 못했습니다. 기본 추천을 사용합니다.';
       return { ...Coach.rank(ctx), rlFailed: true };
     }
   }
   function scoreLabel(a) {
-    if (!Number.isFinite(a.q)) return '';
-    return `<div class="qline">${h(marker())} · ${current.personal ? '기본+개인' : '기본'} ${a.localScore.toFixed(2)} ${diff(a.rlDelta)} → ${a.score.toFixed(2)}점</div>`;
+    const external = Number.isFinite(a.q);
+    const adjusted = Number.isFinite(a.forecastDelta) && a.forecastDelta !== 0;
+    if (!external && !adjusted) return '';
+    const title = external ? h(marker()) + ' · ' + (current.personal ? '기본+개인' : '기본') : '기존';
+    const model = external ? ' ' + diff(a.rlDelta) : '';
+    const predicted = adjusted ? ' · 예측 ' + diff(a.forecastDelta) : '';
+    return `<div class="qline">${title} ${a.localScore.toFixed(2)}${model}${predicted} → ${a.score.toFixed(2)}점</div>`;
   }
   function diff(n) {
     return (n >= 0 ? '+' : '−') + Math.abs(n).toFixed(2);
@@ -140,12 +149,13 @@ const PolicyPanel = (() => {
         : '<p>PC에서 학습한 모델로 기술과 교체의 추천 순위를 조정합니다. 적용 전에 현재 대면으로 비교해 보세요.</p>'
     }
     <div class="pair importRow">${btn('policyOpen', icon('plus', 16) + ' 모델 가져오기', 'primary')}${btn('policyDemo', '예제 미리보기', 'outline')}</div>
-    <small>턴코치 정책 JSON v1 · 256 KiB 이하</small>
+    <small>턴코치 정책 또는 상대 행동 예측 JSON v1 · 256 KiB 이하</small>
     <div class="sp-fit"><div class="row"><b>자가대전 모델</b>${badge('싱글 M-D', 'violet')}</div>
     <p>2,640경기에서 모은 행동 58,359개로 학습했습니다. 기술과 교체 순위에 반영할 수 있습니다.</p>
     ${btn('policyBuiltIn', '자가대전 모델 비교', 'sub wide')}</div>
     ${previous ? btn('policyBack', '이전 모델로 복원 · ' + h(previous.policy.name), 'plain wide') : ''}
     ${current || previous || warning ? `<div class="row">${current ? btn('policyExport', '모델 저장', 'plain') : ''}${btn('policyDelete', '모델 삭제', 'plain')}</div>` : ''}
+    ${ForecastFile.summary()}
     <div class="transfer"><div class="row"><b>학습 데이터</b>${badge('평가 ' + count + '건')}</div>
       <p>최근 기록 중 16개 특징과 평가가 모두 있는 행동만 PC 학습용으로 저장합니다.</p>
       ${btn('feedbackExport', '평가 내보내기 · JSONL', 'soft wide')}
@@ -153,18 +163,18 @@ const PolicyPanel = (() => {
    </section>`;
   }
   function previewRows(entry) {
-    const ctx = { team: S.team, active: S.active, foe: S.foe, field: S.field, model: S.model };
+    const ctx = ForecastPanel.context();
     const before = apply(ctx);
     if (!before.actions.length)
       return '<p class="hint">대전 분석에서 상대 이름과 HP를 지정하면 현재 대면으로 순위를 비교할 수 있습니다.</p>';
     const baseline = Coach.rank(entry.personal || !entry.strength ? ctx : { ...ctx, model: null });
-    const after = TurnRL.apply(baseline, ctx, entry.policy, entry.strength);
+    const after = ForecastPanel.apply(TurnRL.apply(baseline, ctx, entry.policy, entry.strength), ctx);
     const pos = (a) =>
       before.actions.findIndex((b) => b.kind === a.kind && b.index === a.index && b.name === a.name);
     return `<div class="compare"><div class="row"><b>현재 대면</b><span>${h(pn(mine().species))} vs ${h(pn(S.foe.species))}</span></div>
     <table><thead><tr><th>추천 행동</th><th>순위 변화</th><th>외부 보정</th></tr></thead><tbody>
     ${after.actions.map((a, i) => `<tr><td>${h(a.title)}</td><td>${pos(a) + 1} → ${i + 1}</td><td class="${a.rlDelta > 0 ? 'upScore' : ''}">${diff(a.rlDelta)}</td></tr>`).join('')}
-    </tbody></table><small>현재 순위 → 적용 후 순위 · 점수는 승률이 아닙니다.</small></div>`;
+    </tbody></table><small>현재 순위 → 적용 후 순위 · ${after.forecast?.enabled ? '양쪽에 교체 예측 반영 · ' : ''}점수는 승률이 아닙니다.</small></div>`;
   }
   function preview(policy, editing = false) {
     const tested = JSON.stringify(policy) === JSON.stringify(TurnRL.validate(window.SP_DATA.model));
@@ -209,7 +219,7 @@ const PolicyPanel = (() => {
       'policyError',
       '가져올 수 없는 파일',
       `<p class="desc">${h(msg)}</p>
-    <p>기존 모델과 학습 기록은 그대로 유지됩니다.</p><small>PC에서 학습한 턴코치 정책 JSON을 선택하세요. 평가 기록 JSONL과 학습 체크포인트는 PC에서 먼저 변환해야 합니다.</small>
+    <p>기존 모델과 학습 기록은 그대로 유지됩니다.</p><small>턴코치 정책 또는 행동 예측 JSON을 선택하세요. 평가 기록 JSONL과 학습 체크포인트는 PC에서 먼저 변환해야 합니다.</small>
     ${btn('back', '확인', 'primary wide')}`,
     );
   }
@@ -224,6 +234,10 @@ const PolicyPanel = (() => {
       }
       if (/"format"\s*:\s*"turncoach\.transition"/.test(text))
         throw Error('학습용 행동 데이터입니다. PC에서 훈련한 뒤 출력된 정책 JSON을 선택하세요.');
+      if (text.includes('turncoach.forecast') && JSON.parse(text)?.format === 'turncoach.forecast') {
+        ForecastFile.preview(text);
+        return;
+      }
       preview(TurnRL.parse(text));
     } catch (e) {
       fail(e.message);
@@ -264,6 +278,8 @@ const PolicyPanel = (() => {
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   }
   const commands = {
+    forecastInstall: () => ForecastFile.commit(false, () => revision++),
+    forecastRestore: () => ForecastFile.commit(true, () => revision++),
     policyOpen: () => (native?.choosePolicy ? native.choosePolicy() : el('policyFile').click()),
     policyDemo: () => preview(TurnRL.validate(window.DEMO_POLICY)),
     policyBuiltIn: () => preview(TurnRL.validate(window.SP_DATA.model)),

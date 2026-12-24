@@ -31,12 +31,12 @@
 
   // JSON.parse checks syntax first. Scan the original object keys separately:
   // a reviver cannot see keys overwritten by duplicates, including escaped keys.
-  function checkKeys(text) {
+  function checkKeys(text, maxDepth = 4) {
     const stack = [];
     for (let i = 0; i < text.length; i++) {
       const c = text[i];
       if (c === '{' || c === '[') {
-        requireValue(stack.length < 4, '정책 파일의 중첩 단계가 너무 깊습니다.');
+        requireValue(stack.length < maxDepth, '정책 파일의 중첩 단계가 너무 깊습니다.');
         stack.push(c === '{' ? new Set() : null);
       } else if (c === '}' || c === ']') {
         stack.pop();
@@ -175,7 +175,10 @@
   }
 
   function unit(v) {
-    requireValue(Number.isFinite(v) && v >= 0 && v <= 1, '모델 입력값은 0~1 범위의 유한한 수여야 합니다.');
+    requireValue(
+      Number.isFinite(v) && v >= 0 && v <= 1,
+      '모델 입력값은 0~1 범위의 유한한 수여야 합니다.',
+    );
     return v;
   }
   const fainted = (p) => !!p.fainted || p.hpPercent === 0 || p.currentHP === 0;
@@ -238,12 +241,18 @@
       const rlDelta = q === null ? 0 : round(((40 * strength) / 100) * Math.tanh(q));
       const localScore = action.score;
       requireValue(Number.isFinite(localScore), '기본 추천 점수가 올바르지 않습니다.');
-      Object.assign(action, { rlFeatures: x, localScore, q, rlDelta, score: round(localScore + rlDelta) });
+      Object.assign(action, {
+        rlFeatures: x,
+        localScore,
+        q,
+        rlDelta,
+        score: round(localScore + rlDelta),
+      });
       return { action, order };
     });
     rows.sort((a, b) => b.action.score - a.action.score || a.order - b.order);
     result.actions = rows.map((row) => row.action);
     return result;
   }
-  g.TurnRL = Object.freeze({ features, validate, parse, score, apply, names });
+  g.TurnRL = Object.freeze({ features, validate, parse, score, apply, names, checkKeys });
 })(window);

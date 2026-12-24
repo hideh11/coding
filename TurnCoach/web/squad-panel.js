@@ -31,9 +31,44 @@ window.SquadPanel = (() => {
     };
   }
 
-  function list() {
-    const rows = entries();
+  // Sorting the report must never reorder party slots or change the stored lineup.
+  let comparing = false;
+  const fraction = (r) => r.w / (r.w + r.d + r.l);
+  const precise = (r) => (fraction(r) * 100).toFixed(2) + '%';
+  function compareRate({ on, off }) {
+    const delta = (fraction(on) - fraction(off)) * 100;
+    return (delta > 0 ? '+' : '') + delta.toFixed(2) + '%p';
+  }
+  function breakdown(pair) {
+    return `<section class="sp-result">
+      <small>1.3.0 · M-D 싱글 모의대전</small>
+      <div class="row"><strong>${precise(pair.on)}</strong>${badge('켬 − 끔 ' + compareRate(pair), 'violet')}</div>
+      ${[
+        ['켬', pair.on],
+        ['끔', pair.off],
+      ]
+        .map(([name, r]) => `<p><b>예측 ${name} · ${precise(r)}</b><br>${record(r).results}</p>`)
+        .join('')}
+      <small>같은 상대와 선출, 난수 시드로 비교했습니다. 적용되는 파티 구성과 기본 선출은 1.2.0과 같습니다.</small>
+    </section>`;
+  }
+  function list(mode) {
+    const rows = entries().slice();
+    const data = window.FC_RECORDS;
+    const available =
+      rows.length &&
+      rows.every((r) => ['on', 'off'].every((k) => Number.isFinite(fraction(data?.[r.id]?.[k] || {}))));
+    comparing = !!available && mode === 'compare';
+    if (comparing)
+      rows.sort((a, b) => fraction(data[b.id].on) - fraction(data[a.id].on) || a.id.localeCompare(b.id));
+    const tabs = available
+      ? `<div class="pair">
+      ${btn('spList', '1.2.0 승률 순', comparing ? 'soft' : 'primary')}
+      ${btn('spList', '1.3.0 예측 비교', comparing ? 'primary' : 'soft', 'compare')}
+    </div>`
+      : '';
     const cards = rows.map((row, i) => {
+      const pair = comparing ? data[row.id] : null;
       const { rate, results } = record(row);
       const tag = row.id === slot() ? badge('사용 중', 'violet') : saved(row.id) ? badge('저장됨') : '';
       return btn(
@@ -41,8 +76,8 @@ window.SquadPanel = (() => {
         `<span class="sp-rank">${i + 1}</span>
           <span class="sp-summary"><strong>${h(row.title)}</strong> ${tag}
             <small>${row.sets.map((p) => h(pn(p.species))).join(' · ')}</small>
-            <small>${h(results)}</small>
-          </span><b>${h(rate)}</b>${icon('arrow', 15)}`,
+            <small>${pair ? '끔 ' + precise(pair.off) + ' · 차이 ' + compareRate(pair) : h(results)}</small>
+          </span><b>${pair ? '<small style="margin:0;text-align:right;color:inherit">예측 켬</small>' + precise(pair.on) : h(rate)}</b>${icon('arrow', 15)}`,
         'sp-choice',
         h(row.id),
       );
@@ -50,8 +85,9 @@ window.SquadPanel = (() => {
     sheet(
       'spList',
       '추천 파티 · ' + rows.length + '팀',
-      `<div class="sp-list"><strong>M-D 싱글 모의대전 승률 순</strong>
-        <p>원본 파티의 모의대전 전적입니다. 실제 랭크배틀 결과는 상대와 선출에 따라 달라집니다.</p>
+      `<div class="sp-list">${tabs}
+      <h3>${comparing ? '교체 예측을 켠 승률 순' : '1.2.0 · M-D 싱글 모의대전 승률 순'}</h3>
+      <p>${comparing ? '같은 조건에서 예측을 켜고 끈 모의대전 결과입니다. 파티 구성과 기본 선출은 1.2.0과 같고 예측 설정은 유지됩니다.' : '교체 예측을 끈 원본 파티의 전적입니다. 실제 랭크배틀 결과는 상대와 선출에 따라 달라집니다.'}</p>
         ${cards.join('') || '<p>추천 파티를 불러오지 못했습니다.</p>'}</div>`,
     );
   }
@@ -66,6 +102,7 @@ window.SquadPanel = (() => {
       example: false,
       foe: blank(),
       seen: {},
+      preview: [],
       source: '대기',
       field: {},
       pin: false,
@@ -109,12 +146,16 @@ window.SquadPanel = (() => {
         'spPreview',
         row.title,
         `<div class="sp-detail">
-          <section class="sp-result">
-            <small>원본 파티 · M-D 싱글 모의대전</small>
+          ${
+            comparing
+              ? breakdown(window.FC_RECORDS[id])
+              : `<section class="sp-result">
+            <small>1.2.0 · M-D 싱글 모의대전 · 교체 예측 끔</small>
             <div class="row"><strong>${h(rate)}</strong><b>${h(results)}</b></div>
             <p>${h(name || '외부 모델')} · 반영 강도 ${h(strength)}%</p>
-          </section>
-          <h3>${row.fixed ? '선봉 비교에서 가장 좋았던 선출' : '승리 횟수가 가장 많았던 선출'}</h3>
+          </section>`
+          }
+          <h3>${comparing ? '1.2.0 · ' : ''}${row.fixed ? '선봉 비교에서 가장 좋았던 선출' : '승리 횟수가 가장 많았던 선출'}</h3>
           <p>선봉 ${lead} · 후속 ${second}, ${third}</p>
           <small>${row.fixed ? '별도 선봉 재시험' : '이 조합으로'} ${row.pickGames}전 ${row.pickWins}승 · ${row.fixed ? '같은 세 마리로 선봉을 바꿔 비교했습니다.' : '자주 쓴 조합일수록 승수가 많을 수 있습니다.'}</small>
           ${
@@ -125,8 +166,8 @@ window.SquadPanel = (() => {
           }
           <p>파티를 바꿔도 모델 설정은 유지됩니다.</p>
           ${members(existing || initial, !!existing)}
-          <div class="sp-actions">
-            ${btn('spList', '목록으로', 'soft')}
+          <div class="sp-actions" style="bottom:calc(-24px - env(safe-area-inset-bottom))">
+            ${btn('spList', '목록으로', 'soft', comparing ? 'compare' : '')}
             ${
               current
                 ? btn('back', '현재 파티 보기', 'primary')
@@ -156,7 +197,17 @@ window.SquadPanel = (() => {
       team.some((p) => !sp(p.species) || !Array.isArray(p.moves))
     )
       throw Error('Invalid party');
-    return copy({ team, active, example, foe, seen, source, field, pin });
+    return copy({
+      team,
+      active,
+      example,
+      foe,
+      seen: ForecastPanel.observed(seen, foe),
+      preview: ForecastPanel.names(state.preview),
+      source,
+      field,
+      pin,
+    });
   }
 
   function apply(id) {

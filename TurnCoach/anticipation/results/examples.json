@@ -1,0 +1,361 @@
+[
+  {
+    "id": [
+      "C01",
+      "H02",
+      170000,
+      1,
+      11
+    ],
+    "ctx": {
+      "team": [
+        {
+          "species": "Garchomp",
+          "hpPercent": 51,
+          "boosts": {},
+          "status": "",
+          "selected": true,
+          "moves": [
+            "Earthquake",
+            "Dragon Claw",
+            "Rock Slide",
+            "Swords Dance"
+          ],
+          "ability": "Rough Skin",
+          "nature": "Jolly",
+          "item": "Life Orb",
+          "points": {
+            "hp": 2,
+            "atk": 32,
+            "def": 0,
+            "spa": 0,
+            "spd": 0,
+            "spe": 32
+          },
+          "firstTurn": true,
+          "taunted": false,
+          "trapped": false,
+          "disabledMoves": []
+        },
+        {
+          "species": "Meowscarada",
+          "hpPercent": 1,
+          "boosts": {},
+          "status": "",
+          "selected": true,
+          "moves": [
+            "Flower Trick",
+            "Knock Off",
+            "Triple Axel",
+            "U-turn"
+          ],
+          "ability": "Protean",
+          "nature": "Jolly",
+          "item": "",
+          "points": {
+            "hp": 2,
+            "atk": 32,
+            "def": 0,
+            "spa": 0,
+            "spd": 0,
+            "spe": 32
+          },
+          "firstTurn": false,
+          "taunted": false
+        },
+        {
+          "species": "Primarina",
+          "hpPercent": 0,
+          "boosts": {},
+          "status": "",
+          "selected": true,
+          "moves": [
+            "Moonblast",
+            "Sparkling Aria",
+            "Ice Beam",
+            "Aqua Jet"
+          ],
+          "ability": "Torrent",
+          "nature": "Modest",
+          "item": "Assault Vest",
+          "points": {
+            "hp": 32,
+            "atk": 0,
+            "def": 2,
+            "spa": 32,
+            "spd": 0,
+            "spe": 0
+          },
+          "firstTurn": false,
+          "taunted": false
+        }
+      ],
+      "active": 0,
+      "foe": {
+        "species": "Primarina",
+        "hpPercent": 1,
+        "boosts": {},
+        "status": "",
+        "moves": [],
+        "ability": "",
+        "item": ""
+      },
+      "field": {
+        "weather": "",
+        "terrain": "",
+        "isTrickRoom": false,
+        "attackerSide": {
+          "isTailwind": false,
+          "isSR": false,
+          "isReflect": false,
+          "isLightScreen": false,
+          "spikes": 0,
+          "isAuroraVeil": false
+        },
+        "defenderSide": {
+          "isTailwind": false,
+          "isSR": false,
+          "isReflect": false,
+          "isLightScreen": false,
+          "spikes": 0,
+          "isAuroraVeil": false
+        }
+      },
+      "seen": {
+        "Greninja": {
+          "species": "Greninja",
+          "hpPercent": 16,
+          "boosts": {},
+          "status": "",
+          "moves": [],
+          "ability": "",
+          "item": ""
+        },
+        "Talonflame": {
+          "species": "Talonflame",
+          "hpPercent": 15,
+          "boosts": {},
+          "status": "",
+          "moves": [],
+          "ability": "",
+          "item": ""
+        }
+      },
+      "preview": [
+        "Hippowdon",
+        "Garchomp",
+        "Greninja",
+        "Primarina",
+        "Kingambit",
+        "Talonflame"
+      ]
+    },
+    "before": "지진",
+    "after": "스톤샤워",
+    "forecast": {
+      "p": 0.8344019571576963,
+      "attack": 0.1636715140646846,
+      "pivot": 0.0001860661381501636,
+      "status": 0.0017404626394689352,
+      "targets": [
+        {
+          "species": "Talonflame",
+          "seen": true,
+          "hpPercent": 15,
+          "status": "",
+          "prob": 0.859478650906274
+        },
+        {
+          "species": "Greninja",
+          "seen": true,
+          "hpPercent": 16,
+          "status": "",
+          "prob": 0.14052134909372607
+        }
+      ],
+      "complete": true,
+      "enabled": true,
+      "before": "지진",
+      "changed": true
+    },
+    "y": 1,
+    "target": "Talonflame"
+  },
+  {
+    "id": [
+      "C06",
+      "H06",
+      170000,
+      1,
+      5
+    ],
+    "ctx": {
+      "team": [
+        {
+          "species": "Archaludon",
+          "hpPercent": 72,
+          "boosts": {
+            "def": 1,
+            "spa": -1
+          },
+          "status": "",
+          "selected": true,
+          "moves": [
+            "Electro Shot",
+            "Flash Cannon",
+            "Draco Meteor",
+            "Aura Sphere"
+          ],
+          "ability": "Stamina",
+          "nature": "Modest",
+          "item": "Assault Vest",
+          "points": {
+            "hp": 32,
+            "atk": 0,
+            "def": 2,
+            "spa": 32,
+            "spd": 0,
+            "spe": 0
+          },
+          "firstTurn": false,
+          "taunted": false,
+          "trapped": false,
+          "disabledMoves": []
+        },
+        {
+          "species": "Pelipper",
+          "hpPercent": 100,
+          "boosts": {},
+          "status": "",
+          "selected": true,
+          "moves": [
+            "Hurricane",
+            "Surf",
+            "U-turn",
+            "Roost"
+          ],
+          "ability": "Drizzle",
+          "nature": "Modest",
+          "item": "Damp Rock",
+          "points": {
+            "hp": 32,
+            "atk": 0,
+            "def": 2,
+            "spa": 32,
+            "spd": 0,
+            "spe": 0
+          },
+          "firstTurn": false,
+          "taunted": false
+        },
+        {
+          "species": "Rillaboom",
+          "hpPercent": 100,
+          "boosts": {},
+          "status": "",
+          "selected": true,
+          "moves": [
+            "Grassy Glide",
+            "Wood Hammer",
+            "High Horsepower",
+            "U-turn"
+          ],
+          "ability": "Grassy Surge",
+          "nature": "Adamant",
+          "item": "Miracle Seed",
+          "points": {
+            "hp": 32,
+            "atk": 32,
+            "def": 0,
+            "spa": 0,
+            "spd": 2,
+            "spe": 0
+          },
+          "firstTurn": true,
+          "taunted": false
+        }
+      ],
+      "active": 0,
+      "foe": {
+        "species": "Pelipper",
+        "hpPercent": 100,
+        "boosts": {},
+        "status": "",
+        "moves": [],
+        "ability": "",
+        "item": ""
+      },
+      "field": {
+        "weather": "Rain",
+        "terrain": "",
+        "isTrickRoom": false,
+        "attackerSide": {
+          "isTailwind": false,
+          "isSR": false,
+          "isReflect": false,
+          "isLightScreen": false,
+          "spikes": 0,
+          "isAuroraVeil": false
+        },
+        "defenderSide": {
+          "isTailwind": false,
+          "isSR": false,
+          "isReflect": false,
+          "isLightScreen": false,
+          "spikes": 0,
+          "isAuroraVeil": false
+        }
+      },
+      "seen": {
+        "Archaludon": {
+          "species": "Archaludon",
+          "hpPercent": 63,
+          "boosts": {},
+          "status": "",
+          "moves": [],
+          "ability": "",
+          "item": ""
+        },
+        "Scizor": {
+          "species": "Scizor",
+          "hpPercent": 0,
+          "boosts": {},
+          "status": "",
+          "moves": [],
+          "ability": "",
+          "item": ""
+        }
+      },
+      "preview": [
+        "Pelipper",
+        "Archaludon",
+        "Basculegion",
+        "Scizor",
+        "Hydreigon",
+        "Gliscor"
+      ]
+    },
+    "before": "일렉트로빔",
+    "after": "용성군",
+    "forecast": {
+      "p": 0.9113323454459584,
+      "attack": 0.07723425485294057,
+      "pivot": 0.0010338163414136653,
+      "status": 0.010399583359687343,
+      "targets": [
+        {
+          "species": "Archaludon",
+          "seen": true,
+          "hpPercent": 63,
+          "status": "",
+          "prob": 1
+        }
+      ],
+      "complete": true,
+      "enabled": true,
+      "before": "일렉트로빔",
+      "changed": true
+    },
+    "y": 0
+  }
+]

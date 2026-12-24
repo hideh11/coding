@@ -126,6 +126,8 @@ function defaults() {
     history: [],
     model: null,
     seen: {},
+    preview: [],
+    forecastOn: false,
     pin: false,
   };
 }
@@ -133,6 +135,9 @@ let S = defaults();
 try {
   S = JSON.parse(localStorage.getItem(key)) || S;
 } catch {}
+S.preview = ForecastPanel.names(S.preview);
+S.forecastOn = S.forecastOn === true;
+S.seen = ForecastPanel.observed(S.seen, S.foe);
 let page = 0,
   timer,
   modal = '',
@@ -180,8 +185,10 @@ function forgetFrame() {
 function recall(n, hp) {
   if (previousFoe && !S.foe.species) S.foe = previousFoe;
   previousFoe = null;
-  if (S.foe.species && S.foe.species !== n) S.seen[S.foe.species] = { ...S.foe, boosts: {} };
+  if (S.foe.species && S.foe.species !== n && S.source !== '예시')
+    S.seen[S.foe.species] = { ...S.foe, boosts: {} };
   if (S.foe.species !== n) S.foe = copy(S.seen[n] || blank(n));
+  S.seen = ForecastPanel.observed(S.seen, S.foe);
   if (hp !== undefined) S.foe.hpPercent = hp;
 }
 function activate(i) {
@@ -202,6 +209,7 @@ function resetBattle() {
   }
   previousFoe = null;
   S.seen = {};
+  S.preview = [];
   S.foe = blank();
   S.field = {};
   S.source = '대기';
@@ -213,8 +221,8 @@ function resetBattle() {
   lastStamp = 0;
 }
 function rank() {
-  const a = { team: S.team, active: S.active, foe: S.foe, field: S.field, model: S.model };
-  let k = JSON.stringify([a, PolicyPanel.revision]);
+  const a = ForecastPanel.context();
+  let k = JSON.stringify([a, S.forecastOn, PolicyPanel.revision]);
   if (ranksKey !== k) {
     try {
       result = PolicyPanel.apply(a);
@@ -234,10 +242,11 @@ function vs(p, side) {
 }
 function suggestion(a, i) {
   const top = !i;
+  const reason = result.forecast?.enabled ? a.reason.replace(/^예상 피해 /, '현재 상대 피해 ') : a.reason;
   return `<article class="${top ? 'hero' : 'alt'}">
  ${top ? `<div class="row"><span class="inline">${icon(a.kind === 'move' ? 'bolt' : 'switch', 17)} 이번 턴 추천</span>${badge(a.kind === 'move' ? '기술' : '교체')}</div>` : ''}
  <div class="row"><h3>${top ? '' : `<i class="nr">${i + 1}</i>`}${h(a.title)}</h3>${top ? '' : btn('log', '기록', 'plain', i)}</div>
- <p>${h(a.reason)}</p><small>${h(a.detail)}</small>${PolicyPanel.scoreLabel(a)}
+ <p>${h(reason)}</p><small>${h(a.detail)}</small>${PolicyPanel.scoreLabel(a)}
  ${top ? btn('log', icon('tick', 17) + ' 이 행동 기록', 'heroBtn', 0) : ''}</article>`;
 }
 function recent() {
@@ -269,7 +278,7 @@ function analysis() {
       : suggestion(a, 0);
   const more =
     !problem && a
-      ? `<div class="card risk"><b>상대 공격 예상</b><p>${h(r.threat)}</p>${speed}
+      ? `<div class="card risk"><b>상대가 공격할 경우</b><p>${h(r.threat)}</p>${speed}
  ${r.candidates?.length ? `<small>후보 · ${r.candidates.map(mn).join(' / ')}</small>` : ''}</div>
  ${
    r.actions.length > 1
@@ -281,11 +290,12 @@ function analysis() {
  }`
       : '';
   return `${control}${head}${live ? `<p class="tip">${h(held ? '직접 입력 상태 · 재개하면 화면을 다시 읽습니다.' : notice)}</p>` : ''}
- <div class="cols"><div><section class="card versus"><div class="duo">${vs(mine(), 'own')}${vs(S.foe, 'foe')}</div>${bar}</section>
+ <div class="cols fc-layout"><div><div><section class="card versus"><div class="duo">${vs(mine(), 'own')}${vs(S.foe, 'foe')}</div>${bar}</section>
  ${!live ? `<div class="pair startbar">${btn('start', icon('scan', 18) + ' 플로팅 시작', 'primary')}${btn('photo', icon('photo', 18) + ' 캡처 불러오기', 'outline')}</div>` : manualRow()}
  ${S.example && !live ? `<div class="example">${btn('party', '예시 파티 사용 중 · 내 파티 등록하기 ' + icon('arrow', 15), 'plain')}</div>` : ''}
  ${live ? btn('scan', '인식 결과 · 이름 학습', 'wide soft') + btn('lineup', '선출 변경', 'wide soft') : ''}
- </div><div>${hero}${recent()}${more}</div></div>`;
+ </div>${ForecastPanel.summary(problem ? null : r.forecast)}</div>
+ <div>${hero}<div class="fc-follow">${recent()}${more}</div></div></div>`;
 }
 function compact() {
   const a = rank().actions[0],
@@ -293,7 +303,7 @@ function compact() {
   return `<div class="compact"><div class="row smallNames">${btn('state', h(pn(mine()?.species)) + ' ' + pct(mine()?.hpPercent), 'plain', 'own')}<i>VS</i>${btn('state', problem ? '상대 확인' : h(pn(S.foe.species) || '상대') + ' ' + pct(S.foe.hpPercent), 'plain', 'foe')}</div>
  <button data-a="unfold" class="recommend"><b>${problem ? '화면 확인 중' : h(a?.title || '대전 정보 확인')}</b><small>${h(problem ? notice : a?.reason || result.threat)}</small></button>
  <div class="triple">${btn('hold', held ? '인식 재개' : '일시 정지', 'soft')}${!problem && a ? btn('log', '기록', 'sub', 0) : btn('scan', '인식', 'soft')}${btn('unfold', '상세 · 수정', 'sub')}</div>
- <div class="foot">${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : notice)}</div></div>`;
+ <div class="foot">${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : notice)}</div></div>`;
 }
 function party() {
   const n = team().length;
@@ -332,7 +342,7 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 1.2.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 추정은 11월 M-C 싱글 통계를 이용합니다. 상대 교체, 기술 선택, 급소는 확정할 수 없습니다.</p>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 1.3.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
  <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 사용자가 직접 저장하는 모델과 평가 데이터 외에는 파티와 학습 기록이 앱에만 남습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
@@ -926,7 +936,7 @@ function setState() {
     S.team[i] = p;
   }
   if (live && (foe || !waiting)) held = true;
-  S.source = '직접 입력';
+  if (foe || S.source !== '예시') S.source = '직접 입력';
   save();
   closeSheet();
   render();
@@ -1090,6 +1100,7 @@ function lineup() {
   );
 }
 const actions = {
+  ...ForecastPanel.commands,
   ...PolicyPanel.commands,
   ...SquadPanel.commands,
   lineup: () => {
@@ -1312,6 +1323,7 @@ if (live) {
   );
   held = false;
   waiting = true;
+  if (S.foe.species && S.source !== '예시') previousFoe = copy(S.foe);
   S.foe = blank();
   S.source = '대기';
   setInterval(() => {

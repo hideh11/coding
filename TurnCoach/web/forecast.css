@@ -1,0 +1,256 @@
+.fc-card {
+  margin-top: 12px;
+  padding: 15px 16px 0;
+}
+.fc-card h2 {
+  font-size: 15px;
+}
+.fc-card small {
+  margin: 9px 0;
+}
+.fc-band {
+  margin: 13px 0 9px;
+  height: 7px;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  gap: 1px;
+}
+.fc-swap {
+  background: #6651da;
+}
+.fc-pivot {
+  background: #2c8eaa;
+}
+.fc-attack {
+  background: #e28550;
+}
+.fc-status {
+  background: #cf74a1;
+}
+.fc-shares {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  font-size: 12px;
+  color: var(--gray);
+}
+.fc-shares span {
+  text-align: center;
+}
+.fc-shares i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: 1px;
+}
+.fc-shares b {
+  display: block;
+  font-size: 16px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.fc-target {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 9px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: var(--light);
+  color: var(--violet);
+  font-size: 13px;
+}
+.fc-card summary {
+  padding: 7px 0 0;
+  font-size: 12px;
+  color: var(--gray);
+}
+.fc-more {
+  display: flex;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+  margin: 5px 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.fc-change {
+  font-size: 13px;
+  color: var(--violet);
+  margin-top: 8px;
+}
+.fc-open {
+  justify-content: flex-start;
+  width: 100%;
+  margin-top: 10px;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  color: var(--violet);
+  min-height: 43px;
+  font-size: 13px;
+}
+.fc-open span {
+  margin-left: auto;
+  color: var(--gray);
+  font-variant-numeric: tabular-nums;
+}
+.fc-mode {
+  padding: 12px;
+  background: #f4f3ff;
+  border-radius: 14px;
+}
+.fc-mode .toggle {
+  margin: 0;
+  font-weight: 650;
+}
+.fc-mode input {
+  flex: none;
+}
+.fc-edit .row h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.fc-edit .row {
+  margin: 9px 0 4px;
+  min-height: 35px;
+}
+.fc-edit .plain {
+  color: var(--violet);
+}
+.fc-grid {
+  gap: 6px;
+}
+.fc-slot {
+  background: white;
+  color: var(--gray);
+  padding: 8px;
+  border: 1px dashed #c2c4d8;
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 42px;
+}
+.fc-slot.has {
+  text-align: left;
+  border: 1px solid var(--line);
+  justify-content: flex-start;
+  color: var(--ink);
+}
+.fc-slot.has svg {
+  margin-left: auto;
+  color: var(--gray);
+}
+.fc-slot b {
+  color: var(--violet);
+}
+.fc-seen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: 9px;
+  align-items: center;
+  margin: 5px 0;
+}
+.fc-seen .soft {
+  text-align: left;
+  justify-content: space-between;
+}
+.fc-seen .plain {
+  min-width: 29px;
+  color: var(--gray);
+}
+.fc-seen .sub {
+  padding: 4px;
+}
+.fc-seen button:last-child {
+  color: #b3344b;
+}
+.sheetBody .fc-seen label {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  color: var(--gray);
+  font-size: 13px;
+  margin: 0;
+}
+.fc-seen input {
+  width: 56px;
+  padding: 3px;
+  text-align: center;
+  height: 38px;
+}
+.fc-edit .row.fc-current {
+  margin: 2px 0;
+  color: var(--gray);
+  font-size: 13px;
+}
+.fc-edit p {
+  font-size: 13px;
+  color: var(--gray);
+  margin-bottom: 10px;
+}
+.fc-edit p.fc-warn {
+  color: #ac3e26;
+}
+.sheet .sheetBody.fc-body {
+  padding-bottom: 0;
+  scroll-padding-bottom: 68px;
+}
+.fc-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0 calc(12px + env(safe-area-inset-bottom));
+  background: white;
+  border-top: 1px solid var(--line);
+  grid-template-columns: 1fr 2fr;
+}
+.live .fc-card {
+  padding-bottom: 0;
+}
+.live .fc-actions {
+  padding: 7px 0;
+}
+@media (max-width: 355px) {
+  .fc-shares {
+    font-size: 11px;
+  }
+  .fc-shares b {
+    font-size: 14px;
+  }
+  .fc-seen {
+    gap: 5px;
+  }
+  .fc-slot {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .fc-edit .row h3 {
+    font-size: 14px;
+  }
+  .fc-seen .soft {
+    font-size: 12px;
+  }
+}
+/* Keep the suggestion first on a narrow screen. On tablets the forecast
+   sits with the combatants, beside the action and damage estimates. */
+@media (max-width: 699.98px) {
+  .fc-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .fc-layout > div {
+    display: contents;
+  }
+  .fc-layout .fc-card {
+    order: 1;
+  }
+  .fc-layout .fc-follow {
+    order: 2;
+  }
+}
+@media (min-width: 700px) and (max-height: 710px) {
+  .fc-layout > div:first-child {
+    position: static;
+  }
+}

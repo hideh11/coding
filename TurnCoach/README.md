@@ -1,10 +1,23 @@
-# 턴코치 1.2.0
+# 턴코치 1.3.0
 
 한국어 포켓몬 챔피언스 싱글배틀 연습과 복기용 Android 앱입니다. 내 파티를 등록해 두면 화면에 보이는 이름과 HP 바를 읽고, 현재 기술과 교체 후보를 비교합니다. 게임 조작은 플레이어가 직접 합니다.
 
-**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.2.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.2.0-source.zip)
+**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.3.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.3.0-source.zip)
 
 [1.1.0 변경 내용과 사용법](docs/TurnCoach-1.1.0-KO.md) · [PC 학습 도구](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.1.0-training.zip) · [강화학습 지침과 데이터 규약](rl/TurnCoach-RL-v1-KO.md) · [예제 모델](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/rl/TurnCoach-demo-v1.json)
+
+## 1.3.0 · 상대 교체를 예상한 추천
+
+[변경 내용과 대전 사례](docs/TurnCoach-1.3.0-KO.md) · [같은 대진에서 예측 끔·켬 비교](anticipation/results/report.md) · [상대 행동 예측 JSON](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/anticipation/results/TurnCoach-MD-Forecast-v1.json) · [학습 방법과 규약](anticipation/README.md) · [데이터 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-MD-Forecast-data.zip)
+
+1. **학습 기록 → 자가대전 모델 비교 → 모델 적용**으로 MC48을 강도 100%, 기기 선호도 해제로 사용한다. 이 조합이 실험 기준이다. 기존 정책을 유지한 채 예측만 사용해도 된다.
+2. **대전 분석 → 상대 파티 · 설정**에서 선출 화면에 보인 종 여섯 마리를 직접 입력하고 **상대 행동 예측을 추천에 반영**을 켠다. 이미 세 마리가 등장했다면 출전 기록만으로도 반영한다. 잘못 읽은 이름이나 이전 HP를 고치고 기절한 상대는 HP 0으로 표시한다.
+3. **직접 교체**는 상대가 이번 턴 교체 명령을 내릴 확률이다. **직접 교체한다면**은 그때 들어올 각 후보의 조건부 확률이다. 교체기와 기절 후 교대는 직접 교체에 포함하지 않는다. 상대 후보가 불완전하면 화면에는 간이 추정만 표시하고 기존 순위를 유지한다.
+4. **학습 기록 → 모델 가져오기**에서 별도로 학습한 예측 JSON을 선택할 수 있다. 내장 모델과 같은 파일을 가져올 필요는 없다. **새 대전**으로 상대 명단과 출전 기록을 비운다.
+
+**1.3.0 비교 결과** · 7,680쌍에서 MC48 56.94%, 예측을 함께 사용하면 61.05%였다. 차이의 95% 재표집 구간은 +0.94%p~+7.36%p다. 예외 처리가 없는 쌍만 보면 구간에 0을 포함한다. **내 파티 → 추천 파티 보기 → 1.3.0 예측 비교**에서 12팀의 변화를 확인할 수 있다.
+
+![교체를 예상해 스톤샤워를 추천한 시뮬레이션](docs/forecast.png)
 
 ## 1.2.0 · 자가대전 모델과 추천 파티
 
@@ -18,7 +31,7 @@
 
 ## 외부 모델 사용하기
 
-기존 1.0.0 또는 1.1.0에 덮어 설치할 수 있습니다. **학습 기록 → 모델 가져오기**에서 턴코치 정책 JSON v1을 선택하세요. **예제 미리보기**는 별도 파일 없이 사용할 수 있습니다. 현재 대면의 기술·교체별 순위 변화를 확인한 다음 **모델 적용**을 누르세요. 꺼 두거나, 반영 강도를 조절하거나, 직전 모델로 복원할 수 있습니다.
+기존 1.0.0~1.2.0에 덮어 설치할 수 있습니다. **학습 기록 → 모델 가져오기**에서 턴코치 정책 JSON v1을 선택하세요. **예제 미리보기**는 별도 파일 없이 사용할 수 있습니다. 현재 대면의 기술·교체별 순위 변화를 확인한 다음 **모델 적용**을 누르세요. 꺼 두거나, 반영 강도를 조절하거나, 직전 모델로 복원할 수 있습니다.
 
 PC에서는 Python 3.10 이상으로 기기에서 내보낸 1단계 평가나 별도로 수집한 다단계 대전을 학습합니다. 앱에서는 16개 입력과 단일 점수 출력을 갖는 선형 또는 tanh 은닉층 한 개의 모델을 지원합니다. 아래 명령은 연습용 합성 데이터 파일을 사용합니다. 예제 모델의 실전 성능은 검증하지 않았습니다.
 
@@ -61,10 +74,13 @@ node tests/rl.cjs
 node tests/vision.cjs
 node tests/coach.cjs --all
 python3 tools/check-catalog.py
-python3 build_android.py --output local-build/TurnCoach-1.2.0.apk
+node anticipation/check.cjs
+node anticipation/check-partial.cjs
+python3 -m unittest anticipation.test_analysis selfplay.test_analysis
+python3 build_android.py --output local-build/TurnCoach-1.3.0.apk
 ```
 
-선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.2.0.apk.sha256`에서 확인할 수 있습니다.
+선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`, `python3 tests/forecast_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.3.0.apk.sha256`에서 확인할 수 있습니다.
 
 최초 로컬 빌드는 프로젝트의 `private-signing`에 별도의 서명키를 만듭니다. 이 폴더는 비공개로 두세요. 직접 만든 키로 서명한 파일은 공개 APK와 서명이 달라 덮어쓸 수 없습니다. 서명키와 테스트에 사용한 게임 캡처는 배포본에 포함하지 않습니다.
 

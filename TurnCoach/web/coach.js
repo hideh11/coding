@@ -300,7 +300,7 @@
       return {
         score: 32 - 58 * danger.loss - 63 * danger.ko - 24 * (danger.worst?.ko || 0),
         reason: '다음 턴을 위해 능력치를 올립니다.',
-        detail: '상대의 교체·능력치 초기화는 예측하지 않습니다.',
+        detail: '상대가 능력치 변화를 초기화할 수 있습니다.',
       };
     }
     const effect = m.name === 'Yawn' ? 'slp' : m.status;
@@ -367,7 +367,7 @@
   }
 
   function plan(p, danger, ctx, add) {
-    const { field, foe, selected } = ctx;
+    const { field, foe } = ctx;
     for (const name of moveList(p)) {
       if ((p.lockedMove && p.lockedMove !== name) || p.disabledMoves?.includes(name)) continue;
       if (name === 'Sucker Punch' && !danger.attacks.length) continue;
@@ -385,7 +385,7 @@
         continue;
       }
       const hit = attack(p, foe, name, field);
-      if (!hit || hit.harmless || (selfKO.has(name) && selected.length < 2)) continue;
+      if (!hit || hit.harmless || (selfKO.has(name) && !ctx.hasReserve)) continue;
       const { before, beforeLoss } = turn(danger, hit.priority);
       const survive = 1 - before,
         incoming = beforeLoss + (danger.loss - beforeLoss) * (1 - hit.ko);
@@ -406,7 +406,7 @@
       } else if (name === 'Sucker Punch') {
         score -= 12;
         extra = ' · 상대 공격 시';
-      } else if (pivot.has(name) && selected.length > 1) {
+      } else if (pivot.has(name) && ctx.hasReserve) {
         score += 3;
         extra = ' · 공격 후 교체';
       }
@@ -509,7 +509,14 @@
     );
   }
 
-  function rank({ team = [], active = 0, foe: input, field = {}, model = null } = {}) {
+  function rank({
+    team = [],
+    active = 0,
+    foe: input,
+    field = {},
+    model = null,
+    unseenReserve = false,
+  } = {}) {
     if (!input || !species.has(input.species)) return noAction('상대 포켓몬을 확인해 주세요.');
     if (fainted(input)) return noAction('상대 기절 · 다음 포켓몬을 기다립니다.');
     if (!validHP(input)) return noAction('상대 HP를 확인해 주세요.');
@@ -521,6 +528,7 @@
       out = fainted(mine);
     const ctx = opponent(input);
     ctx.selected = selected;
+    ctx.hasReserve = selected.length > 1 || unseenReserve;
     ctx.field = { ...field, beatUpParty: selected };
     ctx.reverse = {
       ...field,
@@ -582,5 +590,5 @@
       opponent: ctx.foe,
     };
   }
-  g.Coach = { rank, learn };
+  g.Coach = { rank, learn, opponent, attack };
 })(window);

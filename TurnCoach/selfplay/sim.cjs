@@ -237,7 +237,7 @@ function actions(side) {
   if (!exact) scoresCache.set(k, rows);
   return rows;
 }
-function choice(side, player, record) {
+function choice(side, player, record, override) {
   if (!side.requestState) return;
   const rows = actions(side),
     req = side.activeRequest.active?.[0];
@@ -265,6 +265,7 @@ function choice(side, player, record) {
     const options = player.rng() < 0.2 ? rows : pool;
     chosen = options[Math.floor(player.rng() * options.length)];
   }
+  if (override) chosen = rows.find((r) => r.command === override) || chosen;
   let command = chosen?.command;
   if (command?.startsWith('move ') && req?.canMegaEvo) command += ' mega';
   if (!command || !side.choose(command)) {
@@ -321,8 +322,10 @@ function simulate(config) {
   b.makeChoices(...players.map((p) => 'team ' + p.pick));
   let steps = 0;
   while (!b.ended && b.turn <= 60 && steps++ < 140) {
-    for (let i = 0; i < 2; i++) choice(b.sides[i], players[i], record);
+    const controls = config.observer?.start(b.sides);
+    for (let i = 0; i < 2; i++) choice(b.sides[i], players[i], record, controls?.[i]);
     if (!b.allChoicesDone()) throw Error('choice incomplete');
+    config.observer?.labels(b.sides);
     b.commitChoices();
   }
   const cap = Number(!b.ended);
@@ -346,7 +349,7 @@ function simulate(config) {
   b.destroy();
   return out;
 }
-module.exports = { simulate, teams, preview, random, toSet, fmt, observation, actions };
+module.exports = { simulate, teams, preview, random, toSet, fmt, observation, actions, mon };
 if (require.main === module) {
   const n = +(process.argv[2] || 10),
     start = Date.now();
