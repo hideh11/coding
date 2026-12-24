@@ -1,0 +1,51 @@
+{
+  "format": "turncoach.policy",
+  "version": 1,
+  "regulation": "M-D",
+  "features": [
+    "attack",
+    "switch",
+    "status",
+    "impact",
+    "ko",
+    "priority",
+    "miss",
+    "risk",
+    "hp",
+    "activeHp",
+    "foeHp",
+    "alive",
+    "forced",
+    "trickRoom",
+    "activeStatus",
+    "foeStatus"
+  ],
+  "name": "턴코치 M-D 자가대전 · MCL",
+  "training": {
+    "algorithm": "Self-play Monte Carlo returns",
+    "samples": 58359,
+    "demo": false
+  },
+  "network": {
+    "type": "linear",
+    "weights": [
+      -0.132196809939,
+      -0.26415078225,
+      0.011919215101,
+      0.29126976707,
+      -0.035507115188,
+      0.036509945743,
+      -0.064471508336,
+      -0.592283210068,
+      0.049393939186,
+      0.157756475478,
+      -0.396261601245,
+      0.827308087006,
+      0.259589947892,
+      0.0,
+      -0.003236150744,
+      0.041459502143
+    ],
+    "bias": -0.384428377088
+  }
+}

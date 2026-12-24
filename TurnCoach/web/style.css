@@ -1152,3 +1152,12 @@ body.live {
     padding: 13px;
   }
 }
+.sp-fit {
+  padding: 14px;
+  margin: 15px 0;
+  background: #f4f3ff;
+  border-radius: 15px;
+}
+.sp-fit p {
+  margin: 8px 0 12px;
+}

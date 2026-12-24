@@ -141,6 +141,9 @@ const PolicyPanel = (() => {
     }
     <div class="pair importRow">${btn('policyOpen', icon('plus', 16) + ' 모델 가져오기', 'primary')}${btn('policyDemo', '예제 미리보기', 'outline')}</div>
     <small>턴코치 정책 JSON v1 · 256 KiB 이하</small>
+    <div class="sp-fit"><div class="row"><b>자가대전 모델</b>${badge('싱글 M-D', 'violet')}</div>
+    <p>2,640경기에서 모은 행동 58,359개로 학습했습니다. 기술과 교체 순위에 반영할 수 있습니다.</p>
+    ${btn('policyBuiltIn', '자가대전 모델 비교', 'sub wide')}</div>
     ${previous ? btn('policyBack', '이전 모델로 복원 · ' + h(previous.policy.name), 'plain wide') : ''}
     ${current || previous || warning ? `<div class="row">${current ? btn('policyExport', '모델 저장', 'plain') : ''}${btn('policyDelete', '모델 삭제', 'plain')}</div>` : ''}
     <div class="transfer"><div class="row"><b>학습 데이터</b>${badge('평가 ' + count + '건')}</div>
@@ -164,11 +167,12 @@ const PolicyPanel = (() => {
     </tbody></table><small>현재 순위 → 적용 후 순위 · 점수는 승률이 아닙니다.</small></div>`;
   }
   function preview(policy, editing = false) {
+    const tested = JSON.stringify(policy) === JSON.stringify(TurnRL.validate(window.SP_DATA.model));
     draft = {
       policy,
       enabled: editing ? current.enabled : true,
-      strength: editing ? current.strength : 50,
-      personal: editing ? current.personal : true,
+      strength: editing ? current.strength : tested ? window.SP_DATA.strength : 50,
+      personal: editing ? current.personal : !tested,
       editing,
     };
     sheet(
@@ -176,6 +180,7 @@ const PolicyPanel = (() => {
       editing ? '반영 강도 조정' : '적용 전 확인',
       `<div class="policy-preview">
      ${describe(policy)}
+     ${tested ? '<p class="hint">모의대전과 같은 설정은 강도 ' + window.SP_DATA.strength + '%와 기기 선호도 해제입니다. 실제 랭크배틀에서의 효과는 확인되지 않았습니다.</p>' : ''}
      ${!draft.enabled ? '<p class="hint">모델을 켰을 때의 순위를 미리 봅니다. 설정을 저장해도 꺼진 상태를 유지합니다.</p>' : ''}
      ${policy.training.demo ? '<p class="warn">합성 데이터로 학습한 예제입니다. 가져오기와 계산 확인용으로만 사용하세요.</p>' : ''}
      <div class="row intensity"><b>외부 모델 반영 강도</b><b id="strengthLabel"></b></div>
@@ -261,6 +266,7 @@ const PolicyPanel = (() => {
   const commands = {
     policyOpen: () => (native?.choosePolicy ? native.choosePolicy() : el('policyFile').click()),
     policyDemo: () => preview(TurnRL.validate(window.DEMO_POLICY)),
+    policyBuiltIn: () => preview(TurnRL.validate(window.SP_DATA.model)),
     policyTune: () => preview(current.policy, true),
     policyApply: () => {
       if (modal !== 'policy' || !draft) return;

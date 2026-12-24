@@ -1,14 +1,24 @@
-# 턴코치 1.1.0
+# 턴코치 1.2.0
 
 한국어 포켓몬 챔피언스 싱글배틀 연습과 복기용 Android 앱입니다. 내 파티를 등록해 두면 화면에 보이는 이름과 HP 바를 읽고, 현재 기술과 교체 후보를 비교합니다. 게임 조작은 플레이어가 직접 합니다.
 
-**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.1.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.1.0-source.zip)
+**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.2.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.2.0-source.zip)
 
 [1.1.0 변경 내용과 사용법](docs/TurnCoach-1.1.0-KO.md) · [PC 학습 도구](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.1.0-training.zip) · [강화학습 지침과 데이터 규약](rl/TurnCoach-RL-v1-KO.md) · [예제 모델](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/rl/TurnCoach-demo-v1.json)
 
-## 1.1.0에서 외부 모델 사용하기
+## 1.2.0 · 자가대전 모델과 추천 파티
 
-기존 1.0.0에 덮어 설치할 수 있습니다. **학습 기록 → 모델 가져오기**에서 턴코치 정책 JSON v1을 선택하세요. **예제 미리보기**는 별도 파일 없이 사용할 수 있습니다. 현재 대면의 기술·교체별 순위 변화를 확인한 다음 **모델 적용**을 누르세요. 꺼 두거나, 반영 강도를 조절하거나, 직전 모델로 복원할 수 있습니다.
+[이번 업데이트와 사용법](docs/TurnCoach-1.2.0-KO.md) · [모델 JSON](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/selfplay/results/TurnCoach-MD-SelfPlay-v1.json) · [파티 12팀 세팅](selfplay/results/TurnCoach-MD-Parties-KO.md) · [모의대전 코드와 재현](selfplay/README.md) · [행동 데이터와 전적 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-MD-SelfPlay-data.zip)
+
+**내 파티 → 추천 파티 보기**에서 파티를 선택합니다. 내 파티와 대전 상태는 별도 보관됩니다. **학습 기록 → 자가대전 모델 비교 → 모델 적용**으로 모델을 켭니다. 실험과 같은 조건은 강도 100%, 기기 선호도 해제입니다. 이전 버전에서 가져온 파일과 설정은 자동으로 교체되지 않습니다.
+
+모의대전 2,640경기의 행동 58,359개로 학습했습니다. 별도 시험 상대 10팀에 대한 7,680쌍의 승률은 기본 57.01%, 적용 57.72%이고 차이의 95% 재표집 구간은 −0.21%p~+1.63%p입니다. 이 실험으로 랭크배틀 승률 향상을 보장할 수 없습니다.
+
+![추천 파티](docs/selfplay-ranking.png)
+
+## 외부 모델 사용하기
+
+기존 1.0.0 또는 1.1.0에 덮어 설치할 수 있습니다. **학습 기록 → 모델 가져오기**에서 턴코치 정책 JSON v1을 선택하세요. **예제 미리보기**는 별도 파일 없이 사용할 수 있습니다. 현재 대면의 기술·교체별 순위 변화를 확인한 다음 **모델 적용**을 누르세요. 꺼 두거나, 반영 강도를 조절하거나, 직전 모델로 복원할 수 있습니다.
 
 PC에서는 Python 3.10 이상으로 기기에서 내보낸 1단계 평가나 별도로 수집한 다단계 대전을 학습합니다. 앱에서는 16개 입력과 단일 점수 출력을 갖는 선형 또는 tanh 은닉층 한 개의 모델을 지원합니다. 아래 명령은 연습용 합성 데이터 파일을 사용합니다. 예제 모델의 실전 성능은 검증하지 않았습니다.
 
@@ -51,10 +61,10 @@ node tests/rl.cjs
 node tests/vision.cjs
 node tests/coach.cjs --all
 python3 tools/check-catalog.py
-python3 build_android.py --output local-build/TurnCoach-1.1.0.apk
+python3 build_android.py --output local-build/TurnCoach-1.2.0.apk
 ```
 
-선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`와 `python3 tests/policy_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.1.0.apk.sha256`에서 확인할 수 있습니다.
+선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.2.0.apk.sha256`에서 확인할 수 있습니다.
 
 최초 로컬 빌드는 프로젝트의 `private-signing`에 별도의 서명키를 만듭니다. 이 폴더는 비공개로 두세요. 직접 만든 키로 서명한 파일은 공개 APK와 서명이 달라 덮어쓸 수 없습니다. 서명키와 테스트에 사용한 게임 캡처는 배포본에 포함하지 않습니다.
 

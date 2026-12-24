@@ -1,0 +1,137 @@
+.sp-banner {
+  margin-bottom: 15px;
+  padding: 14px 16px;
+  border-color: #dad6fa;
+}
+.sp-banner .row > button,
+.sp-choice > b {
+  flex: none;
+}
+.sp-banner small,
+.sp-banner strong,
+.sp-summary small,
+.sp-points b {
+  display: block;
+}
+.sp-banner small,
+.sp-result small {
+  color: var(--violet);
+  font-weight: 680;
+}
+.sp-banner strong {
+  font-size: 16px;
+}
+.sp-banner p,
+.sp-list p,
+.sp-detail p,
+.sp-summary small {
+  margin-top: 5px;
+  color: var(--gray);
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.55;
+}
+.sp-list p {
+  margin-bottom: 12px;
+}
+.sp-choice {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 14px 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.sp-rank {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  line-height: 26px;
+  text-align: center;
+  border-radius: 9px;
+  background: var(--muted);
+  color: var(--gray);
+  font-size: 13px;
+}
+.sp-choice:nth-of-type(-n+3) .sp-rank,
+.sp-result {
+  color: var(--violet);
+  background: var(--light);
+}
+.sp-summary {
+  flex: 1;
+  min-width: 0;
+}
+.sp-summary small + small {
+  margin-top: 1px;
+}
+.sp-choice > b {
+  font-size: 17px;
+  color: var(--violet);
+}
+.sp-choice > svg {
+  color: var(--gray);
+}
+.sp-result {
+  padding: 14px;
+  border-radius: 14px;
+}
+.sp-result .row {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.sp-result strong {
+  line-height: 1.25;
+  font-size: 28px;
+}
+.sp-result b {
+  color: var(--ink);
+  font-size: 14px;
+}
+.sp-detail summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--violet);
+  font-weight: 650;
+}
+.sp-member {
+  margin-top: 12px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.sp-member .movelist {
+  margin-bottom: 10px;
+}
+.sp-points {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  color: var(--gray);
+  font-size: 12px;
+  text-align: center;
+}
+.sp-points b {
+  color: var(--ink);
+  font-size: 14px;
+}
+.sp-actions {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 9px;
+  margin: 12px 0 calc(-24px - env(safe-area-inset-bottom));
+  padding: 12px 0 calc(14px + env(safe-area-inset-bottom));
+  background: white;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 355px) {
+  .sp-points {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 5px;
+  }
+  .sp-choice > svg {
+    display: none;
+  }
+}

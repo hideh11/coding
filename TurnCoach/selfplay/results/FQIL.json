@@ -1,0 +1,51 @@
+{
+  "format": "turncoach.policy",
+  "version": 1,
+  "regulation": "M-D",
+  "features": [
+    "attack",
+    "switch",
+    "status",
+    "impact",
+    "ko",
+    "priority",
+    "miss",
+    "risk",
+    "hp",
+    "activeHp",
+    "foeHp",
+    "alive",
+    "forced",
+    "trickRoom",
+    "activeStatus",
+    "foeStatus"
+  ],
+  "name": "턴코치 M-D 자가대전 · FQIL",
+  "training": {
+    "algorithm": "Self-play Ridge FQI",
+    "samples": 58359,
+    "demo": false
+  },
+  "network": {
+    "type": "linear",
+    "weights": [
+      -0.16252358202,
+      -0.194194232383,
+      -0.105132915207,
+      0.156513043941,
+      -0.046812404755,
+      -0.00178562011,
+      -0.001298362016,
+      -0.406055070155,
+      0.056789632169,
+      0.08285185352,
+      -0.184205223895,
+      0.907877420198,
+      0.205523356303,
+      0.0,
+      -0.002991790932,
+      0.012129995957
+    ],
+    "bias": -0.46185072961
+  }
+}

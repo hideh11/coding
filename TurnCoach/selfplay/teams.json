@@ -1,0 +1,2378 @@
+[
+  {
+    "id": "C01",
+    "title": "한카리아스 대면 압박",
+    "sets": [
+      {
+        "species": "Garchomp",
+        "moves": [
+          "Earthquake",
+          "Dragon Claw",
+          "Rock Slide",
+          "Swords Dance"
+        ],
+        "item": "Life Orb",
+        "ability": "Rough Skin",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Primarina",
+        "moves": [
+          "Moonblast",
+          "Sparkling Aria",
+          "Ice Beam",
+          "Aqua Jet"
+        ],
+        "item": "Assault Vest",
+        "ability": "Torrent",
+        "nature": "Modest",
+        "points": {
+          "hp": 32,
+          "spa": 32,
+          "def": 2
+        }
+      },
+      {
+        "species": "Meowscarada",
+        "moves": [
+          "Flower Trick",
+          "Knock Off",
+          "Triple Axel",
+          "U-turn"
+        ],
+        "item": "Focus Sash",
+        "ability": "Protean",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Heatran",
+        "moves": [
+          "Flamethrower",
+          "Flash Cannon",
+          "Earth Power",
+          "Stealth Rock"
+        ],
+        "item": "Air Balloon",
+        "ability": "Flash Fire",
+        "nature": "Modest",
+        "points": {
+          "hp": 32,
+          "spa": 32,
+          "def": 2
+        }
+      },
+      {
+        "species": "Corviknight",
+        "moves": [
+          "Brave Bird",
+          "Body Press",
+          "U-turn",
+          "Roost"
+        ],
+        "item": "Rocky Helmet",
+        "ability": "Mirror Armor",
+        "nature": "Impish",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Dragonite",
+        "moves": [
+          "Dragon Dance",
+          "Extreme Speed",
+          "Earthquake",
+          "Ice Spinner"
+        ],
+        "item": "Lum Berry",
+        "ability": "Multiscale",
+        "nature": "Adamant",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "C02",
+    "title": "라티오스 특수 돌파",
+    "sets": [
+      {
+        "species": "Latios",
+        "moves": [
+          "Draco Meteor",
+          "Luster Purge",
+          "Aura Sphere",
+          "Surf"
+        ],
+        "item": "Choice Specs",
+        "ability": "Levitate",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Scizor",
+        "moves": [
+          "Bullet Punch",
+          "U-turn",
+          "Close Combat",
+          "Swords Dance"
+        ],
+        "item": "Scizorite",
+        "ability": "Technician",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Hippowdon",
+        "moves": [
+          "Earthquake",
+          "Ice Fang",
+          "Stealth Rock",
+          "Slack Off"
+        ],
+        "item": "Sitrus Berry",
+        "ability": "Sand Stream",
+        "nature": "Impish",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Greninja",
+        "moves": [
+          "Surf",
+          "Dark Pulse",
+          "Ice Beam",
+          "Grass Knot"
+        ],
+        "item": "Focus Sash",
+        "ability": "Protean",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Blaziken",
+        "moves": [
+          "Flare Blitz",
+          "Close Combat",
+          "Thunder Punch",
+          "Protect"
+        ],
+        "item": "Life Orb",
+        "ability": "Speed Boost",
+        "nature": "Adamant",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Corviknight",
+        "moves": [
+          "Brave Bird",
+          "Body Press",
+          "U-turn",
+          "Roost"
+        ],
+        "item": "Rocky Helmet",
+        "ability": "Mirror Armor",
+        "nature": "Impish",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "C03",
+    "title": "히드런과 라티아스의 교대",
+    "sets": [
+      {
+        "species": "Heatran",
+        "moves": [
+          "Flamethrower",
+          "Flash Cannon",
+          "Earth Power",
+          "Stealth Rock"
+        ],
+        "item": "Air Balloon",
+        "ability": "Flash Fire",
+        "nature": "Modest",
+        "points": {
+          "hp": 32,
+          "spa": 32,
+          "def": 2
+        }
+      },
+      {
+        "species": "Latias",
+        "moves": [
+          "Mist Ball",
+          "Draco Meteor",
+          "Aura Sphere",
+          "Recover"
+        ],
+        "item": "Latiasite",
+        "ability": "Levitate",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Kingambit",
+        "moves": [
+          "Kowtow Cleave",
+          "Sucker Punch",
+          "Iron Head",
+          "Swords Dance"
+        ],
+        "item": "Black Glasses",
+        "ability": "Supreme Overlord",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Dondozo",
+        "moves": [
+          "Liquidation",
+          "Body Press",
+          "Earthquake",
+          "Avalanche"
+        ],
+        "item": "Leftovers",
+        "ability": "Unaware",
+        "nature": "Impish",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Meowscarada",
+        "moves": [
+          "Flower Trick",
+          "Knock Off",
+          "Triple Axel",
+          "U-turn"
+        ],
+        "item": "Focus Sash",
+        "ability": "Protean",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Mimikyu",
+        "moves": [
+          "Play Rough",
+          "Shadow Sneak",
+          "Shadow Claw",
+          "Swords Dance"
+        ],
+        "item": "Life Orb",
+        "ability": "Disguise",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "C04",
+    "title": "맘모꾸리 선봉과 용의춤",
+    "sets": [
+      {
+        "species": "Mamoswine",
+        "moves": [
+          "Earthquake",
+          "Ice Shard",
+          "Icicle Crash",
+          "Stealth Rock"
+        ],
+        "item": "Focus Sash",
+        "ability": "Thick Fat",
+        "nature": "Adamant",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Gyarados",
+        "moves": [
+          "Waterfall",
+          "Crunch",
+          "Earthquake",
+          "Dragon Dance"
+        ],
+        "item": "Gyaradosite",
+        "ability": "Intimidate",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Gholdengo",
+        "moves": [
+          "Make It Rain",
+          "Shadow Ball",
+          "Thunderbolt",
+          "Nasty Plot"
+        ],
+        "item": "Air Balloon",
+        "ability": "Good as Gold",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Mimikyu",
+        "moves": [
+          "Play Rough",
+          "Shadow Sneak",
+          "Shadow Claw",
+          "Swords Dance"
+        ],
+        "item": "Life Orb",
+        "ability": "Disguise",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Rotom-Wash",
+        "moves": [
+          "Volt Switch",
+          "Hydro Pump",
+          "Thunderbolt",
+          "Will-O-Wisp"
+        ],
+        "item": "Sitrus Berry",
+        "ability": "Levitate",
+        "nature": "Modest",
+        "points": {
+          "hp": 32,
+          "spa": 32,
+          "def": 2
+        }
+      },
+      {
+        "species": "Corviknight",
+        "moves": [
+          "Brave Bird",
+          "Body Press",
+          "U-turn",
+          "Roost"
+        ],
+        "item": "Rocky Helmet",
+        "ability": "Mirror Armor",
+        "nature": "Impish",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "C05",
+    "title": "리자몽 쾌청 속공",
+    "sets": [
+      {
+        "species": "Charizard",
+        "moves": [
+          "Flamethrower",
+          "Air Slash",
+          "Solar Beam",
+          "Scorching Sands"
+        ],
+        "item": "Charizardite Y",
+        "ability": "Blaze",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Venusaur",
+        "moves": [
+          "Giga Drain",
+          "Sludge Bomb",
+          "Weather Ball",
+          "Earth Power"
+        ],
+        "item": "Life Orb",
+        "ability": "Chlorophyll",
+        "nature": "Modest",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Terrakion",
+        "moves": [
+          "Close Combat",
+          "Stone Edge",
+          "Earthquake",
+          "Swords Dance"
+        ],
+        "item": "Focus Sash",
+        "ability": "Justified",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Metagross",
+        "moves": [
+          "Bullet Punch",
+          "Ice Punch",
+          "Psychic Fangs",
+          "Earthquake"
+        ],
+        "item": "Assault Vest",
+        "ability": "Clear Body",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Rotom-Wash",
+        "moves": [
+          "Volt Switch",
+          "Hydro Pump",
+          "Thunderbolt",
+          "Will-O-Wisp"
+        ],
+        "item": "Sitrus Berry",
+        "ability": "Levitate",
+        "nature": "Modest",
+        "points": {
+          "hp": 32,
+          "spa": 32,
+          "def": 2
+        }
+      },
+      {
+        "species": "Kingambit",
+        "moves": [
+          "Kowtow Cleave",
+          "Sucker Punch",
+          "Iron Head",
+          "Swords Dance"
+        ],
+        "item": "Black Glasses",
+        "ability": "Supreme Overlord",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "C06",
+    "title": "비바라기와 쓱쓱",
+    "sets": [
+      {
+        "species": "Pelipper",
+        "moves": [
+          "Hurricane",
+          "Surf",
+          "U-turn",
+          "Roost"
+        ],
+        "item": "Damp Rock",
+        "ability": "Drizzle",
+        "nature": "Modest",
+        "points": {
+          "hp": 32,
+          "spa": 32,
+          "def": 2
+        }
+      },
+      {
+        "species": "Swampert",
+        "moves": [
+          "Liquidation",
+          "Earthquake",
+          "Ice Punch",
+          "Flip Turn"
+        ],
+        "item": "Swampertite",
+        "ability": "Torrent",
+        "nature": "Adamant",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Archaludon",
+        "moves": [
+          "Electro Shot",
+          "Flash Cannon",
+          "Draco Meteor",
+          "Aura Sphere"
+        ],
+        "item": "Assault Vest",
+        "ability": "Stamina",
+        "nature": "Modest",
+        "points": {
+          "hp": 32,
+          "spa": 32,
+          "def": 2
+        }
+      },
+      {
+        "species": "Basculegion",
+        "moves": [
+          "Wave Crash",
+          "Aqua Jet",
+          "Flip Turn",
+          "Ice Fang"
+        ],
+        "item": "Choice Band",
+        "ability": "Swift Swim",
+        "nature": "Adamant",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Rillaboom",
+        "moves": [
+          "Grassy Glide",
+          "Wood Hammer",
+          "High Horsepower",
+          "U-turn"
+        ],
+        "item": "Miracle Seed",
+        "ability": "Grassy Surge",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Gengar",
+        "moves": [
+          "Shadow Ball",
+          "Sludge Wave",
+          "Icy Wind",
+          "Thunderbolt"
+        ],
+        "item": "Focus Sash",
+        "ability": "Cursed Body",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "C07",
+    "title": "모래바람과 몰드류",
+    "sets": [
+      {
+        "species": "Tyranitar",
+        "moves": [
+          "Stealth Rock",
+          "Stone Edge",
+          "Crunch",
+          "Ice Punch"
+        ],
+        "item": "Smooth Rock",
+        "ability": "Sand Stream",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Excadrill",
+        "moves": [
+          "Earthquake",
+          "Iron Head",
+          "Rock Slide",
+          "Swords Dance"
+        ],
+        "item": "Life Orb",
+        "ability": "Sand Rush",
+        "nature": "Adamant",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Latios",
+        "moves": [
+          "Dragon Pulse",
+          "Luster Purge",
+          "Aura Sphere",
+          "Ice Beam"
+        ],
+        "item": "Latiosite",
+        "ability": "Levitate",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Azumarill",
+        "moves": [
+          "Play Rough",
+          "Liquidation",
+          "Aqua Jet",
+          "Knock Off"
+        ],
+        "item": "Choice Band",
+        "ability": "Huge Power",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Corviknight",
+        "moves": [
+          "Brave Bird",
+          "Body Press",
+          "U-turn",
+          "Roost"
+        ],
+        "item": "Rocky Helmet",
+        "ability": "Mirror Armor",
+        "nature": "Impish",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Greninja",
+        "moves": [
+          "Surf",
+          "Dark Pulse",
+          "Ice Beam",
+          "Grass Knot"
+        ],
+        "item": "Focus Sash",
+        "ability": "Protean",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "C08",
+    "title": "그래스필드 연계",
+    "sets": [
+      {
+        "species": "Rillaboom",
+        "moves": [
+          "Grassy Glide",
+          "Wood Hammer",
+          "High Horsepower",
+          "U-turn"
+        ],
+        "item": "Miracle Seed",
+        "ability": "Grassy Surge",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Hawlucha",
+        "moves": [
+          "Close Combat",
+          "Acrobatics",
+          "Rock Slide",
+          "Swords Dance"
+        ],
+        "item": "Grassy Seed",
+        "ability": "Unburden",
+        "nature": "Adamant",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Gholdengo",
+        "moves": [
+          "Make It Rain",
+          "Shadow Ball",
+          "Thunderbolt",
+          "Dazzling Gleam"
+        ],
+        "item": "Choice Specs",
+        "ability": "Good as Gold",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Cinderace",
+        "moves": [
+          "Pyro Ball",
+          "High Jump Kick",
+          "U-turn",
+          "Sucker Punch"
+        ],
+        "item": "Wide Lens",
+        "ability": "Libero",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Rotom-Wash",
+        "moves": [
+          "Volt Switch",
+          "Hydro Pump",
+          "Thunderbolt",
+          "Will-O-Wisp"
+        ],
+        "item": "Sitrus Berry",
+        "ability": "Levitate",
+        "nature": "Modest",
+        "points": {
+          "hp": 32,
+          "spa": 32,
+          "def": 2
+        }
+      },
+      {
+        "species": "Mamoswine",
+        "moves": [
+          "Earthquake",
+          "Ice Shard",
+          "Icicle Crash",
+          "Stealth Rock"
+        ],
+        "item": "Focus Sash",
+        "ability": "Thick Fat",
+        "nature": "Adamant",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "C09",
+    "title": "교대 견제와 용의춤",
+    "sets": [
+      {
+        "species": "Cobalion",
+        "moves": [
+          "Close Combat",
+          "Iron Head",
+          "Volt Switch",
+          "Stealth Rock"
+        ],
+        "item": "Air Balloon",
+        "ability": "Justified",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Salamence",
+        "moves": [
+          "Double-Edge",
+          "Earthquake",
+          "Dragon Dance",
+          "Roost"
+        ],
+        "item": "Salamencite",
+        "ability": "Intimidate",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Primarina",
+        "moves": [
+          "Moonblast",
+          "Sparkling Aria",
+          "Ice Beam",
+          "Aqua Jet"
+        ],
+        "item": "Assault Vest",
+        "ability": "Torrent",
+        "nature": "Modest",
+        "points": {
+          "hp": 32,
+          "spa": 32,
+          "def": 2
+        }
+      },
+      {
+        "species": "Skeledirge",
+        "moves": [
+          "Torch Song",
+          "Shadow Ball",
+          "Will-O-Wisp",
+          "Slack Off"
+        ],
+        "item": "Leftovers",
+        "ability": "Unaware",
+        "nature": "Bold",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Meowscarada",
+        "moves": [
+          "Flower Trick",
+          "Knock Off",
+          "Triple Axel",
+          "U-turn"
+        ],
+        "item": "Focus Sash",
+        "ability": "Protean",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Porygon-Z",
+        "moves": [
+          "Tri Attack",
+          "Ice Beam",
+          "Thunderbolt",
+          "Dark Pulse"
+        ],
+        "item": "Choice Scarf",
+        "ability": "Adaptability",
+        "nature": "Modest",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "C10",
+    "title": "레지에레키 볼트체인지",
+    "sets": [
+      {
+        "species": "Regieleki",
+        "moves": [
+          "Thunderbolt",
+          "Volt Switch",
+          "Ancient Power",
+          "Rapid Spin"
+        ],
+        "item": "Choice Specs",
+        "ability": "Transistor",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Metagross",
+        "moves": [
+          "Meteor Mash",
+          "Psychic Fangs",
+          "Ice Punch",
+          "Bullet Punch"
+        ],
+        "item": "Metagrossite",
+        "ability": "Clear Body",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Dondozo",
+        "moves": [
+          "Liquidation",
+          "Body Press",
+          "Earthquake",
+          "Avalanche"
+        ],
+        "item": "Leftovers",
+        "ability": "Unaware",
+        "nature": "Impish",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Meowscarada",
+        "moves": [
+          "Flower Trick",
+          "Knock Off",
+          "Triple Axel",
+          "U-turn"
+        ],
+        "item": "Focus Sash",
+        "ability": "Protean",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Skeledirge",
+        "moves": [
+          "Torch Song",
+          "Shadow Ball",
+          "Will-O-Wisp",
+          "Slack Off"
+        ],
+        "item": "Sitrus Berry",
+        "ability": "Unaware",
+        "nature": "Bold",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Baxcalibur",
+        "moves": [
+          "Glaive Rush",
+          "Earthquake",
+          "Ice Shard",
+          "Dragon Dance"
+        ],
+        "item": "Lum Berry",
+        "ability": "Thermal Exchange",
+        "nature": "Adamant",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "C11",
+    "title": "히드런 특수 화력",
+    "sets": [
+      {
+        "species": "Kleavor",
+        "moves": [
+          "Stone Axe",
+          "X-Scissor",
+          "Close Combat",
+          "U-turn"
+        ],
+        "item": "Focus Sash",
+        "ability": "Sharpness",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Heatran",
+        "moves": [
+          "Magma Storm",
+          "Earth Power",
+          "Flash Cannon",
+          "Dragon Pulse"
+        ],
+        "item": "Heatranite",
+        "ability": "Flash Fire",
+        "nature": "Modest",
+        "points": {
+          "hp": 32,
+          "spa": 32,
+          "def": 2
+        }
+      },
+      {
+        "species": "Latias",
+        "moves": [
+          "Draco Meteor",
+          "Mist Ball",
+          "Mystical Fire",
+          "Recover"
+        ],
+        "item": "Leftovers",
+        "ability": "Levitate",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Annihilape",
+        "moves": [
+          "Rage Fist",
+          "Drain Punch",
+          "Ice Punch",
+          "Bulk Up"
+        ],
+        "item": "Sitrus Berry",
+        "ability": "Defiant",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Azumarill",
+        "moves": [
+          "Play Rough",
+          "Liquidation",
+          "Aqua Jet",
+          "Knock Off"
+        ],
+        "item": "Choice Band",
+        "ability": "Huge Power",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Porygon-Z",
+        "moves": [
+          "Tri Attack",
+          "Ice Beam",
+          "Thunderbolt",
+          "Dark Pulse"
+        ],
+        "item": "Choice Scarf",
+        "ability": "Adaptability",
+        "nature": "Modest",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "C12",
+    "title": "루카리오와 선공기",
+    "sets": [
+      {
+        "species": "Dragapult",
+        "moves": [
+          "Shadow Ball",
+          "Draco Meteor",
+          "Flamethrower",
+          "U-turn"
+        ],
+        "item": "Choice Specs",
+        "ability": "Infiltrator",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Lucario",
+        "moves": [
+          "Close Combat",
+          "Bullet Punch",
+          "Ice Punch",
+          "Swords Dance"
+        ],
+        "item": "Lucarionite",
+        "ability": "Inner Focus",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Clefable",
+        "moves": [
+          "Moonblast",
+          "Flamethrower",
+          "Thunder Wave",
+          "Moonlight"
+        ],
+        "item": "Leftovers",
+        "ability": "Magic Guard",
+        "nature": "Bold",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Baxcalibur",
+        "moves": [
+          "Glaive Rush",
+          "Earthquake",
+          "Ice Shard",
+          "Dragon Dance"
+        ],
+        "item": "Focus Sash",
+        "ability": "Thermal Exchange",
+        "nature": "Adamant",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Rotom-Wash",
+        "moves": [
+          "Volt Switch",
+          "Hydro Pump",
+          "Thunderbolt",
+          "Will-O-Wisp"
+        ],
+        "item": "Sitrus Berry",
+        "ability": "Levitate",
+        "nature": "Modest",
+        "points": {
+          "hp": 32,
+          "spa": 32,
+          "def": 2
+        }
+      },
+      {
+        "species": "Cinderace",
+        "moves": [
+          "Pyro Ball",
+          "High Jump Kick",
+          "U-turn",
+          "Sucker Punch"
+        ],
+        "item": "Wide Lens",
+        "ability": "Libero",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "H01",
+    "title": "스카프 한카리아스와 선공기",
+    "sets": [
+      {
+        "species": "Garchomp",
+        "moves": [
+          "Earthquake",
+          "Outrage",
+          "Stone Edge",
+          "Poison Jab"
+        ],
+        "item": "Choice Scarf",
+        "ability": "Rough Skin",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Gardevoir",
+        "moves": [
+          "Hyper Voice",
+          "Psyshock",
+          "Mystical Fire",
+          "Vacuum Wave"
+        ],
+        "item": "Gardevoirite",
+        "ability": "Trace",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Scizor",
+        "moves": [
+          "Bullet Punch",
+          "U-turn",
+          "Knock Off",
+          "Close Combat"
+        ],
+        "item": "Choice Band",
+        "ability": "Technician",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Cinderace",
+        "moves": [
+          "Pyro Ball",
+          "U-turn",
+          "Gunk Shot",
+          "High Jump Kick"
+        ],
+        "item": "Focus Sash",
+        "ability": "Libero",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Garganacl",
+        "moves": [
+          "Salt Cure",
+          "Recover",
+          "Body Press",
+          "Iron Defense"
+        ],
+        "item": "Leftovers",
+        "ability": "Purifying Salt",
+        "nature": "Impish",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Primarina",
+        "moves": [
+          "Moonblast",
+          "Surf",
+          "Energy Ball",
+          "Calm Mind"
+        ],
+        "item": "Sitrus Berry",
+        "ability": "Torrent",
+        "nature": "Modest",
+        "points": {
+          "hp": 32,
+          "spa": 32,
+          "def": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "H02",
+    "title": "모래바람과 메가한카리아스",
+    "sets": [
+      {
+        "species": "Hippowdon",
+        "moves": [
+          "Earthquake",
+          "Body Press",
+          "Stealth Rock",
+          "Yawn"
+        ],
+        "item": "Rocky Helmet",
+        "ability": "Sand Stream",
+        "nature": "Impish",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Garchomp",
+        "moves": [
+          "Earthquake",
+          "Dragon Claw",
+          "Stone Edge",
+          "Swords Dance"
+        ],
+        "item": "Garchompite",
+        "ability": "Rough Skin",
+        "nature": "Adamant",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Greninja",
+        "moves": [
+          "Hydro Pump",
+          "Dark Pulse",
+          "Ice Beam",
+          "Sludge Wave"
+        ],
+        "item": "Life Orb",
+        "ability": "Protean",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Primarina",
+        "moves": [
+          "Moonblast",
+          "Surf",
+          "Energy Ball",
+          "Calm Mind"
+        ],
+        "item": "Sitrus Berry",
+        "ability": "Torrent",
+        "nature": "Modest",
+        "points": {
+          "hp": 32,
+          "spa": 32,
+          "def": 2
+        }
+      },
+      {
+        "species": "Kingambit",
+        "moves": [
+          "Iron Head",
+          "Sucker Punch",
+          "Low Kick",
+          "Kowtow Cleave"
+        ],
+        "item": "Assault Vest",
+        "ability": "Defiant",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Talonflame",
+        "moves": [
+          "Brave Bird",
+          "Flare Blitz",
+          "U-turn",
+          "Roost"
+        ],
+        "item": "Sharp Beak",
+        "ability": "Gale Wings",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "H03",
+    "title": "독압정과 특수 돌파",
+    "sets": [
+      {
+        "species": "Glimmora",
+        "moves": [
+          "Stealth Rock",
+          "Power Gem",
+          "Sludge Wave",
+          "Earth Power"
+        ],
+        "item": "Focus Sash",
+        "ability": "Toxic Debris",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Gengar",
+        "moves": [
+          "Shadow Ball",
+          "Sludge Bomb",
+          "Thunderbolt",
+          "Focus Blast"
+        ],
+        "item": "Gengarite",
+        "ability": "Cursed Body",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Dragonite",
+        "moves": [
+          "Extreme Speed",
+          "Earthquake",
+          "Ice Spinner",
+          "Fire Punch"
+        ],
+        "item": "Choice Band",
+        "ability": "Multiscale",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Milotic",
+        "moves": [
+          "Scald",
+          "Ice Beam",
+          "Recover",
+          "Flip Turn"
+        ],
+        "item": "Leftovers",
+        "ability": "Competitive",
+        "nature": "Bold",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Conkeldurr",
+        "moves": [
+          "Drain Punch",
+          "Mach Punch",
+          "Ice Punch",
+          "Knock Off"
+        ],
+        "item": "Flame Orb",
+        "ability": "Guts",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Latios",
+        "moves": [
+          "Draco Meteor",
+          "Luster Purge",
+          "Ice Beam",
+          "Thunderbolt"
+        ],
+        "item": "Choice Scarf",
+        "ability": "Levitate",
+        "nature": "Modest",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "H04",
+    "title": "눈과 드닐레이브",
+    "sets": [
+      {
+        "species": "Ninetales-Alola",
+        "moves": [
+          "Freeze-Dry",
+          "Moonblast",
+          "Blizzard",
+          "Nasty Plot"
+        ],
+        "item": "Focus Sash",
+        "ability": "Snow Warning",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Baxcalibur",
+        "moves": [
+          "Icicle Crash",
+          "Earthquake",
+          "Ice Shard",
+          "Dragon Dance"
+        ],
+        "item": "Baxcalibrite",
+        "ability": "Thermal Exchange",
+        "nature": "Adamant",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Volcarona",
+        "moves": [
+          "Quiver Dance",
+          "Fiery Dance",
+          "Bug Buzz",
+          "Giga Drain"
+        ],
+        "item": "Sitrus Berry",
+        "ability": "Flame Body",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Milotic",
+        "moves": [
+          "Scald",
+          "Ice Beam",
+          "Recover",
+          "Flip Turn"
+        ],
+        "item": "Leftovers",
+        "ability": "Competitive",
+        "nature": "Bold",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Skarmory",
+        "moves": [
+          "Body Press",
+          "Brave Bird",
+          "Stealth Rock",
+          "Roost"
+        ],
+        "item": "Rocky Helmet",
+        "ability": "Sturdy",
+        "nature": "Impish",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Conkeldurr",
+        "moves": [
+          "Drain Punch",
+          "Mach Punch",
+          "Ice Punch",
+          "Knock Off"
+        ],
+        "item": "Flame Orb",
+        "ability": "Guts",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "H05",
+    "title": "물리 내구와 체력 회복",
+    "sets": [
+      {
+        "species": "Weavile",
+        "moves": [
+          "Triple Axel",
+          "Knock Off",
+          "Ice Shard",
+          "Low Kick"
+        ],
+        "item": "Focus Sash",
+        "ability": "Pressure",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Venusaur",
+        "moves": [
+          "Giga Drain",
+          "Sludge Bomb",
+          "Earth Power",
+          "Synthesis"
+        ],
+        "item": "Venusaurite",
+        "ability": "Chlorophyll",
+        "nature": "Bold",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Heatran",
+        "moves": [
+          "Overheat",
+          "Flamethrower",
+          "Flash Cannon",
+          "Earth Power"
+        ],
+        "item": "Choice Specs",
+        "ability": "Flash Fire",
+        "nature": "Modest",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Corviknight",
+        "moves": [
+          "Iron Defense",
+          "Body Press",
+          "Roost",
+          "Brave Bird"
+        ],
+        "item": "Leftovers",
+        "ability": "Pressure",
+        "nature": "Impish",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Gyarados",
+        "moves": [
+          "Waterfall",
+          "Earthquake",
+          "Ice Fang",
+          "Dragon Dance"
+        ],
+        "item": "Rocky Helmet",
+        "ability": "Intimidate",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Dragonite",
+        "moves": [
+          "Extreme Speed",
+          "Earthquake",
+          "Ice Spinner",
+          "Fire Punch"
+        ],
+        "item": "Choice Band",
+        "ability": "Multiscale",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "H06",
+    "title": "빗속 특수 견제",
+    "sets": [
+      {
+        "species": "Pelipper",
+        "moves": [
+          "Weather Ball",
+          "Hurricane",
+          "Ice Beam",
+          "U-turn"
+        ],
+        "item": "Focus Sash",
+        "ability": "Drizzle",
+        "nature": "Modest",
+        "points": {
+          "hp": 32,
+          "spa": 32,
+          "def": 2
+        }
+      },
+      {
+        "species": "Archaludon",
+        "moves": [
+          "Electro Shot",
+          "Flash Cannon",
+          "Dragon Pulse",
+          "Aura Sphere"
+        ],
+        "item": "Sitrus Berry",
+        "ability": "Stamina",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Basculegion",
+        "moves": [
+          "Wave Crash",
+          "Aqua Jet",
+          "Ice Fang",
+          "Psychic Fangs"
+        ],
+        "item": "Mystic Water",
+        "ability": "Swift Swim",
+        "nature": "Adamant",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Scizor",
+        "moves": [
+          "Bullet Punch",
+          "U-turn",
+          "Knock Off",
+          "Close Combat"
+        ],
+        "item": "Choice Band",
+        "ability": "Technician",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Hydreigon",
+        "moves": [
+          "Draco Meteor",
+          "Dark Pulse",
+          "Flamethrower",
+          "U-turn"
+        ],
+        "item": "Choice Scarf",
+        "ability": "Levitate",
+        "nature": "Modest",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Gliscor",
+        "moves": [
+          "Earthquake",
+          "Ice Fang",
+          "Swords Dance",
+          "Protect"
+        ],
+        "item": "Toxic Orb",
+        "ability": "Poison Heal",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "H07",
+    "title": "리자몽과 껍질깨기",
+    "sets": [
+      {
+        "species": "Metagross",
+        "moves": [
+          "Meteor Mash",
+          "Bullet Punch",
+          "Earthquake",
+          "Stealth Rock"
+        ],
+        "item": "Rocky Helmet",
+        "ability": "Clear Body",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Charizard",
+        "moves": [
+          "Dragon Dance",
+          "Flare Blitz",
+          "Dragon Claw",
+          "Earthquake"
+        ],
+        "item": "Charizardite X",
+        "ability": "Blaze",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Blastoise",
+        "moves": [
+          "Shell Smash",
+          "Surf",
+          "Ice Beam",
+          "Aura Sphere"
+        ],
+        "item": "White Herb",
+        "ability": "Torrent",
+        "nature": "Modest",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Meowscarada",
+        "moves": [
+          "Flower Trick",
+          "Knock Off",
+          "U-turn",
+          "Triple Axel"
+        ],
+        "item": "Choice Scarf",
+        "ability": "Protean",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Garganacl",
+        "moves": [
+          "Salt Cure",
+          "Recover",
+          "Body Press",
+          "Iron Defense"
+        ],
+        "item": "Leftovers",
+        "ability": "Purifying Salt",
+        "nature": "Impish",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Mimikyu",
+        "moves": [
+          "Play Rough",
+          "Shadow Sneak",
+          "Drain Punch",
+          "Swords Dance"
+        ],
+        "item": "Spell Tag",
+        "ability": "Disguise",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "H08",
+    "title": "캥카와 볼트체인지",
+    "sets": [
+      {
+        "species": "Rotom-Wash",
+        "moves": [
+          "Volt Switch",
+          "Hydro Pump",
+          "Thunderbolt",
+          "Shadow Ball"
+        ],
+        "item": "Choice Specs",
+        "ability": "Levitate",
+        "nature": "Modest",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Kangaskhan",
+        "moves": [
+          "Double-Edge",
+          "Sucker Punch",
+          "Earthquake",
+          "Ice Punch"
+        ],
+        "item": "Kangaskhanite",
+        "ability": "Scrappy",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Serperior",
+        "moves": [
+          "Leaf Storm",
+          "Dragon Pulse",
+          "Glare",
+          "Giga Drain"
+        ],
+        "item": "Leftovers",
+        "ability": "Contrary",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Infernape",
+        "moves": [
+          "Fire Punch",
+          "Mach Punch",
+          "Close Combat",
+          "Thunder Punch"
+        ],
+        "item": "Focus Sash",
+        "ability": "Iron Fist",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Tyranitar",
+        "moves": [
+          "Crunch",
+          "Rock Slide",
+          "Ice Punch",
+          "Earthquake"
+        ],
+        "item": "Assault Vest",
+        "ability": "Sand Stream",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Latias",
+        "moves": [
+          "Mist Ball",
+          "Dragon Pulse",
+          "Mystical Fire",
+          "Ice Beam"
+        ],
+        "item": "Life Orb",
+        "ability": "Levitate",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "H09",
+    "title": "가속과 고속 교체",
+    "sets": [
+      {
+        "species": "Meowscarada",
+        "moves": [
+          "Flower Trick",
+          "Knock Off",
+          "U-turn",
+          "Triple Axel"
+        ],
+        "item": "Choice Scarf",
+        "ability": "Protean",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Blaziken",
+        "moves": [
+          "Flare Blitz",
+          "Close Combat",
+          "Rock Slide",
+          "Protect"
+        ],
+        "item": "Blazikenite",
+        "ability": "Speed Boost",
+        "nature": "Adamant",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Hatterene",
+        "moves": [
+          "Draining Kiss",
+          "Psychic",
+          "Mystical Fire",
+          "Calm Mind"
+        ],
+        "item": "Sitrus Berry",
+        "ability": "Magic Bounce",
+        "nature": "Bold",
+        "points": {
+          "hp": 32,
+          "def": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Gyarados",
+        "moves": [
+          "Waterfall",
+          "Earthquake",
+          "Ice Fang",
+          "Dragon Dance"
+        ],
+        "item": "Rocky Helmet",
+        "ability": "Intimidate",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Gholdengo",
+        "moves": [
+          "Shadow Ball",
+          "Make It Rain",
+          "Nasty Plot",
+          "Recover"
+        ],
+        "item": "Leftovers",
+        "ability": "Good as Gold",
+        "nature": "Modest",
+        "points": {
+          "hp": 32,
+          "spa": 32,
+          "def": 2
+        }
+      },
+      {
+        "species": "Sneasler",
+        "moves": [
+          "Close Combat",
+          "Dire Claw",
+          "U-turn",
+          "Fire Punch"
+        ],
+        "item": "Life Orb",
+        "ability": "Poison Touch",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "H10",
+    "title": "위협 교대와 내구 보강",
+    "sets": [
+      {
+        "species": "Manectric",
+        "moves": [
+          "Volt Switch",
+          "Thunderbolt",
+          "Overheat",
+          "Snarl"
+        ],
+        "item": "Manectite",
+        "ability": "Lightning Rod",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Registeel",
+        "moves": [
+          "Iron Defense",
+          "Body Press",
+          "Iron Head",
+          "Thunder Wave"
+        ],
+        "item": "Leftovers",
+        "ability": "Clear Body",
+        "nature": "Careful",
+        "points": {
+          "hp": 32,
+          "spd": 32,
+          "def": 2
+        }
+      },
+      {
+        "species": "Mimikyu",
+        "moves": [
+          "Play Rough",
+          "Shadow Sneak",
+          "Drain Punch",
+          "Swords Dance"
+        ],
+        "item": "Spell Tag",
+        "ability": "Disguise",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Tyranitar",
+        "moves": [
+          "Crunch",
+          "Rock Slide",
+          "Ice Punch",
+          "Earthquake"
+        ],
+        "item": "Assault Vest",
+        "ability": "Sand Stream",
+        "nature": "Adamant",
+        "points": {
+          "hp": 32,
+          "atk": 32,
+          "spd": 2
+        }
+      },
+      {
+        "species": "Latias",
+        "moves": [
+          "Mist Ball",
+          "Dragon Pulse",
+          "Mystical Fire",
+          "Ice Beam"
+        ],
+        "item": "Life Orb",
+        "ability": "Levitate",
+        "nature": "Timid",
+        "points": {
+          "spa": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      },
+      {
+        "species": "Sneasler",
+        "moves": [
+          "Close Combat",
+          "Dire Claw",
+          "U-turn",
+          "Fire Punch"
+        ],
+        "item": "Focus Sash",
+        "ability": "Poison Touch",
+        "nature": "Jolly",
+        "points": {
+          "atk": 32,
+          "spe": 32,
+          "hp": 2
+        }
+      }
+    ]
+  }
+]
