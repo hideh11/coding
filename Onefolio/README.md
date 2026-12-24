@@ -1,37 +1,50 @@
-# Onefolio 1.4.0
+# Onefolio 1.4.1
 
-[Android APK](./Onefolio-1.4.0-release.apk) · [업데이트와 사용법](./Onefolio-1.4.0-KO.md) · [소스 패치와 테스트](./Onefolio-1.4.0-patch.zip)
+[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.4.1-release.apk) · [업데이트와 사용법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.4.1-KO.md) · [소스 패치와 테스트](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.4.1)
 
-Android version code 31. This update uses settlement-aware deposits for portfolio allocation and the best bid/ask midpoint for watchlist prices. Order submission, buying power and the selected holdings valuation mode are unchanged.
+Android version code 32. This release adds optional background balance recording, date-based history cleanup, editable news keywords, and seven chart intervals. Intraday charts through one hour can show the venue's current calendar day or the full retrieved window. The watchlist continues to use the best bid and ask when both are available.
 
 ## Implementation
 
-- `settlement140.js` reads KIS overseas derivatives D+1 deposits, transaction fields and signed stock settlement flows. When the two stock queries have different marks, a contemporaneous KRW valuation may be used if it matches the instruments, quantities, independent cash and account total.
-- `allocation140.js` verifies each account separately before aggregating cash. Unverified deposits are kept out of the breakdown. `details140.js` exposes the source balances and pending trades. `changes.py` also checks prior records during display and export.
-- `watch140.py` reads best quotes from a single snapshot, recalculates change when the previous close is known and labels last-trade fallbacks. It uses the existing watchlist refresh interval.
-- `build.py` checks the exact 1.3.9 APK digest, updates the web assets and release version, and preserves native code.
+- `AssetService.java`, `native.py` and `background141.py` connect a non-exported Android dataSync foreground service to the active WebView. A main-thread timer and inexact alarm share one deadline. No credentials are passed to the service. Recording requires the original unlocked session, stops with the task, and respects the [Android service timeout](https://developer.android.com/develop/background-work/services/fgs/timeout).
+- `history141.py` applies a strict Korea-time cutoff and requires confirmation. The active live account group is the default scope. Other groups require a separate selection.
+- `news141.py` keeps local keywords separate from watchlist membership. `charts141.py` maps periods, handles paged data and resamples OHLCV when necessary.
+- `build.py` verifies the base APK digest and preserves the other resources. Run all commands from the extracted patch directory. The original 1.4.0 APK is a required input.
 
-## Rebuild
+## Build
 
-Extract the patch ZIP or use [updates/1.4.0](./updates/1.4.0/). Place the original [1.3.9 APK](./Onefolio-1.3.9-release.apk) and the new signed release in the working directory. Use Python 3.12 with cryptography, Node.js 24 and unzip. Keep the signing key outside this repository. Only the original signing identity can produce an in-place update.
+Use Java 21, Python 3.12 with cryptography, Node.js 24 and unzip. Put these tools in a separate directory named tools. The table lists the versions and filenames used for this build.
+
+| Tool | Filename |
+| --- | --- |
+| [Apktool 2.11.1](https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar) | apktool.jar |
+| [R8 8.6.27 with D8](https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.6.27/r8-8.6.27.jar) | r8.jar |
+| [Eclipse compiler 3.39.0](https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.39.0/ecj-3.39.0.jar) | ecj-3.39.0.jar |
+| Android SDK platform 35 | android.jar |
+
+Download the [1.4.0 base APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.4.0-release.apk). Maintain the signing identity separately. Only the original signer can build an in-place update.
 
 ```sh
-python build.py Onefolio-1.3.9-release.apk
+python build.py Onefolio-1.4.0-release.apk tools
 python sign.py sign unsigned.apk local.apk /path/to/private-signing.p12
 python sign.py verify local.apk
 ```
 
-## Verify the release
+## Verify the published APK
 
 ```sh
-python sign.py verify Onefolio-1.4.0-release.apk Onefolio-1.3.9-release.apk
-unzip -qo Onefolio-1.4.0-release.apk -d extracted
+python sign.py verify Onefolio-1.4.1-release.apk Onefolio-1.4.0-release.apk
+unzip -qo Onefolio-1.4.1-release.apk -d extracted
+python mobile141-tests.py tools/ecj-3.39.0.jar AssetService.java
+npm install --no-save playwright
+npx playwright install chromium
+export CHROMIUM_PATH="$(node -p 'require("playwright").chromium.executablePath()')"
 for test in *test*.mjs; do
   node "$test" extracted/assets/www/app.js extracted/assets/www/app.css || exit 1
 done
-npm install --no-save playwright
-npx playwright install chromium
-node browser-check.cjs extracted/assets/www
+for test in browser-check.cjs settings-news141.cjs charts141-play.cjs; do
+  node "$test" extracted/assets/www || exit 1
+done
 ```
 
-The 43 Node test files and four mobile browser scenarios use synthetic data. The browser test runs locally at 360px and 393px with mocked Android bridge traffic. To use a separate Chromium executable set CHROMIUM_PATH. Actual broker responses and installation on Android hardware remain unverified.
+The 47 Node test files, JVM service tests and mobile browser checks use synthetic data. The published APK was also verified using Android apksigner. Device installation, power management and live broker responses require on-device testing.

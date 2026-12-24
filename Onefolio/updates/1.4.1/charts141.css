@@ -1,0 +1,14 @@
+
+/* Chart periods share one flexible row. Scope stays below them on narrow screens. */
+.chart-toolbar .periods141{display:flex;flex-wrap:wrap;flex:1 1 0;min-width:0;align-items:center;gap:7px 12px}
+.periods141>.segmented.compact{display:flex;max-width:100%;gap:2px;flex-wrap:wrap}
+.periods141>.segmented.compact button{min-height:34px;min-width:30px;font-size:12px;padding:4px 7px;white-space:nowrap}
+.periods141>.segmented.compact button.active{color:#e2d9ff;background:#3b3158}
+.periods141>.segmented.compact.span141{background:#10121b;border-radius:8px;padding:2px}
+.periods141>.segmented.compact.span141 button{min-width:52px;min-height:30px}
+@media(max-width:560px){
+ .chart-toolbar:has(.periods141){padding-inline:10px;gap:6px;align-items:flex-start}
+ .periods141>.segmented.compact:first-child{display:grid;grid-template-columns:1fr 1fr 1.22fr 1.44fr .78fr .78fr .78fr;width:100%;gap:0}
+ .periods141>.segmented.compact:first-child button{min-width:0;padding:4px 0;font-size:clamp(11px,3.2vw,13px)}
+ .chart-toolbar .periods141~.icon-button{min-width:34px;height:34px;padding:0}
+}

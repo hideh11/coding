@@ -1,0 +1,9 @@
+.ticker114{grid-template-columns:minmax(0,1fr) auto auto}
+.markets138 .keywords141{margin:3px 0}
+.markets138 .keywords141 button:first-child{color:#d2c2ff}
+.markets138 .keywords141 button:disabled{color:var(--mut);opacity:.9;cursor:default;box-shadow:none;filter:none}
+.markets138 .topics138{margin:0 0 12px}
+.markets138 .topics138 button,.markets138 .external138{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.markets138 .topics138 button{min-height:38px}
+.markets138 .topics138 .remove141{border-color:#805166;padding:5px 11px}
+.markets138 .remove141 span{margin-left:7px;color:#ffa7b9;font-size:17px;line-height:1}
