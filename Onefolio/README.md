@@ -1,42 +1,37 @@
-# Onefolio 1.3.9
+# Onefolio 1.4.0
 
-[Android APK](./Onefolio-1.3.9-release.apk) · [업데이트 내용과 사용 방법](./Onefolio-1.3.9-KO.md) · [소스 패치와 테스트](./Onefolio-1.3.9-patch.zip)
+[Android APK](./Onefolio-1.4.0-release.apk) · [업데이트와 사용법](./Onefolio-1.4.0-KO.md) · [소스 패치와 테스트](./Onefolio-1.4.0-patch.zip)
 
-This update keeps the package and signing identity of 1.3.8 and advances the Android version code to 30. It reads USD securities in foreign currency and KRW totals separately. KRW and USD stock deposits and derivatives cash now come from broker fields. Missing cash remains unknown. Records from earlier versions remain available as totals. Existing order submission and order-limit logic are unchanged.
+Android version code 31. This update uses settlement-aware deposits for portfolio allocation and the best bid/ask midpoint for watchlist prices. Order submission, buying power and the selected holdings valuation mode are unchanged.
 
-## Build and verify
+## Implementation
 
-Extract the patch ZIP or work in [updates/1.3.9](./updates/1.3.9/). Copy the exact signed 1.3.8 APK and the signed 1.3.9 APK from the Onefolio folder into the working directory. Use Python 3.12 with cryptography, Node.js 24 and unzip.
+- `settlement140.js` reads KIS overseas derivatives D+1 deposits, transaction fields and signed stock settlement flows. When the two stock queries have different marks, a contemporaneous KRW valuation may be used if it matches the instruments, quantities, independent cash and account total.
+- `allocation140.js` verifies each account separately before aggregating cash. Unverified deposits are kept out of the breakdown. `details140.js` exposes the source balances and pending trades. `changes.py` also checks prior records during display and export.
+- `watch140.py` reads best quotes from a single snapshot, recalculates change when the previous close is known and labels last-trade fallbacks. It uses the existing watchlist refresh interval.
+- `build.py` checks the exact 1.3.9 APK digest, updates the web assets and release version, and preserves native code.
+
+## Rebuild
+
+Extract the patch ZIP or use [updates/1.4.0](./updates/1.4.0/). Place the original [1.3.9 APK](./Onefolio-1.3.9-release.apk) and the new signed release in the working directory. Use Python 3.12 with cryptography, Node.js 24 and unzip. Keep the signing key outside this repository. Only the original signing identity can produce an in-place update.
 
 ```sh
-python sign.py verify Onefolio-1.3.9-release.apk Onefolio-1.3.8-release.apk
-unzip -qo Onefolio-1.3.9-release.apk -d extracted
+python build.py Onefolio-1.3.9-release.apk
+python sign.py sign unsigned.apk local.apk /path/to/private-signing.p12
+python sign.py verify local.apk
+```
+
+## Verify the release
+
+```sh
+python sign.py verify Onefolio-1.4.0-release.apk Onefolio-1.3.9-release.apk
+unzip -qo Onefolio-1.4.0-release.apk -d extracted
 for test in *test*.mjs; do
   node "$test" extracted/assets/www/app.js extracted/assets/www/app.css || exit 1
 done
-```
-
-The separate mobile browser test uses Playwright with Chromium. It serves the release bundle on a virtual local origin and supplies simulated Android and KIS responses. Set CHROMIUM_PATH to use a specific Chromium executable.
-
-```sh
 npm install --no-save playwright
 npx playwright install chromium
 node browser-check.cjs extracted/assets/www
 ```
 
-Rebuild from the unmodified [1.3.8 release](./Onefolio-1.3.8-release.apk) in the patch directory. Keep signing material outside the project. Only the matching certificate can update an existing installation.
-
-```sh
-python build.py Onefolio-1.3.8-release.apk
-python sign.py sign unsigned.apk local.apk /path/to/private-signing.p12
-python sign.py verify local.apk
-```
-
-## Source map
-
-- `stocks139.js` and `load139.js` handle KIS currency, amount checks, independent USD records and per-currency deposits.
-- `positions139.js` and `chart139.py` implement allocation, missing values, versioned history and CSV exports.
-- `details139.js` and `details139.css` render the account breakdown.
-- `changes.py` applies these changes to the 1.3.8 web bundle. `build.py` checks the base APK hash, updates release metadata and preserves the existing native code.
-
-Tests use synthetic data. Actual Android installation and broker connections have not been tested.
+The 43 Node test files and four mobile browser scenarios use synthetic data. The browser test runs locally at 360px and 393px with mocked Android bridge traffic. To use a separate Chromium executable set CHROMIUM_PATH. Actual broker responses and installation on Android hardware remain unverified.
