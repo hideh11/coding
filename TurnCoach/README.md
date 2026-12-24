@@ -1,8 +1,22 @@
-# 턴코치 1.0.0
+# 턴코치 1.1.0
 
 한국어 포켓몬 챔피언스 싱글배틀 연습과 복기용 Android 앱입니다. 내 파티를 등록해 두면 화면에 보이는 이름과 HP 바를 읽고, 현재 기술과 교체 후보를 비교합니다. 게임 조작은 플레이어가 직접 합니다.
 
-**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.0.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.0.0-source.zip)
+**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.1.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.1.0-source.zip)
+
+[1.1.0 변경 내용과 사용법](docs/TurnCoach-1.1.0-KO.md) · [PC 학습 도구](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.1.0-training.zip) · [강화학습 지침과 데이터 규약](rl/TurnCoach-RL-v1-KO.md) · [예제 모델](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/rl/TurnCoach-demo-v1.json)
+
+## 1.1.0에서 외부 모델 사용하기
+
+기존 1.0.0에 덮어 설치할 수 있습니다. **학습 기록 → 모델 가져오기**에서 턴코치 정책 JSON v1을 선택하세요. **예제 미리보기**는 별도 파일 없이 사용할 수 있습니다. 현재 대면의 기술·교체별 순위 변화를 확인한 다음 **모델 적용**을 누르세요. 꺼 두거나, 반영 강도를 조절하거나, 직전 모델로 복원할 수 있습니다.
+
+PC에서는 Python 3.10 이상으로 기기에서 내보낸 1단계 평가나 별도로 수집한 다단계 대전을 학습합니다. 앱에서는 16개 입력과 단일 점수 출력을 갖는 선형 또는 tanh 은닉층 한 개의 모델을 지원합니다. 아래 명령은 연습용 합성 데이터 파일을 사용합니다. 예제 모델의 실전 성능은 검증하지 않았습니다.
+
+```sh
+python3 rl/audit.py rl/synthetic.jsonl
+python3 rl/train.py rl/synthetic.jsonl demo.json --demo --name "턴코치 합성 연습"
+python3 rl/train.py demo.json --check
+```
 
 ![가상 예시 파티로 실행한 대전 분석](docs/preview.png)
 
@@ -30,17 +44,23 @@
 Linux x86-64에서 JDK 17 이상과 Python 3.10 이상을 사용합니다. 빌드 스크립트가 공식 Android SDK 35와 Build Tools 35를 내려받아 체크섬을 검증합니다. SDK 사용 조건은 [Android Developers](https://developer.android.com/studio/terms)를 참고하세요. 도감과 모델은 APK에 포함됩니다.
 
 ```sh
+python3 -m unittest discover -s rl
+python3 tests/test_transfer.py
+node tests/features.cjs
+node tests/rl.cjs
 node tests/vision.cjs
 node tests/coach.cjs --all
 python3 tools/check-catalog.py
-python3 build_android.py --output local-build/TurnCoach-1.0.0.apk
+python3 build_android.py --output local-build/TurnCoach-1.1.0.apk
 ```
 
-선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.0.0.apk.sha256`에서 확인할 수 있습니다.
+선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`와 `python3 tests/policy_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.1.0.apk.sha256`에서 확인할 수 있습니다.
 
 최초 로컬 빌드는 프로젝트의 `private-signing`에 별도의 서명키를 만듭니다. 이 폴더는 비공개로 두세요. 직접 만든 키로 서명한 파일은 공개 APK와 서명이 달라 덮어쓸 수 없습니다. 서명키와 테스트에 사용한 게임 캡처는 배포본에 포함하지 않습니다.
 
 ## 코드와 데이터
+
+- 외부 정책의 평가와 검사는 `web/rl.js`, 가져오기·설정·평가 전송은 `web/policy-panel.js`와 `PolicyFiles.java`가 처리합니다. [정책 스키마](rl/policy.schema.json)와 [전이 스키마](rl/transitions.schema.json)를 제공하며, 합성 예제를 바꾼 뒤에는 `python3 tools/embed-policy.py`를 실행하세요.
 
 - [화면 인식과 보정](docs/vision.md) · [상대 정보 추정](docs/prior.md) · [행동 순위와 학습](docs/model.md) · [검증 내역과 기기 점검표](docs/qa.md)
 - `android/src/main`은 MediaProjection과 WebView를 연결합니다. `web/app.js`는 입력과 상태 관리를 담당합니다. 화면 판독은 `web/vision.js`, 기술·교체 비교와 학습은 `web/coach.js`에서 처리합니다.

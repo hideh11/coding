@@ -1009,3 +1009,146 @@ body.live {
 .live select {
   font-size: 14px;
 }
+
+/* External policy, model comparison and feedback export */
+.policy {
+  padding: 18px;
+}
+.policy p,
+.policy-preview p,
+.sheetBody .hint {
+  font-size: 14px;
+  color: #505571;
+  margin: 9px 0 12px;
+  line-height: 1.65;
+}
+.policy .importRow {
+  margin: 13px 0 6px;
+}
+.policy .transfer {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  margin-top: 16px;
+}
+.policy .transfer p {
+  margin: 5px 0;
+}
+.policy .transfer .wide {
+  margin-top: 5px;
+}
+.policy-name {
+  font-size: 19px;
+  font-weight: 750;
+  margin: 11px 0 8px;
+  line-height: 1.35;
+}
+.policy-meta {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.policy .plain {
+  color: var(--violet);
+}
+.policy .plain[data-a='policyDelete'] {
+  color: #ad3c50;
+}
+.tag.warm {
+  color: #995613;
+  background: #fff2dc;
+}
+.policy p.warn,
+.policy-preview p.warn {
+  background: #fff5df;
+  color: #82501a;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+.policy .pair > button {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.intensity {
+  margin-top: 17px;
+}
+#strengthLabel {
+  color: var(--violet);
+}
+#policyStrength {
+  display: block;
+  height: 29px;
+  margin: 6px 0 1px;
+}
+.policy-preview .toggle {
+  margin: 14px 0 0;
+}
+.compare {
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: #f6f7fb;
+  font-size: 13px;
+  margin: 16px 0;
+}
+.compare .row span {
+  font-size: 12px;
+  color: var(--gray);
+}
+.compare table {
+  margin-top: 7px;
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.compare td,
+.compare th {
+  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
+  line-height: 1.35;
+  text-align: right;
+}
+.compare td:first-child,
+.compare th:first-child {
+  text-align: left;
+}
+.compare th {
+  color: var(--gray);
+  font-size: 12px;
+}
+.compare th:nth-child(2),
+.compare th:nth-child(3) {
+  width: 27%;
+  white-space: nowrap;
+}
+.compare tr:first-child td {
+  color: var(--violet);
+  font-weight: 750;
+}
+.upScore {
+  color: #097a50;
+}
+.qline {
+  font-size: 12px;
+  color: var(--violet);
+  background: #f5f3ff;
+  padding: 6px 8px;
+  border-radius: 7px;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.hero .qline {
+  background: #ffffff20;
+  color: white;
+}
+.foot {
+  text-overflow: ellipsis;
+}
+@media (max-width: 350px) {
+  .policy .pair > button {
+    font-size: 12px;
+    padding: 7px 4px;
+  }
+  .policy {
+    padding: 13px;
+  }
+}

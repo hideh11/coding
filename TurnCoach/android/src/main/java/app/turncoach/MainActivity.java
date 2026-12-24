@@ -13,11 +13,22 @@ import android.widget.Toast;
 
 public final class MainActivity extends Activity {
   private WebView page;
+  private PolicyFiles files;
   private ValueCallback<Uri[]> imageCallback;
   private static final int OVERLAY = 101, CAPTURE = 102, PICTURE = 103, ALERT = 104;
   private boolean requesting;
 
   public class Bridge {
+    @JavascriptInterface
+    public void choosePolicy() {
+      runOnUiThread(() -> files.open());
+    }
+
+    @JavascriptInterface
+    public void saveTrainingFile(String kind, String data) {
+      runOnUiThread(() -> files.save(kind, data));
+    }
+
     @JavascriptInterface
     public void start() {
       runOnUiThread(
@@ -73,6 +84,7 @@ public final class MainActivity extends Activity {
     super.onCreate(b);
     stopService(new Intent(this, CaptureService.class));
     page = LocalPage.create(this, new Bridge());
+    files = new PolicyFiles(this, page);
     android.widget.FrameLayout root = new android.widget.FrameLayout(this);
     root.addView(page);
     if (Build.VERSION.SDK_INT >= 30) {
@@ -116,6 +128,7 @@ public final class MainActivity extends Activity {
   protected void onActivityResult(int code, int result, Intent data) {
     super.onActivityResult(code, result, data);
     boolean allowed = result == RESULT_OK && data != null;
+    if (files.handleResult(code, allowed ? data : null)) return;
     if (code == PICTURE) {
       if (imageCallback != null) {
         Uri uri = allowed ? data.getData() : null;
@@ -152,6 +165,7 @@ public final class MainActivity extends Activity {
   @Override
   protected void onDestroy() {
     if (imageCallback != null) imageCallback.onReceiveValue(null);
+    if (files != null) files.close();
     if (page != null) {
       page.removeJavascriptInterface("Turn");
       page.destroy();

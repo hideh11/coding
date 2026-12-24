@@ -7,3 +7,11 @@ android/build/
 *.log
 __pycache__/
 node_modules/
+local-build/
+TurnCoach-feedback*.jsonl
+TurnCoach-policy*.json
+demo.json
+personal.json
+external.json
+two-turn.jsonl
+battles.jsonl

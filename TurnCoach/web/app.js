@@ -214,10 +214,10 @@ function resetBattle() {
 }
 function rank() {
   const a = { team: S.team, active: S.active, foe: S.foe, field: S.field, model: S.model };
-  let k = JSON.stringify(a);
+  let k = JSON.stringify([a, PolicyPanel.revision]);
   if (ranksKey !== k) {
     try {
-      result = Coach.rank(a);
+      result = PolicyPanel.apply(a);
     } catch (e) {
       result = { actions: [], threat: '계산에 실패했습니다. 파티 설정을 확인해 주세요.' };
       console.error(e);
@@ -237,7 +237,7 @@ function suggestion(a, i) {
   return `<article class="${top ? 'hero' : 'alt'}">
  ${top ? `<div class="row"><span class="inline">${icon(a.kind === 'move' ? 'bolt' : 'switch', 17)} 이번 턴 추천</span>${badge(a.kind === 'move' ? '기술' : '교체')}</div>` : ''}
  <div class="row"><h3>${top ? '' : `<i class="nr">${i + 1}</i>`}${h(a.title)}</h3>${top ? '' : btn('log', '기록', 'plain', i)}</div>
- <p>${h(a.reason)}</p><small>${h(a.detail)}</small>
+ <p>${h(a.reason)}</p><small>${h(a.detail)}</small>${PolicyPanel.scoreLabel(a)}
  ${top ? btn('log', icon('tick', 17) + ' 이 행동 기록', 'heroBtn', 0) : ''}</article>`;
 }
 function recent() {
@@ -293,7 +293,7 @@ function compact() {
   return `<div class="compact"><div class="row smallNames">${btn('state', h(pn(mine()?.species)) + ' ' + pct(mine()?.hpPercent), 'plain', 'own')}<i>VS</i>${btn('state', problem ? '상대 확인' : h(pn(S.foe.species) || '상대') + ' ' + pct(S.foe.hpPercent), 'plain', 'foe')}</div>
  <button data-a="unfold" class="recommend"><b>${problem ? '화면 확인 중' : h(a?.title || '대전 정보 확인')}</b><small>${h(problem ? notice : a?.reason || result.threat)}</small></button>
  <div class="triple">${btn('hold', held ? '인식 재개' : '일시 정지', 'soft')}${!problem && a ? btn('log', '기록', 'sub', 0) : btn('scan', '인식', 'soft')}${btn('unfold', '상세 · 수정', 'sub')}</div>
- <div class="foot">${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : notice)}</div></div>`;
+ <div class="foot">${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : notice)}</div></div>`;
 }
 function party() {
   const n = team().length;
@@ -315,7 +315,8 @@ function party() {
 }
 function journal() {
   const count = S.model?.count || 0;
-  return `<div class="row head"><h1>학습 기록</h1>${btn('wipe', '초기화', 'plain')}</div>
+  return `<div class="row head"><h1>학습 기록</h1>${btn('wipe', '기기 학습 초기화', 'plain')}</div>
+ ${PolicyPanel.sectionHTML()}
  <div class="card lesson"><div class="pair"><div><span>행동 평가</span><b>${count}회</b></div><div><span>이름 학습</span><b>${window.Vision?.count() || 0}개</b></div></div>
  <p>실제로 선택한 행동을 기록하고 결과를 평가하세요. 비슷한 상황에서 추천 순위가 조금씩 달라집니다.</p><small>이전 시즌의 기술 채용률과 대미지 계산을 활용합니다. 평가 횟수는 승률이 아닙니다.</small></div>
  ${section('최근 행동', badge('최대 50건'))}
@@ -330,8 +331,8 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 1.0.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 추정은 11월 M-C 싱글 통계를 이용합니다. 상대 교체, 기술 선택, 급소는 확정할 수 없습니다.</p>
- <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 파티와 기록, 직접 학습한 이름 특징은 기기에만 남습니다.</small>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 1.1.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 추정은 11월 M-C 싱글 통계를 이용합니다. 상대 교체, 기술 선택, 급소는 확정할 수 없습니다.</p>
+ <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 사용자가 직접 저장하는 모델과 평가 데이터 외에는 파티와 학습 기록이 앱에만 남습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
 }
@@ -1088,6 +1089,7 @@ function lineup() {
   );
 }
 const actions = {
+  ...PolicyPanel.commands,
   lineup: () => {
     line = S.team.map((x, i) => (x.selected ? i : -1)).filter((i) => i >= 0);
     lineup();
@@ -1199,7 +1201,7 @@ const actions = {
   wipe: () =>
     ask(
       '학습 기록 초기화',
-      '기록한 행동, 평가 모델과 직접 학습한 이름을 지웁니다. 내 파티는 유지됩니다.',
+      '기록한 행동, 평가 모델과 직접 학습한 이름을 지웁니다. 내 파티와 외부 모델은 유지됩니다.',
       'wipeYes',
       '초기화',
     ),

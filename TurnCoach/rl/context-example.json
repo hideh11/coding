@@ -1,0 +1,37 @@
+{
+  "team": [
+    {
+      "species": "Garchomp",
+      "selected": true,
+      "hpPercent": 100,
+      "moves": ["Earthquake", "Dragon Claw", "Rock Slide", "Swords Dance"],
+      "ability": "Rough Skin",
+      "item": "Life Orb",
+      "nature": "Jolly",
+      "points": { "hp": 2, "atk": 32, "spe": 32 }
+    },
+    {
+      "species": "Primarina",
+      "selected": true,
+      "hpPercent": 100,
+      "moves": ["Moonblast", "Sparkling Aria", "Ice Beam", "Aqua Jet"],
+      "ability": "Torrent",
+      "item": "Assault Vest",
+      "nature": "Modest",
+      "points": { "hp": 32, "spa": 32, "def": 2 }
+    },
+    {
+      "species": "Meowscarada",
+      "selected": true,
+      "hpPercent": 100,
+      "moves": ["Flower Trick", "Knock Off", "U-turn", "Triple Axel"],
+      "ability": "Protean",
+      "item": "Focus Sash",
+      "nature": "Jolly",
+      "points": { "hp": 2, "atk": 32, "spe": 32 }
+    }
+  ],
+  "active": 0,
+  "foe": { "species": "Lucario", "hpPercent": 76, "ability": "", "item": "", "moves": [] },
+  "field": {}
+}
