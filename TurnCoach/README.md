@@ -1,8 +1,18 @@
-# 턴코치 랩 1.6.0
+# 턴코치 랩 1.7.0
 
 한국어 포켓몬 챔피언스 싱글배틀 연습과 복기용 Android 앱입니다. 내 파티를 등록해 두면 화면에 보이는 이름과 HP 바를 읽고, 현재 기술과 교체 후보를 비교합니다. 게임 조작은 플레이어가 직접 합니다.
 
-**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.6.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.6.0-source.zip)
+**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.7.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.7.0-source.zip)
+
+## 1.7.0 · 선출 화면에서 버튼 한 번으로 상대 6마리 인식과 선출 추천
+
+[업데이트와 사용법](docs/TurnCoach-1.7.0-KO.md) · [인식 방법과 검증](docs/preview.md) · [APK 체크섬](dist/TurnCoach-1.7.0.apk.sha256)
+
+1. 내 파티 여섯 마리를 등록하고 **대전 분석 → 플로팅 시작**에서 화면 공유를 허용합니다. 선봉을 미리 선택할 필요가 없습니다.
+2. 게임 오른쪽에 상대 아이콘 여섯 개가 보이면 플로팅 창의 **화면 인식**을 누릅니다. 인식이 확실하면 선봉과 후속 두 마리가 바로 나옵니다. **대안 1·2**와 이유를 확인하세요.
+3. 잘못 읽은 칸은 **상대 수정**에서 바꾸고 재추천합니다. 불확실한 후보나 중복은 먼저 확인합니다. 앱 안에서 선출을 적용하려면 **이 선출로 시작**을 누르고 확인합니다. 게임 조작은 직접 합니다.
+
+저장된 사진도 **대전 분석 → 선출 화면 불러오기**에서 읽을 수 있습니다. 이전 두 장의 파티 등록, 확장 추천 12팀, 학습 모델과 대전 분석은 유지합니다.
 
 ## 1.6.0 · 262팀에서 다시 뽑은 12팀과 사진 등록
 
@@ -10,7 +20,7 @@
 
 - **내 파티 → 확장 추천 12팀 보기**에서 10개 신규 팀과 기존 C09, C12를 확인하세요. 예선과 선발전 후 별도 상대 48팀으로 시험했습니다. 자동 선출로 새 목록 852승, 이전 목록 829승을 기록했습니다. 각각 1,152경기이며 차이의 95% 재표집 구간은 −3.13%p~+7.03%p입니다. 기존 12팀도 별도 메뉴로 남겼습니다.
 - **내 파티 → 사진 두 장으로 파티 등록**에서 같은 파티의 한국어 능력·스테이터스 화면을 선택하세요. 이름과 폼, 특성·도구·기술·성격 보정·포인트를 확인한 뒤 **저장 후 선출 추천**을 누르세요.
-- 상대 6마리는 같은 6칸 화면의 사진 한 장으로 읽거나 이름을 입력하세요. **선봉과 후속 2마리 추천**을 누르면 세 조합의 장단점을 보고 적용할 수 있습니다. 아이콘만 보이는 화면은 직접 입력하세요.
+- 상대 6마리는 같은 6칸 화면의 사진 한 장으로 읽거나 이름을 입력하세요. **선봉과 후속 2마리 추천**을 누르면 세 조합의 장단점을 보고 적용할 수 있습니다. 아이콘만 보이는 화면은 1.7.0부터 직접 인식할 수 있습니다.
 
 이전 1.5.0과 패키지와 서명이 같습니다. 공개 APK를 설치한 경우 앱을 삭제하지 말고 업데이트하세요. 모의 승률은 내장 M-D 환경에서 측정했습니다.
 
@@ -86,8 +96,8 @@ python3 rl/train.py demo.json --check
 
 ## 시작하기
 
-1. Android 8.0 이상과 최신 Android System WebView가 필요합니다. 턴코치 랩은 `app.turncoach.lab`으로 설치됩니다. 기존 파티와 평가 기록은 자동으로 가져오지 않습니다.
-2. **내 파티**에서 예시를 수정하거나 지우고 3~6마리를 등록하세요. 각 포켓몬의 실제 기술, 도구, 특성, 성격과 능력 포인트를 맞춘 후 세 마리를 선출합니다.
+1. Android 8.0 이상과 최신 Android System WebView가 필요합니다. 턴코치 랩은 `app.turncoach.lab`으로 설치됩니다. 동일한 서명으로 배포한 1.6.0에서 업데이트하면 기존 데이터를 유지합니다.
+2. **내 파티**에서 예시를 수정하거나 지우고 3~6마리를 등록하세요. 각 포켓몬의 실제 기술, 도구, 특성, 성격과 능력 포인트를 맞추세요. 선출은 화면 인식 후 결정할 수 있습니다.
 3. **대전 분석 → 캡처 불러오기**에서 한국어 가로 기술 선택 화면을 열어 양쪽 이름과 체력 추정값을 점검하세요. 이름이 틀리면 **수정**을 누르고 원하는 이름으로 학습할 수 있습니다.
 4. 허용된 연습에서 **플로팅 시작**을 누르고 다른 앱 위에 표시와 화면 공유를 허용하세요. 가능하면 게임 하나만 공유하세요. 내 포켓몬은 선출한 세 마리에서 찾습니다.
 5. 작은 창의 윗부분을 끌어 위치를 바꿀 수 있습니다. **상세 · 수정**으로 다른 후보와 추정 근거를 확인하세요. 수동 적용 후에는 **인식 재개**를 눌러야 합니다. **×** 또는 종료 알림을 누르면 공유가 끝납니다.
@@ -97,7 +107,7 @@ python3 rl/train.py demo.json --check
 
 ## 지원 범위
 
-- 싱글 M-D 도감 288개 등록 항목과 배틀 중 폼을 포함한 383개 계산 항목을 지원합니다. 이름표가 같은 폼, 별명, 상태와 필드는 직접 확인하세요. 파티 사진은 이름이 보이는 한국어 6칸 화면에서 읽습니다. 더블배틀과 아이콘만 있는 선출 화면은 지원하지 않습니다.
+- 싱글 M-D 도감 288개 등록 항목과 배틀 중 폼을 포함한 383개 계산 항목을 지원합니다. 이름표가 같은 폼, 별명, 상태와 필드는 직접 확인하세요. 파티 사진은 이름이 보이는 한국어 6칸 화면에서 읽습니다. 선출 화면은 우측 아이콘과 타입 기호를 읽습니다. 추천은 싱글 3마리 기준입니다.
 - 상대 정보가 없으면 2026년 11월 Pokémon Showdown 싱글 M-C 집계 또는 습득 가능 기술로 추정합니다. 개인화는 사용자가 남긴 선택 평가로 학습합니다. 추천 점수는 승률과 다릅니다.
 - HP는 바의 길이로 추정하므로 오차가 있습니다. 같은 값을 연속 확인해도 오인식이 반복될 수 있습니다. 이름표가 가려지거나 화면 공유가 차단된 환경에서는 직접 입력하세요.
 - 한국어 공개 화면 표본과 브라우저 통합 시험을 거쳤습니다. 실제 Android 휴대폰과 태블릿의 화면 공유·회전·발열·게임 호환성은 검증하지 못했습니다.
@@ -127,14 +137,14 @@ python3 tools/check-catalog.py
 node anticipation/check.cjs
 node anticipation/check-partial.cjs
 python3 -m unittest anticipation.test_analysis selfplay.test_analysis
-python3 build_android.py --output local-build/TurnCoach-1.6.0.apk
+python3 build_android.py --output local-build/TurnCoach-1.7.0.apk
 ```
 
-상대별 추천 화면은 `QA_APK=local-build/TurnCoach-1.6.0.apk python3 tests/trio_ui.py`로 검증합니다. 추천 파티 화면은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.6.0.apk python3 tests/squad_guides_ui.py`로 확인합니다. `web/squad-guides.js`에 있는 설명과 원본 팀의 순서를 맞춘 뒤 `node tools/party-notes.cjs`로 가이드를 다시 생성할 수 있습니다.
+상대별 추천 화면은 `QA_APK=local-build/TurnCoach-1.7.0.apk python3 tests/trio_ui.py`로 검증합니다. 추천 파티 화면은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.7.0.apk python3 tests/squad_guides_ui.py`로 확인합니다. `web/squad-guides.js`에 있는 설명과 원본 팀의 순서를 맞춘 뒤 `node tools/party-notes.cjs`로 가이드를 다시 생성할 수 있습니다.
 
-기기 학습은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.6.0.apk python3 tests/device_ui.py`로 시험합니다. 같은 환경 변수와 `python3 tests/device_trial.py`를 사용하면 시드 20261225의 확장 60경기를 재현합니다. 기존 22팀은 `QA_LEGACY=1`도 지정합니다.
+기기 학습은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.7.0.apk python3 tests/device_ui.py`로 시험합니다. 같은 환경 변수와 `python3 tests/device_trial.py`를 사용하면 시드 20261225의 확장 60경기를 재현합니다. 기존 22팀은 `QA_LEGACY=1`도 지정합니다.
 
-선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`, `python3 tests/forecast_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.6.0.apk.sha256`에서 확인할 수 있습니다.
+선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`, `python3 tests/forecast_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.7.0.apk.sha256`에서 확인할 수 있습니다.
 
 최초 로컬 빌드는 프로젝트의 `private-signing`에 별도의 서명키를 만듭니다. 이 폴더는 비공개로 두세요. 직접 만든 키로 서명한 파일은 공개 APK와 서명이 달라 덮어쓸 수 없습니다. 서명키와 테스트에 사용한 게임 캡처는 배포본에 포함하지 않습니다.
 

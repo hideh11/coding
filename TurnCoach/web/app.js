@@ -289,26 +289,35 @@ function analysis() {
      : ''
  }`
       : '';
-  return `${control}${head}${live ? `<p class="tip">${h(held ? '직접 입력 상태 · 재개하면 화면을 다시 읽습니다.' : notice)}</p>` : ''}
+  return `${control}${live ? IconPanel.launch('화면 인식 · 선봉과 후속 추천') : ''}${head}${live ? `<p class="tip">${h(held ? '직접 입력 상태 · 재개하면 화면을 다시 읽습니다.' : notice)}</p>` : ''}
  <div class="cols fc-layout"><div><div><section class="card versus"><div class="duo">${vs(mine(), 'own')}${vs(S.foe, 'foe')}</div>${bar}</section>
  ${!live ? `<div class="pair startbar">${btn('start', icon('scan', 18) + ' 플로팅 시작', 'primary')}${btn('photo', icon('photo', 18) + ' 캡처 불러오기', 'outline')}</div>` : manualRow()}
+ ${!live ? IconPanel.launch('선출 화면 불러오기 · 상대 6마리 인식') : ''}
  ${S.example && !live ? `<div class="example">${btn('party', '예시 파티 사용 중 · 내 파티 등록하기 ' + icon('arrow', 15), 'plain')}</div>` : ''}
  ${live ? btn('scan', '인식 결과 · 이름 학습', 'wide soft') + btn('lineup', '선출 변경', 'wide soft') : ''}
  </div>${ForecastPanel.summary(problem ? null : r.forecast)}</div>
  <div>${hero}<div class="fc-follow">${recent()}${more}</div></div></div>`;
 }
 function compact() {
+  if (!mine()?.selected || team().length !== 3) {
+    return `<div class="compact pv-standby">
+    <div class="row"><b>내 파티 · ${S.team.length}마리</b>${badge('선출 전', 'violet')}</div>
+    <button class="recommend" data-a="iconScan">${icon('scan', 24)}<span><b>화면 인식</b><small>상대 6마리로 선봉과 후속 추천</small></span></button>
+    <div class="pair">${btn('fcOpen', '상대 직접 입력', 'sub')}${btn('unfold', '상세 · 수정', 'soft')}</div>
+    <div class="foot">선출 화면에서 화면 인식을 누르세요.</div>
+    </div>`;
+  }
   const a = rank().actions[0],
     problem = waiting && !held;
   return `<div class="compact"><div class="row smallNames">${btn('state', h(pn(mine()?.species)) + ' ' + pct(mine()?.hpPercent), 'plain', 'own')}<i>VS</i>${btn('state', problem ? '상대 확인' : h(pn(S.foe.species) || '상대') + ' ' + pct(S.foe.hpPercent), 'plain', 'foe')}</div>
  <button data-a="unfold" class="recommend"><b>${problem ? '화면 확인 중' : h(a?.title || '대전 정보 확인')}</b><small>${h(problem ? notice : a?.reason || result.threat)}</small></button>
- <div class="triple">${btn('hold', held ? '인식 재개' : '일시 정지', 'soft')}${!problem && a ? btn('log', '기록', 'sub', 0) : btn('scan', '인식', 'soft')}${btn('unfold', '상세 · 수정', 'sub')}</div>
- <div class="foot">${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : notice)}</div></div>`;
+ <div class="triple">${btn('hold', held ? '인식 재개' : '일시 정지', 'soft')}${btn('iconScan', '화면 인식', 'sub pv-trigger')}${btn('unfold', '상세 · 수정', 'sub')}</div>
+ <div class="foot">${!problem && a ? btn('log', '기록', 'plain pv-log', 0) : ''}${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : notice)}</div></div>`;
 }
 function party() {
   const n = team().length;
   return `<div class="row head"><h1>내 파티</h1>${badge('선출 ' + n + ' / 3', 'violet')}</div>
- <p class="lead">${S.example ? '예시 파티입니다. 아래 세트를 수정하거나 새로 등록하세요.' : '대전에 내보낼 세 마리를 체크하고 선봉을 지정하세요.'}</p>
+ <p class="lead">${S.example ? '예시 파티입니다. 아래 세트를 수정하거나 새로 등록하세요.' : '플로팅에서 화면 인식을 누르거나 직접 세 마리를 골라 선봉을 지정하세요.'}</p>
  ${SquadPanel.banner()}
  ${btn('sheetOpen', icon('photo', 18) + ' 사진 두 장으로 파티 등록', 'primary wide si-open')}
  ${btn('fcOpen', icon('party', 18) + ' 상대 6마리 입력 · 선출 추천 ' + icon('arrow', 14), 'trio-start wide')}
@@ -345,7 +354,7 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.6.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.7.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
  <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 사용자가 직접 저장하는 모델과 평가 데이터 외에는 파티와 학습 기록이 앱에만 남습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
@@ -404,7 +413,7 @@ function analyze() {
   save();
 }
 async function loadFrame(url, auto) {
-  if (auto && (busy || held || modal || page !== 0)) return;
+  if (auto && (busy || held || modal || page !== 0 || !mine()?.selected || team().length !== 3)) return;
   busy = true;
   try {
     const img = new Image();
@@ -463,9 +472,9 @@ function scanPage() {
   const head = live
     ? btn('home', '분석으로', 'plain')
     : btn('photo', icon('photo', 16) + ' 캡처 선택', 'plain');
-  const top = `<div class="row head"><h1>화면 인식</h1>${head}</div>`;
+  const top = `<div class="row head"><h1>화면 인식</h1>${head}</div>${IconPanel.launch()}`;
   const how = `<div class="card info"><h2>화면을 읽는 방법</h2>
- <p><b>1</b> 내 파티에서 출전할 세 마리를 선택합니다.</p>
+ <p><b>1</b> 선출 화면에서는 오른쪽 아이콘 6개를 읽어 추천합니다. 대전 중에는 아래 방법으로 이름과 체력을 읽습니다.</p>
  <p><b>2</b> 연습 화면의 오른쪽 위 상대 이름과 HP, 왼쪽 아래 내 이름과 HP를 모두 보이게 합니다.</p>
  <p><b>3</b> 이름이 틀리면 정답을 선택하고 학습하세요. HP는 색이 채워진 길이로 추정합니다.</p>
  <small>한국어 가로 화면 전용입니다. 닉네임과 폼은 직접 확인하세요. 새 이미지를 읽으면 자동 판독된 정보가 바뀝니다.</small></div>`;
@@ -636,6 +645,7 @@ window.appBack = () => {
   if (ForecastPanel.back()) return true;
   if (SheetPanel.back()) return true;
   if (TrioPanel.back()) return true;
+  if (IconPanel.back()) return true;
   if (modal) {
     closeSheet();
     return true;
@@ -1018,11 +1028,11 @@ function candidate(id) {
   render();
 }
 function openLive() {
-  if (team().length !== 3 || !mine()?.selected) return tip('내 파티에서 세 마리를 선출하세요.');
+  if (S.team.length < 3) return tip('내 파티에 세 마리 이상 등록하세요.');
   if (!native?.start) return tip('플로팅은 Android 앱에서 지원합니다.');
   ask(
     '화면 공유로 분석하기',
-    `${S.example ? '<b>현재 예시 파티입니다.</b><br>' : ''}다른 앱 위에 표시 권한을 허용하세요. 가능하면 공유할 앱으로 게임 하나만 선택하세요.<br><br>이름과 HP가 보이는 동안 약 1.2초 간격으로 읽습니다. 이미지를 저장하거나 전송하지 않습니다.<br><br>허용된 연습에서만 사용하세요. 랭크배틀·대회에서 비인가 도구 사용은 제재 대상이 될 수 있습니다. 창의 ×를 누르면 공유가 끝납니다.`,
+    `${S.example ? '<b>현재 예시 파티입니다.</b><br>' : ''}다른 앱 위에 표시 권한을 허용하세요. 가능하면 공유할 앱으로 게임 하나만 선택하세요.<br><br>선출 화면에서 플로팅 창의 <b>화면 인식</b>을 누르면 상대 아이콘 6개를 읽고 선봉과 후속을 추천합니다.<br><br>이름과 HP가 보이는 동안 약 1.2초 간격으로 읽습니다. 이미지를 저장하거나 전송하지 않습니다.<br><br>허용된 연습에서만 사용하세요. 랭크배틀·대회에서 비인가 도구 사용은 제재 대상이 될 수 있습니다. 창의 ×를 누르면 공유가 끝납니다.`,
     'begin',
     '공유 요청',
   );
@@ -1108,6 +1118,7 @@ function lineup() {
 const actions = {
   ...ForecastPanel.commands,
   ...TrioPanel.commands,
+  ...IconPanel.commands,
   ...SheetPanel.commands,
   ...PolicyPanel.commands,
   ...DevicePanel.commands,
@@ -1338,6 +1349,25 @@ if (live) {
     if (!held && !modal && page === 0 && !waiting && lastStamp && Date.now() - lastStamp > 6500) lostFrame();
   }, 1500);
 }
+// The main activity and the overlay run in separate WebViews on the same
+// origin. Pick up a confirmed lineup without requiring an app restart.
+window.addEventListener('storage', (e) => {
+  if (e.key !== key || !e.newValue || modal || busy) return;
+  try {
+    const next = JSON.parse(e.newValue);
+    if (!Array.isArray(next.team) || !Array.isArray(next.history)) return;
+    S = next;
+    previousFoe = reading = lastFrame = null;
+    ranksKey = lastObserved = '';
+    lastStamp = repeat = 0;
+    if (live) {
+      waiting = true;
+      held = false;
+      notice = '이름과 체력바를 찾는 중';
+    }
+    render();
+  } catch {}
+});
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') appBack();
 });

@@ -16,6 +16,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.webkit.*;
 import android.widget.*;
 import java.io.ByteArrayOutputStream;
+import java.nio.Buffer;
 import java.nio.ByteBuffer;
 
 public final class CaptureService extends Service {
@@ -25,7 +26,8 @@ public final class CaptureService extends Service {
   private Handler worker;
   private MediaProjection projection;
   private VirtualDisplay display;
-  private ImageReader reader;
+  private volatile ImageReader reader;
+  private volatile PreviewRequest preview;
   private Context overlayContext;
   private WindowManager wm;
   private WindowManager.LayoutParams params;
@@ -35,11 +37,22 @@ public final class CaptureService extends Service {
   private volatile boolean ready, paused, closed, hidden;
   private volatile long next;
   private int width, height;
+  // UI owns request lifetime. Only the image worker claims frames.
+  private static final class PreviewRequest {
+    final long token;
+    volatile ImageReader target;
+    boolean claimed;
+
+    PreviewRequest(long token) {
+      this.token = token;
+    }
+  }
+
   private final MediaProjection.Callback callback =
       new MediaProjection.Callback() {
         @Override
         public void onStop() {
-          stopSelf();
+          stopCapture();
         }
 
         @Override
@@ -50,6 +63,7 @@ public final class CaptureService extends Service {
         @Override
         public void onCapturedContentVisibilityChanged(boolean visible) {
           hidden = !visible;
+          if (!visible) finishPreview(preview, null);
           if (!visible && web != null)
             web.evaluateJavascript("window.lostFrame && lostFrame()", null);
         }
@@ -65,6 +79,11 @@ public final class CaptureService extends Service {
     @JavascriptInterface
     public void pause(boolean value) {
       paused = value;
+    }
+
+    @JavascriptInterface
+    public void requestPreview(long token) {
+      if (token > 0 && !closed) ui.post(() -> beginPreview(token));
     }
 
     @JavascriptInterface
@@ -113,7 +132,7 @@ public final class CaptureService extends Service {
   @Override
   public int onStartCommand(Intent start, int flags, int id) {
     if (start == null || "stop".equals(start.getAction())) {
-      stopSelf();
+      stopCapture();
       return START_NOT_STICKY;
     }
     if (projection != null) return START_NOT_STICKY;
@@ -172,6 +191,12 @@ public final class CaptureService extends Service {
   private void fail() {
     if (!closed)
       Toast.makeText(this, "화면 공유를 시작할 수 없습니다. 캡처 이미지로 분석해 주세요.", Toast.LENGTH_LONG).show();
+    stopCapture();
+  }
+
+  private void stopCapture() {
+    hidden = true;
+    finishPreview(preview, null);
     stopSelf();
   }
 
@@ -190,13 +215,22 @@ public final class CaptureService extends Service {
     float ratio = Math.min(1f, 1440f / Math.max(w, h));
     int x = Math.max(1, Math.round(w * ratio)), y = Math.max(1, Math.round(h * ratio));
     if (width == x && height == y) return;
-    width = x;
-    height = y;
+    finishPreview(preview, null);
+    try {
+      attachReader(x, y, null);
+    } catch (RuntimeException e) {
+      fail();
+    }
+  }
+
+  private void attachReader(int x, int y, PreviewRequest request) {
+    ImageReader old = reader;
+    ImageReader fresh = ImageReader.newInstance(x, y, PixelFormat.RGBA_8888, 3);
     try {
       int dpi = getResources().getConfiguration().densityDpi;
-      ImageReader old = reader;
-      reader = ImageReader.newInstance(x, y, PixelFormat.RGBA_8888, 3);
-      reader.setOnImageAvailableListener(this::read, worker);
+      fresh.setOnImageAvailableListener(this::read, worker);
+      if (request != null) request.target = fresh;
+      reader = fresh;
       if (display == null) {
         display =
             projection.createVirtualDisplay(
@@ -205,29 +239,88 @@ public final class CaptureService extends Service {
                 y,
                 dpi,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                reader.getSurface(),
+                fresh.getSurface(),
                 null,
                 ui);
         if (display == null) throw new IllegalStateException();
       } else {
-        display.resize(x, y, dpi);
-        display.setSurface(reader.getSurface());
+        if (width != x || height != y) display.resize(x, y, dpi);
+        display.setSurface(fresh.getSurface());
       }
-      if (old != null) worker.post(old::close);
-    } catch (Exception e) {
-      fail();
+      width = x;
+      height = y;
+    } catch (RuntimeException e) {
+      reader = old;
+      worker.post(fresh::close);
+      throw e;
     }
+    if (old != null) worker.post(old::close);
+  }
+
+  private void beginPreview(long token) {
+    if (closed || web == null) return;
+    if (preview != null && preview.token == token) return;
+    finishPreview(preview, null);
+    PreviewRequest request = new PreviewRequest(token);
+    preview = request;
+    if (!ready || hidden || display == null || width < height || !panel.isAttachedToWindow()) {
+      finishPreview(request, null);
+      return;
+    }
+    // A modal pauses normal analysis. A single scan must neither unpause it
+    // nor use one of its cached frames, which can include the overlay itself.
+    ui.postDelayed(() -> finishPreview(request, null), 2400);
+    params.alpha = 0f;
+    params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+    try {
+      wm.updateViewLayout(panel, params);
+    } catch (RuntimeException e) {
+      finishPreview(request, null);
+      return;
+    }
+    // Let the window compositor hide the overlay before attaching a fresh
+    // buffer queue. Reuse the granted display, including on Android 14+.
+    ui.postDelayed(
+        () -> {
+          if (preview != request || closed) return;
+          try {
+            attachReader(width, height, request);
+          } catch (RuntimeException e) {
+            finishPreview(request, null);
+          }
+        },
+        120);
+  }
+
+  private void finishPreview(PreviewRequest request, String jpeg) {
+    if (request == null || preview != request) return;
+    preview = null;
+    if (closed || web == null) return;
+    if (params.alpha == 0f) {
+      params.alpha = 1f;
+      params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+      try {
+        if (panel.isAttachedToWindow()) wm.updateViewLayout(panel, params);
+      } catch (RuntimeException e) {
+        stopSelf();
+        return;
+      }
+    }
+    if (jpeg == null || hidden || request.target != reader)
+      web.evaluateJavascript("window.previewFailure && window.previewFailure(" + request.token + ")", null);
+    else
+      web.evaluateJavascript(
+          "window.previewFrame && window.previewFrame(" + request.token + ",'" + jpeg + "')", null);
   }
 
   private void read(ImageReader source) {
     try (Image image = source.acquireLatestImage()) {
-      if (image == null
-          || !ready
-          || paused
-          || hidden
-          || closed
-          || SystemClock.elapsedRealtime() < next) return;
-      next = SystemClock.elapsedRealtime() + 1200;
+      if (image == null || !ready || hidden || closed || source != reader) return;
+      PreviewRequest request = preview;
+      if (request == null) {
+        if (paused || SystemClock.elapsedRealtime() < next) return;
+        next = SystemClock.elapsedRealtime() + 1200;
+      } else if (request.target != source || request.claimed) return;
       int w = image.getWidth(), h = image.getHeight();
       if (w < h) return;
       Image.Plane p = image.getPlanes()[0];
@@ -239,20 +332,25 @@ public final class CaptureService extends Service {
         if (stride == 4 * w) bmp.copyPixelsFromBuffer(pixels);
         else {
           ByteBuffer dest = ByteBuffer.allocateDirect(4 * w * h);
+          // Use Android's Buffer-returning methods even when built with JDK 17+.
+          Buffer rows = pixels;
           for (int i = 0; i < h; i++) {
-            pixels.limit(i * stride + 4 * w);
-            pixels.position(i * stride);
+            rows.limit(i * stride + 4 * w).position(i * stride);
             dest.put(pixels);
           }
-          dest.flip();
-          bmp.copyPixelsFromBuffer(dest);
+          bmp.copyPixelsFromBuffer(((Buffer) dest).flip());
         }
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
-        bmp.compress(Bitmap.CompressFormat.JPEG, 95, buf);
+        if (!bmp.compress(Bitmap.CompressFormat.JPEG, request == null ? 95 : 98, buf)) return;
         String data = Base64.encodeToString(buf.toByteArray(), Base64.NO_WRAP);
+        if (request != null) {
+          request.claimed = true;
+          ui.post(() -> finishPreview(request, data));
+          return;
+        }
         ui.post(
             () -> {
-              if (web != null && !paused && !hidden && !closed)
+              if (web != null && !paused && !hidden && !closed && preview == null && reader == source)
                 web.evaluateJavascript("window.liveFrame && liveFrame('" + data + "')", null);
             });
       } finally {
@@ -331,7 +429,7 @@ public final class CaptureService extends Service {
           web.setVisibility(collapsed ? View.GONE : View.VISIBLE);
           layout();
         });
-    close.setOnClickListener(v -> stopSelf());
+    close.setOnClickListener(v -> stopCapture());
     wm.addView(panel, params);
     layout();
     web.loadUrl(LocalPage.URL + "?live");
@@ -351,6 +449,7 @@ public final class CaptureService extends Service {
   public void onConfigurationChanged(Configuration c) {
     super.onConfigurationChanged(c);
     if (panel == null) return;
+    finishPreview(preview, null);
     layout();
     if (Build.VERSION.SDK_INT < 34) {
       Point p = screen();
@@ -362,6 +461,8 @@ public final class CaptureService extends Service {
   public void onDestroy() {
     closed = true;
     ready = false;
+    preview = null;
+    ui.removeCallbacksAndMessages(null);
     if (display != null) display.release();
     if (projection != null) {
       projection.unregisterCallback(callback);

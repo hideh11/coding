@@ -5,9 +5,9 @@ window.TrioPanel = (() => {
     worker?.terminate();
     worker = null;
   }
-  function cancel() {
+  function cancel(close = false) {
     stop();
-    const editor = ctx.editor;
+    const editor = close && ctx.icons ? IconPanel.leave : ctx.editor;
     ctx = null;
     editor();
   }
@@ -21,11 +21,11 @@ window.TrioPanel = (() => {
     Object.assign(c, data, { selected: 0 });
     show();
   }
-  function open(preview, enabled, editor) {
+  function open(preview, enabled, editor, icons = false) {
     if (busy) return tip('화면 인식이 끝나면 다시 시도하세요.');
     if (S.team.length < 3) return tip('내 파티를 먼저 3마리 이상 등록하세요.');
     if (preview.length !== 6) return tip('상대 6마리를 모두 입력하세요.');
-    const c = (ctx = { preview: preview.slice(), enabled, editor, team: copy(S.team) });
+    const c = (ctx = { preview: preview.slice(), enabled, editor, icons, team: copy(S.team) });
     sheet(
       'trioWait',
       '선출 추천',
@@ -94,7 +94,8 @@ window.TrioPanel = (() => {
     sheet(
       'trio',
       '선봉과 후속 추천',
-      `<div class="trio-result">
+      `<div class="trio-result${ctx.icons ? ' pv-result' : ''}">
+      ${ctx.icons ? `<div class="pv-line">${r.pick.map((v, i) => `<div><small>${i ? '후속 ' + i : '선봉'}</small><b>${member(v)}</b></div>`).join('')}</div>${IconPanel.summary(preview)}` : ''}
       <div class="trio-tabs">${tabs}</div>
       <small>선봉을 구분한 ${total}개 조합 비교 · 후속 둘의 순서는 자유입니다.</small>
       <section>${members}</section>
@@ -107,7 +108,7 @@ window.TrioPanel = (() => {
         <p>1순위는 현재 대면 점수가 가장 높은 조합입니다. 모의대전에서는 대안이 더 많이 이긴 경우도 있습니다. 표의 수치로 지금 상대에 대한 승률을 추정할 수는 없습니다.</p>
       </details>
       <small>모두 HP 100%에서 시작합니다. 상대의 기술과 도구는 추정치이며, 대면 점수와 조합을 바탕으로 정한 순위입니다. 상대의 실제 선출이나 승률을 보장하지 않습니다.</small>
-      <div class="trio-actions">${btn('back', '상대 수정', 'soft')}${btn('trioApply', '이 선출로 시작', 'primary')}</div>
+      <div class="trio-actions">${btn(ctx.icons ? 'iconReview' : 'back', '상대 수정', 'soft')}${btn('trioApply', '이 선출로 시작', 'primary')}</div>
     </div>`,
     );
   }
@@ -155,6 +156,7 @@ window.TrioPanel = (() => {
       return tip('저장하지 못했습니다. 현재 대전을 유지합니다.');
     }
     S = next;
+    if (ctx.icons) IconPanel.reset();
     ctx = null;
     previousFoe = reading = lastFrame = null;
     ranksKey = lastObserved = '';
@@ -169,7 +171,7 @@ window.TrioPanel = (() => {
     back() {
       if (!ctx) return false;
       if (modal === 'trioAsk') show();
-      else if (modal === 'trio' || modal === 'trioWait') cancel();
+      else if (modal === 'trio' || modal === 'trioWait') cancel(true);
       else return false;
       return true;
     },
@@ -180,6 +182,7 @@ window.TrioPanel = (() => {
           show();
         }
       },
+      iconReview: () => cancel(),
       trioApply: askStart,
       trioConfirm: start,
     },

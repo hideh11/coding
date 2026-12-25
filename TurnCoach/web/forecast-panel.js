@@ -136,7 +136,8 @@ window.ForecastPanel = (() => {
       <div class="row"><h3>선출 화면의 상대 · ${preview.length}/6</h3>${preview.length ? btn('fcClear', '비우기', 'plain') : ''}</div>
       <div class="fc-load">
         <div class="pair">${live ? '' : btn('fcImage', icon('photo', 15) + ' 상대 사진 1장', 'soft')}${btn('fcPaste', '이름 붙여넣기', 'soft')}</div>
-        ${live ? '' : '<small>사진은 이름이 보이는 6칸 능력·스테이터스 화면에서 읽습니다. 아이콘만 보이면 이름을 선택하세요.</small>'}
+        ${btn('fcIcons', icon('scan', 16) + (live ? ' 선출 화면 인식' : ' 선출 아이콘 사진으로 추천'), 'wide pv-launch')}
+        ${live ? '' : '<small>오른쪽 아이콘만 보이면 선출 사진을, 이름이 있는 능력·스테이터스 화면이면 상대 사진 1장을 선택하세요.</small>'}
         ${draft.info ? '<p class="fc-warn">' + h(draft.info) + '</p>' : ''}
       </div>
       <div class="pair fc-grid">${namesGrid}</div>
@@ -276,6 +277,14 @@ window.ForecastPanel = (() => {
     );
   }
   return {
+    fromScan(list, enabled) {
+      draft = {
+        preview: names(list || []),
+        bench: copy(Object.values(S.seen)),
+        enabled: enabled ?? S.forecastOn,
+      };
+      editor();
+    },
     back: () => {
       if (modal === 'fcReading' || modal === 'fcText') {
         editor();
@@ -291,6 +300,7 @@ window.ForecastPanel = (() => {
     compact,
     commands: {
       fcOpen: open,
+      fcIcons: () => IconPanel.request({ back: editor, enabled: draft.enabled }),
       fcImage: () => foePicker.click(),
       fcPaste: paste,
       fcUseText: useText,
