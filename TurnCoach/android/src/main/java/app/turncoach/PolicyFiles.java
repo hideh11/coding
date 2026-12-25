@@ -49,7 +49,8 @@ final class PolicyFiles {
 
   void save(String kind, String data) {
     if (closed || busy || data == null) return;
-    boolean weights = "policy".equals(kind);
+    boolean forecast = "forecast".equals(kind);
+    boolean weights = "policy".equals(kind) || forecast;
     if (!weights && !"feedback".equals(kind)) return;
     byte[] bytes = data.getBytes(StandardCharsets.UTF_8);
     if (bytes.length == 0 || bytes.length > MAX) {
@@ -61,7 +62,7 @@ final class PolicyFiles {
         new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .setType(weights ? "application/json" : "application/x-ndjson")
             .putExtra(
-                Intent.EXTRA_TITLE, weights ? "TurnCoach-policy.json" : "TurnCoach-feedback.jsonl"),
+                Intent.EXTRA_TITLE, forecast ? "TurnCoach-forecast.json" : weights ? "TurnCoach-policy.json" : "TurnCoach-feedback.jsonl"),
         SAVE);
   }
 

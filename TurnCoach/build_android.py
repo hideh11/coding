@@ -24,7 +24,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--tools", type=Path, default=ROOT.parent / "android-build-tools")
     parser.add_argument("--assets", type=Path, default=ROOT / "web")
-    parser.add_argument("--output", type=Path, default=ROOT / "dist" / "TurnCoach-1.3.0.apk")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist" / "TurnCoach-1.4.0.apk")
     args = parser.parse_args()
     if platform.system() != "Linux":
         raise SystemExit("This script builds on Linux. On Windows use WSL2 Ubuntu with JDK 17+ and Python 3.")
@@ -50,7 +50,7 @@ def main():
     src = ROOT / "android/src/main"
     run([binaries/"aapt2","compile","--dir",src/"res","-o",build/"resources.zip"])
     run([binaries/"aapt2","link","-I",android_jar,"--manifest",src/"AndroidManifest.xml",
-         "--java",build/"generated","-A",args.assets.resolve(),"-o",build/"unsigned.apk",build/"resources.zip"])
+         "--rename-manifest-package","app.turncoach.lab","--java",build/"generated","-A",args.assets.resolve(),"-o",build/"unsigned.apk",build/"resources.zip"])
     java_files=sorted((src/"java").rglob("*.java"))+sorted((build/"generated").rglob("*.java"))
     run(["java","com.sun.tools.javac.Main","-source","8","-target","8","-Xlint:-options","-encoding","UTF-8",
          "-classpath",android_jar,"-d",build/"classes"]+java_files)

@@ -77,7 +77,16 @@ const PolicyPanel = (() => {
   }
   const on = () => !!(current?.enabled && current?.strength > 0);
   const marker = () =>
-    on() ? (current.policy.training.demo ? '예제' : '외부') + ' ' + current.strength + '%' : '';
+    on()
+      ? (current.policy.training.demo
+          ? '예제'
+          : current.policy.name === '턴코치 M-D · 기기 학습'
+            ? '기기'
+            : '외부') +
+        ' ' +
+        current.strength +
+        '%'
+      : '';
   function apply(ctx) {
     const use = on();
     const base = Coach.rank(use && !current.personal ? { ...ctx, model: null } : ctx);
@@ -139,14 +148,14 @@ const PolicyPanel = (() => {
     const count = feedback().length;
     const status = current ? (on() ? '적용 중' : '꺼짐') : '기본 추천';
     return `<section class="card policy">
-    <div class="row"><h2>외부 강화학습 모델</h2>${badge(status, on() ? 'green' : '')}</div>
+    <div class="row"><h2>추천에 사용할 모델</h2>${badge(status, on() ? 'green' : '')}</div>
     ${warning ? `<p class="warn">${h(warning)}</p>` : ''}
     ${
       current
         ? describe(current.policy) +
           `<p>강도 ${current.strength}% · 기기 평가 ${current.personal ? '함께 반영' : '별도 보관'}</p>
       <div class="pair">${btn('policyToggle', on() ? '모델 끄기' : '모델 켜기', 'soft')}${btn('policyTune', '강도 · 비교', 'sub')}</div>`
-        : '<p>PC에서 학습한 모델로 기술과 교체의 추천 순위를 조정합니다. 적용 전에 현재 대면으로 비교해 보세요.</p>'
+        : '<p>기기에서 학습한 모델이나 가져온 모델로 기술과 교체 순위를 조정합니다. 적용 전에 현재 대면으로 비교해 보세요.</p>'
     }
     <div class="pair importRow">${btn('policyOpen', icon('plus', 16) + ' 모델 가져오기', 'primary')}${btn('policyDemo', '예제 미리보기', 'outline')}</div>
     <small>턴코치 정책 또는 상대 행동 예측 JSON v1 · 256 KiB 이하</small>
@@ -172,17 +181,31 @@ const PolicyPanel = (() => {
     const pos = (a) =>
       before.actions.findIndex((b) => b.kind === a.kind && b.index === a.index && b.name === a.name);
     return `<div class="compare"><div class="row"><b>현재 대면</b><span>${h(pn(mine().species))} vs ${h(pn(S.foe.species))}</span></div>
-    <table><thead><tr><th>추천 행동</th><th>순위 변화</th><th>외부 보정</th></tr></thead><tbody>
+    <table><thead><tr><th>추천 행동</th><th>순위 변화</th><th>모델 보정</th></tr></thead><tbody>
     ${after.actions.map((a, i) => `<tr><td>${h(a.title)}</td><td>${pos(a) + 1} → ${i + 1}</td><td class="${a.rlDelta > 0 ? 'upScore' : ''}">${diff(a.rlDelta)}</td></tr>`).join('')}
     </tbody></table><small>현재 순위 → 적용 후 순위 · ${after.forecast?.enabled ? '양쪽에 교체 예측 반영 · ' : ''}점수는 승률이 아닙니다.</small></div>`;
   }
-  function preview(policy, editing = false) {
+  // This chooses preview defaults only. Every import still goes through
+  // the regular schema checks and requires manual confirmation.
+  function matchesDeviceFit(policy) {
+    const net = policy.network,
+      base = window.SP_DATA.model.network;
+    return (
+      !policy.training.demo &&
+      policy.name === '턴코치 M-D · 기기 학습' &&
+      policy.training.algorithm.endsWith('MC48 출력층 회귀') &&
+      net.type === base.type &&
+      JSON.stringify(net.hiddenWeights) === JSON.stringify(base.hiddenWeights) &&
+      JSON.stringify(net.hiddenBias) === JSON.stringify(base.hiddenBias)
+    );
+  }
+  function preview(policy, editing = false, device = matchesDeviceFit(policy)) {
     const tested = JSON.stringify(policy) === JSON.stringify(TurnRL.validate(window.SP_DATA.model));
     draft = {
       policy,
       enabled: editing ? current.enabled : true,
-      strength: editing ? current.strength : tested ? window.SP_DATA.strength : 50,
-      personal: editing ? current.personal : !tested,
+      strength: editing ? current.strength : device ? 100 : tested ? window.SP_DATA.strength : 50,
+      personal: editing ? current.personal : !device && !tested,
       editing,
     };
     sheet(
@@ -193,11 +216,11 @@ const PolicyPanel = (() => {
      ${tested ? '<p class="hint">모의대전과 같은 설정은 강도 ' + window.SP_DATA.strength + '%와 기기 선호도 해제입니다. 실제 랭크배틀에서의 효과는 확인되지 않았습니다.</p>' : ''}
      ${!draft.enabled ? '<p class="hint">모델을 켰을 때의 순위를 미리 봅니다. 설정을 저장해도 꺼진 상태를 유지합니다.</p>' : ''}
      ${policy.training.demo ? '<p class="warn">합성 데이터로 학습한 예제입니다. 가져오기와 계산 확인용으로만 사용하세요.</p>' : ''}
-     <div class="row intensity"><b>외부 모델 반영 강도</b><b id="strengthLabel"></b></div>
-     <input id="policyStrength" type="range" min="0" max="100" step="1" value="${draft.strength}" aria-label="외부 모델 반영 강도">
+     <div class="row intensity"><b>행동 모델 반영 강도</b><b id="strengthLabel"></b></div>
+     <input id="policyStrength" type="range" min="0" max="100" step="1" value="${draft.strength}" aria-label="행동 모델 반영 강도">
      <small id="maxDelta"></small>
      ${toggle('policyPersonal', '기기에서 평가한 선호도도 반영', draft.personal)}
-     <small>같은 평가를 PC 학습에 사용했다면 중복 반영을 피하려고 체크를 해제할 수 있습니다.</small>
+     <small>같은 평가를 모델 학습에 사용했다면 중복 반영을 피하려고 체크를 해제할 수 있습니다.</small>
      <div id="compareArea"></div>
      <div class="pair">${btn('back', '취소', 'soft')}${btn('policyApply', editing ? '설정 저장' : '모델 적용', 'primary')}</div></div>`,
     );
@@ -269,11 +292,16 @@ const PolicyPanel = (() => {
       return;
     }
     const link = document.createElement('a'),
-      p = kind === 'policy';
+      p = kind !== 'feedback';
     link.href = URL.createObjectURL(
       new Blob([text], { type: p ? 'application/json' : 'application/x-ndjson' }),
     );
-    link.download = p ? 'TurnCoach-policy.json' : 'TurnCoach-feedback.jsonl';
+    link.download =
+      kind === 'forecast'
+        ? 'TurnCoach-forecast.json'
+        : p
+          ? 'TurnCoach-policy.json'
+          : 'TurnCoach-feedback.jsonl';
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   }
@@ -291,7 +319,7 @@ const PolicyPanel = (() => {
       commit(
         { ...draft, enabled },
         backup,
-        enabled ? '추천에 모델을 적용했습니다.' : '설정을 저장했습니다. 외부 모델은 꺼져 있습니다.',
+        enabled ? '추천에 모델을 적용했습니다.' : '설정을 저장했습니다. 행동 모델은 꺼져 있습니다.',
       );
     },
     policyToggle: () =>
@@ -310,12 +338,12 @@ const PolicyPanel = (() => {
     policyRestore: () => commit(previous, current, '이전 모델을 복원했습니다.'),
     policyDelete: () =>
       ask(
-        '외부 모델 삭제',
-        '가져온 모델과 이전 모델을 기기에서 삭제합니다. 파티와 직접 남긴 행동 평가는 유지됩니다.',
+        '적용 모델 삭제',
+        '현재 모델과 이전 모델을 기기에서 삭제합니다. 파티와 직접 남긴 행동 평가는 유지됩니다.',
         'policyClear',
         '삭제',
       ),
-    policyClear: () => commit(null, null, '외부 모델을 삭제했습니다.'),
+    policyClear: () => commit(null, null, '적용 모델을 삭제했습니다.'),
     policyExport: () => send('policy', JSON.stringify(current.policy, null, 2) + '\n'),
     feedbackExport: () => {
       const n = feedback().length;
@@ -340,6 +368,8 @@ const PolicyPanel = (() => {
     sectionHTML,
     commands,
     feedback,
+    preview,
+    send,
     get revision() {
       return revision;
     },

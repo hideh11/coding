@@ -33,18 +33,18 @@ final class LocalPage {
             if ("https".equals(u.getScheme())
                 && "turncoach.invalid".equals(u.getHost())
                 && p != null
-                && p.matches("/[a-zA-Z0-9.-]+\\.(html|css|js|txt)")
+                && p.matches("/[a-zA-Z0-9.-]+\\.(html|css|js|txt|png)")
                 && !p.contains("..")) {
               String mime =
                   p.endsWith(".js")
                       ? "application/javascript"
                       : p.endsWith(".css")
                           ? "text/css"
-                          : p.endsWith(".txt") ? "text/plain" : "text/html";
+                          : p.endsWith(".png") ? "image/png" : p.endsWith(".txt") ? "text/plain" : "text/html";
               try {
                 return new WebResourceResponse(
                     mime,
-                    "UTF-8",
+                    p.endsWith(".png") ? null : "UTF-8",
                     200,
                     "OK",
                     Collections.singletonMap("Cache-Control", "no-store"),

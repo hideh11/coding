@@ -326,7 +326,8 @@ function party() {
 }
 function journal() {
   const count = S.model?.count || 0;
-  return `<div class="row head"><h1>학습 기록</h1>${btn('wipe', '기기 학습 초기화', 'plain')}</div>
+  return `<div class="row head"><h1>학습 기록</h1>${btn('wipe', '행동·이름 초기화', 'plain')}</div>
+ ${DevicePanel.sectionHTML()}
  ${PolicyPanel.sectionHTML()}
  <div class="card lesson"><div class="pair"><div><span>행동 평가</span><b>${count}회</b></div><div><span>이름 학습</span><b>${window.Vision?.count() || 0}개</b></div></div>
  <p>실제로 선택한 행동을 기록하고 결과를 평가하세요. 비슷한 상황에서 추천 순위가 조금씩 달라집니다.</p><small>이전 시즌의 기술 채용률과 대미지 계산을 활용합니다. 평가 횟수는 승률이 아닙니다.</small></div>
@@ -342,7 +343,7 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 1.3.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.4.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
  <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 사용자가 직접 저장하는 모델과 평가 데이터 외에는 파티와 학습 기록이 앱에만 남습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
@@ -590,7 +591,7 @@ function render() {
       ['scan', '화면 인식'],
       ['brain', '학습 기록'],
     ];
-    root.innerHTML = `<header><div class="row brand"><div class="inline"><svg viewBox="0 0 36 36" width="33" height="33"><rect width="36" height="36" rx="11" fill="#5442d8"/><path fill="white" d="M8 9H30L28 14H21L15 28H10L16 14H6Z"/><path fill="#ffbf82" d="M23 17H28L23 28H18Z"/></svg>턴코치</div><span>싱글 배틀 <b>M-D</b></span></div></header>
+    root.innerHTML = `<header><div class="row brand"><div class="inline"><img width="35" height="35" src="icon.png" style="border-radius:11px" alt="">턴코치 랩</div><span>싱글 배틀 <b>M-D</b></span></div></header>
   <main>${[analysis, party, scanPage, journal][page]()}</main>
   <nav><div>${tabs.map(([ic, s], i) => btn('nav', icon(ic, 22) + s, i === page ? 'active' : '', i)).join('')}</div></nav>`;
   }
@@ -1102,6 +1103,7 @@ function lineup() {
 const actions = {
   ...ForecastPanel.commands,
   ...PolicyPanel.commands,
+  ...DevicePanel.commands,
   ...SquadPanel.commands,
   lineup: () => {
     line = S.team.map((x, i) => (x.selected ? i : -1)).filter((i) => i >= 0);
@@ -1128,6 +1130,7 @@ const actions = {
   back: () => appBack(),
   start: openLive,
   begin: () => {
+    DevicePanel.suspend();
     save();
     closeSheet();
     native.start();
@@ -1214,7 +1217,7 @@ const actions = {
   wipe: () =>
     ask(
       '학습 기록 초기화',
-      '기록한 행동, 평가 모델과 직접 학습한 이름을 지웁니다. 내 파티와 외부 모델은 유지됩니다.',
+      '기록한 행동, 평가 모델과 직접 학습한 이름을 지웁니다. 내 파티와 별도로 학습·적용한 모델은 유지됩니다.',
       'wipeYes',
       '초기화',
     ),

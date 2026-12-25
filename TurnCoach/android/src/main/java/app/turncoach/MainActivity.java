@@ -43,7 +43,7 @@ public final class MainActivity extends Activity {
                           Uri.parse("package:" + getPackageName())),
                       OVERLAY);
                 } catch (Exception ex) {
-                  cancel("설정에서 턴코치의 다른 앱 위에 표시를 허용해 주세요.");
+                  cancel("설정에서 턴코치 랩의 다른 앱 위에 표시를 허용해 주세요.");
                 }
               } else notifyPermission();
             }
@@ -160,6 +160,13 @@ public final class MainActivity extends Activity {
         result -> {
           if (!"true".equals(result)) finish();
         });
+  }
+
+  @Override
+  protected void onStop() {
+    // Android may hide a WebView before it dispatches visibilitychange.
+    if (page != null) page.evaluateJavascript("window.DevicePanel && DevicePanel.pause()", null);
+    super.onStop();
   }
 
   @Override

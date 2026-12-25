@@ -1,8 +1,19 @@
-# 턴코치 1.3.0
+# 턴코치 랩 1.4.0
 
 한국어 포켓몬 챔피언스 싱글배틀 연습과 복기용 Android 앱입니다. 내 파티를 등록해 두면 화면에 보이는 이름과 HP 바를 읽고, 현재 기술과 교체 후보를 비교합니다. 게임 조작은 플레이어가 직접 합니다.
 
-**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.3.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.3.0-source.zip)
+**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.4.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.4.0-source.zip)
+
+## 1.4.0 · 기기 학습과 한카리아스 아이콘
+
+**[업데이트와 사용법](docs/TurnCoach-1.4.0-KO.md)** · [기기 시뮬레이션](tools/mobile-sim/README.md) · [아이콘 PNG](docs/TurnCoach-Garchomp.png) · [APK 체크섬](dist/TurnCoach-1.4.0.apk.sha256)
+
+이전 APK의 서명 키를 확보하지 못해 별도 패키지 `app.turncoach.lab`을 사용합니다. 턴코치 1.3.0을 지우지 않고 두 앱을 함께 설치할 수 있습니다. 기존 앱에서 **모델 저장**으로 정책 JSON을 내보내고 새 앱에서 **모델 가져오기**로 읽을 수 있습니다. 내 파티와 평가 기록은 자동으로 옮겨지지 않습니다.
+
+1. **학습 기록 → 기기에서 학습**에서 내장 22팀끼리 자가대전을 실행하거나 내 파티 여섯 마리로 모의대전을 진행합니다. 기본값은 30경기입니다. 최근 행동 평가만 반영할 수도 있습니다.
+2. 한 경기씩 저장합니다. 일시 정지한 뒤 앱을 다시 열고 이어서 학습할 수 있습니다. 모든 학습은 기기에서 진행합니다.
+3. 유효 경기 5개마다 1개를 검증에 남깁니다. 결과를 확인한 후 **행동 모델 비교**와 **교체 예측 검토**에서 두 결과를 각각 적용하고 JSON으로 저장합니다. 처음부터 다시 학습하려면 **기기 학습 결과 삭제**를 사용하세요.
+4. 행동 가치는 MC48의 출력층을 다시 맞추고 교체 예측은 내장 모델의 확률을 보정합니다. 모의대전 검증 오차가 실제 승률 개선을 보장하지 않습니다. 기기 학습으로 가져온 임의의 신경망 전체를 재학습할 수는 없습니다.
 
 [1.1.0 변경 내용과 사용법](docs/TurnCoach-1.1.0-KO.md) · [PC 학습 도구](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.1.0-training.zip) · [강화학습 지침과 데이터 규약](rl/TurnCoach-RL-v1-KO.md) · [예제 모델](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/rl/TurnCoach-demo-v1.json)
 
@@ -31,7 +42,7 @@
 
 ## 외부 모델 사용하기
 
-기존 1.0.0~1.2.0에 덮어 설치할 수 있습니다. **학습 기록 → 모델 가져오기**에서 턴코치 정책 JSON v1을 선택하세요. **예제 미리보기**는 별도 파일 없이 사용할 수 있습니다. 현재 대면의 기술·교체별 순위 변화를 확인한 다음 **모델 적용**을 누르세요. 꺼 두거나, 반영 강도를 조절하거나, 직전 모델로 복원할 수 있습니다.
+**학습 기록 → 모델 가져오기**에서 턴코치 정책 JSON v1을 선택하세요. **예제 미리보기**는 별도 파일 없이 사용할 수 있습니다. 현재 대면의 기술·교체별 순위 변화를 확인한 다음 **모델 적용**을 누르세요. 꺼 두거나, 반영 강도를 조절하거나, 직전 모델로 복원할 수 있습니다.
 
 PC에서는 Python 3.10 이상으로 기기에서 내보낸 1단계 평가나 별도로 수집한 다단계 대전을 학습합니다. 앱에서는 16개 입력과 단일 점수 출력을 갖는 선형 또는 tanh 은닉층 한 개의 모델을 지원합니다. 아래 명령은 연습용 합성 데이터 파일을 사용합니다. 예제 모델의 실전 성능은 검증하지 않았습니다.
 
@@ -45,7 +56,7 @@ python3 rl/train.py demo.json --check
 
 ## 시작하기
 
-1. Android 8.0 이상과 최신 Android System WebView가 필요합니다. 기존 배틀 어시스턴트와 별개의 패키지인 `app.turncoach`로 설치됩니다. 기존 파티를 자동으로 가져오지 않습니다.
+1. Android 8.0 이상과 최신 Android System WebView가 필요합니다. 턴코치 랩은 `app.turncoach.lab`으로 설치됩니다. 기존 파티와 평가 기록은 자동으로 가져오지 않습니다.
 2. **내 파티**에서 예시를 수정하거나 지우고 3~6마리를 등록하세요. 각 포켓몬의 실제 기술, 도구, 특성, 성격과 능력 포인트를 맞춘 후 세 마리를 선출합니다.
 3. **대전 분석 → 캡처 불러오기**에서 한국어 가로 기술 선택 화면을 열어 양쪽 이름과 체력 추정값을 점검하세요. 이름이 틀리면 **수정**을 누르고 원하는 이름으로 학습할 수 있습니다.
 4. 허용된 연습에서 **플로팅 시작**을 누르고 다른 앱 위에 표시와 화면 공유를 허용하세요. 가능하면 게임 하나만 공유하세요. 내 포켓몬은 선출한 세 마리에서 찾습니다.
@@ -69,6 +80,9 @@ Linux x86-64에서 JDK 17 이상과 Python 3.10 이상을 사용합니다. 빌�
 ```sh
 python3 -m unittest discover -s rl
 python3 tests/test_transfer.py
+node tests/device-fit.cjs
+node tests/device-calibration.cjs
+node tests/check_mobile_sim.cjs
 node tests/features.cjs
 node tests/rl.cjs
 node tests/vision.cjs
@@ -77,10 +91,12 @@ python3 tools/check-catalog.py
 node anticipation/check.cjs
 node anticipation/check-partial.cjs
 python3 -m unittest anticipation.test_analysis selfplay.test_analysis
-python3 build_android.py --output local-build/TurnCoach-1.3.0.apk
+python3 build_android.py --output local-build/TurnCoach-1.4.0.apk
 ```
 
-선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`, `python3 tests/forecast_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.3.0.apk.sha256`에서 확인할 수 있습니다.
+APK 안의 자산은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.4.0.apk python3 tests/device_ui.py`로 시험합니다. 같은 환경 변수와 `python3 tests/device_trial.py`를 사용하면 시드 20261225의 60경기를 재현합니다.
+
+선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`, `python3 tests/forecast_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.4.0.apk.sha256`에서 확인할 수 있습니다.
 
 최초 로컬 빌드는 프로젝트의 `private-signing`에 별도의 서명키를 만듭니다. 이 폴더는 비공개로 두세요. 직접 만든 키로 서명한 파일은 공개 APK와 서명이 달라 덮어쓸 수 없습니다. 서명키와 테스트에 사용한 게임 캡처는 배포본에 포함하지 않습니다.
 
@@ -91,4 +107,4 @@ python3 build_android.py --output local-build/TurnCoach-1.3.0.apk
 - [화면 인식과 보정](docs/vision.md) · [상대 정보 추정](docs/prior.md) · [행동 순위와 학습](docs/model.md) · [검증 내역과 기기 점검표](docs/qa.md)
 - `android/src/main`은 MediaProjection과 WebView를 연결합니다. `web/app.js`는 입력과 상태 관리를 담당합니다. 화면 판독은 `web/vision.js`, 기술·교체 비교와 학습은 `web/coach.js`에서 처리합니다.
 - 데이터와 계산 엔진은 Battle Assistant 1.11.0의 공개 가능한 도감과 MIT 배포 번들을 재사용했습니다. `web/engine.bundle.js`는 Champions용 @smogon/calc 0.12.0을 포함한 사전 빌드 의존성입니다. 수정한 도감과 출처는 `web/data.js`의 meta에 남겼습니다. 도감은 [공식 M-D 목록](https://champions-news.pokemon-home.com/ko/page/878.html), Pokémon Showdown과 PokeAPI에 기반합니다.
-- Noto Sans CJK KR 글자를 렌더링한 뒤 특징량만 생성합니다. 재생성에는 Python Pillow와 해당 글꼴이 필요합니다. 게임 그림·음악·화면을 배포하지 않습니다. Pokémon 관련 명칭과 상표는 각 권리자에게 귀속됩니다. 관련 라이선스는 LICENSE, docs와 앱의 **학습 기록 → 라이선스 보기**에 있습니다.
+- Noto Sans CJK KR 글자를 렌더링한 뒤 특징량만 생성합니다. 재생성에는 Python Pillow와 해당 글꼴이 필요합니다. 앱 아이콘은 한카리아스의 정면 얼굴을 단순화해 새로 디자인했습니다. 게임 원본 그림·음악·화면을 배포하지 않습니다. Pokémon 관련 명칭과 상표는 각 권리자에게 귀속됩니다. 관련 라이선스는 LICENSE, docs와 앱의 **학습 기록 → 라이선스 보기**에 있습니다.

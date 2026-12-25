@@ -15,3 +15,5 @@ personal.json
 external.json
 two-turn.jsonl
 battles.jsonl
+
+TurnCoach-forecast*.json

@@ -135,7 +135,7 @@ public final class CaptureService extends Service {
       Notification n =
           new Notification.Builder(this, CHANNEL)
               .setSmallIcon(R.drawable.notify)
-              .setContentTitle("턴코치 · 화면 공유 중")
+              .setContentTitle("턴코치 랩 · 화면 공유 중")
               .setContentText("여기를 누르면 화면 공유와 플로팅 창이 종료됩니다.")
               .setContentIntent(stop)
               .setOngoing(true)
@@ -286,7 +286,7 @@ public final class CaptureService extends Service {
     panel.setBackgroundColor(0xfff5f6fa);
     LinearLayout bar = new LinearLayout(overlayContext);
     panel.addView(bar, new LinearLayout.LayoutParams(-1, dp(35)));
-    TextView handle = control(bar, "⠿  턴코치", "드래그하여 이동", 0);
+    TextView handle = control(bar, "⠿  턴코치 랩", "드래그하여 이동", 0);
     TextView fold = control(bar, "−", "접기 또는 펼치기", 40);
     TextView close = control(bar, "×", "화면 공유 종료", 40);
     web = LocalPage.create(overlayContext, new Bridge());

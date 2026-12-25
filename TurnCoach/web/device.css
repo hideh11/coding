@@ -1,0 +1,164 @@
+#devicePanel {
+  margin: 0 0 18px;
+  background: linear-gradient(155deg, #edfcfc, white 165px);
+  border-color: #c7e6e6;
+  font-variant-numeric: tabular-nums;
+}
+#devicePanel small {
+  display: block;
+  font-size: 12px;
+  color: #656981;
+  line-height: 1.55;
+  margin-top: 7px;
+}
+#devicePanel .dl-title {
+  margin: 0 0 16px;
+}
+.dl-title svg {
+  color: #087974;
+}
+.dl-title > span {
+  font-weight: 680;
+  font-size: 12px;
+  color: #08736b;
+  background: #d4f6ee;
+  border-radius: 16px;
+  padding: 4px 10px;
+}
+.dl-inputs,
+.dl-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(80px, 30%);
+  gap: 8px;
+}
+.dl-inputs label {
+  min-width: 0;
+}
+.dl-inputs label span {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  margin-bottom: 5px;
+}
+.dl-inputs select,
+.dl-inputs input {
+  background-color: white;
+  font-size: 14px;
+}
+.dl-inputs.dl-only {
+  grid-template-columns: 1fr;
+}
+#devicePanel .toggle {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+#devicePanel .dl-note {
+  text-align: center;
+}
+#devicePanel .primary {
+  background: #393283;
+}
+.dl-track {
+  height: 8px;
+  background: #e5ecf2;
+  overflow: hidden;
+  border-radius: 9px;
+  margin: 12px 0;
+}
+.dl-track > div {
+  height: 100%;
+  background: #168978;
+  transition: width 0.12s;
+}
+#dlProgress .row {
+  font-size: 14px;
+}
+.dl-report {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 15px;
+  font-size: 13px;
+}
+.dl-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 12px 0;
+  background: #f5f6fa;
+  border-radius: 12px;
+  text-align: center;
+  margin: 12px 0 8px;
+}
+.dl-stats div + div {
+  border-left: 1px solid var(--line);
+}
+.dl-stats span {
+  font-size: 12px;
+  color: var(--gray);
+}
+.dl-stats b {
+  display: block;
+  font-size: 18px;
+}
+.dl-metric {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  margin: 7px 0;
+}
+.dl-metric b {
+  margin-left: auto;
+  font-size: 13px;
+}
+.dl-metric em {
+  font-style: normal;
+  color: #057464;
+}
+.dl-metric .loss {
+  color: #b04617;
+}
+.dl-caution {
+  background: #fff6e7;
+  color: #8b4c12;
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin: 9px 0;
+  font-size: 12px;
+}
+#devicePanel .dl-actions {
+  grid-template-columns: 1.55fr 1fr;
+  margin-top: 10px;
+}
+#devicePanel .dl-actions button {
+  font-size: 13px;
+  min-height: 42px;
+}
+#devicePanel .plain {
+  margin-top: 6px;
+}
+@media (max-width: 360px) {
+  #devicePanel {
+    padding: 13px;
+  }
+  .dl-inputs select {
+    font-size: 13px;
+  }
+  .dl-metric {
+    gap: 4px;
+  }
+  .dl-metric b {
+    font-size: 12px;
+  }
+}
+@media (min-width: 760px) {
+  #devicePanel .dl-actions {
+    grid-template-columns: 2fr 1fr;
+  }
+  .dl-metric span {
+    min-width: 130px;
+  }
+  .dl-metric b {
+    margin-left: 0;
+  }
+}

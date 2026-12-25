@@ -6,7 +6,7 @@
 
 ## 모의대전 환경과 관측
 
-- 실제 턴 처리는 MIT 라이선스의 [Pokémon Showdown 482fd0b](https://github.com/smogon/pokemon-showdown/tree/482fd0b15b7cbb740e3f9dc35c26d29bf9b613a9)에서 `gen9championsbssregmd`를 지정했다. [포맷](https://github.com/smogon/pokemon-showdown/blob/482fd0b15b7cbb740e3f9dc35c26d29bf9b613a9/config/formats.ts)과 [규칙](https://github.com/smogon/pokemon-showdown/blob/482fd0b15b7cbb740e3f9dc35c26d29bf9b613a9/data/mods/champions/rulesets.ts)을 사용했다. 대전 시뮬레이터 자체는 APK에 포함하지 않는다.
+- 실제 턴 처리는 MIT 라이선스의 [Pokémon Showdown 482fd0b](https://github.com/smogon/pokemon-showdown/tree/482fd0b15b7cbb740e3f9dc35c26d29bf9b613a9)에서 `gen9championsbssregmd`를 지정했다. [포맷](https://github.com/smogon/pokemon-showdown/blob/482fd0b15b7cbb740e3f9dc35c26d29bf9b613a9/config/formats.ts)과 [규칙](https://github.com/smogon/pokemon-showdown/blob/482fd0b15b7cbb740e3f9dc35c26d29bf9b613a9/data/mods/champions/rulesets.ts)을 사용했다. 이 실험 당시 시뮬레이터는 PC에서 실행했다. 턴코치 랩 1.4.0부터는 [기기 학습용 계산 모듈](../tools/mobile-sim/README.md)을 APK에 포함한다.
 - 레벨 50, 팀 등록 6마리 중 선출 3마리, 도감 번호 및 도구 중복 금지, 배틀당 메가진화 최대 1회다. 등록에는 기본 폼을 사용했다. 세트당 66포인트, 능력치 하나당 32포인트 이하다. 후보 설계에서는 팀당 메가스톤을 한 개 이내로 정했다. 여러 메가스톤을 등록하는 경우는 시험하지 않았다.
 - `teams.json`에는 후보 C01~C12와 시험 전용 H01~H10이 있다. 후보끼리만 학습·검증하고 H팀은 모델과 강도 확정 후 처음 대전시켰다. 검증기는 H팀의 합법성도 학습 전 확인한다. 두 집단은 같은 종을 일부 공유하지만 완전히 같은 파티나 동일 세트는 없다. 사람들의 사용률 비율에 맞춰 추출한 모집단은 아니다. 사람이 설계한 후보 중 우수한 조합을 비교했다.
 - 선출은 공개된 상대 여섯 종을 기준으로 정한다. `match`는 가능한 세 마리의 조합을 모두 비교한다. 타입 상성과 공격 범위, 공격 속도, 핵심 멤버 가산점에 시드가 고정된 변동을 넣는다. `wide`는 변동 폭을 키우고 `core`는 앞 세 마리를 고정한다. 선출은 학습 대상에 포함하지 않는다. 메가진화는 해당 포켓몬이 기술을 쓰기로 한 첫 가능한 시점에 시도한다.
