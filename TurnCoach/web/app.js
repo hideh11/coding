@@ -310,6 +310,7 @@ function party() {
   return `<div class="row head"><h1>내 파티</h1>${badge('선출 ' + n + ' / 3', 'violet')}</div>
  <p class="lead">${S.example ? '예시 파티입니다. 아래 세트를 수정하거나 새로 등록하세요.' : '대전에 내보낼 세 마리를 체크하고 선봉을 지정하세요.'}</p>
  ${SquadPanel.banner()}
+ ${btn('fcOpen',icon('party',18)+' 상대 6마리 입력 · 선출 추천 '+icon('arrow',14),'trio-start wide')}
  <div class="squad">${S.team
    .map(
      (p, i) => `<article class="card member"><div class="row">
@@ -343,7 +344,7 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.4.1 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.5.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
  <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 사용자가 직접 저장하는 모델과 평가 데이터 외에는 파티와 학습 기록이 앱에만 남습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
@@ -632,6 +633,7 @@ window.appBack = () => {
     b();
     return true;
   }
+  if (TrioPanel.back()) return true;
   if (modal) {
     closeSheet();
     return true;
@@ -1102,6 +1104,7 @@ function lineup() {
 }
 const actions = {
   ...ForecastPanel.commands,
+  ...TrioPanel.commands,
   ...PolicyPanel.commands,
   ...DevicePanel.commands,
   ...SquadPanel.commands,

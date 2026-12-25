@@ -1,0 +1,2511 @@
+{
+  "C01": {
+    "target": {
+      "base": {
+        "w": 41,
+        "d": 3,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 47,
+        "cleanDiff": 0.0,
+        "cap": 3,
+        "fallbackGames": 14
+      },
+      "alt": {
+        "w": 39,
+        "d": 0,
+        "l": 25,
+        "n": 64,
+        "winsAdded": 10,
+        "winsLost": 12,
+        "diff": -3.125,
+        "ci95": [
+          -23.438,
+          15.625
+        ],
+        "cleanN": 42,
+        "cleanDiff": -21.429,
+        "cap": 0,
+        "fallbackGames": 5
+      },
+      "trio": {
+        "w": 43,
+        "d": 0,
+        "l": 21,
+        "n": 64,
+        "winsAdded": 11,
+        "winsLost": 9,
+        "diff": 3.125,
+        "ci95": [
+          -18.75,
+          23.438
+        ],
+        "cleanN": 41,
+        "cleanDiff": -17.073,
+        "cap": 0,
+        "fallbackGames": 6
+      },
+      "second": {
+        "w": 42,
+        "d": 0,
+        "l": 22,
+        "n": 64,
+        "winsAdded": 13,
+        "winsLost": 12,
+        "diff": 1.562,
+        "ci95": [
+          -21.875,
+          26.562
+        ],
+        "cleanN": 42,
+        "cleanDiff": -4.762,
+        "cap": 0,
+        "fallbackGames": 5
+      },
+      "third": {
+        "w": 36,
+        "d": 0,
+        "l": 28,
+        "n": 64,
+        "winsAdded": 12,
+        "winsLost": 17,
+        "diff": -7.812,
+        "ci95": [
+          -37.5,
+          20.312
+        ],
+        "cleanN": 37,
+        "cleanDiff": -24.324,
+        "cap": 0,
+        "fallbackGames": 11
+      }
+    },
+    "general": {
+      "base": {
+        "w": 53,
+        "d": 0,
+        "l": 11,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 56,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 8
+      },
+      "alt": {
+        "w": 40,
+        "d": 0,
+        "l": 24,
+        "n": 64,
+        "winsAdded": 3,
+        "winsLost": 16,
+        "diff": -20.312,
+        "ci95": [
+          -37.5,
+          -3.125
+        ],
+        "cleanN": 46,
+        "cleanDiff": -23.913,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "trio": {
+        "w": 42,
+        "d": 0,
+        "l": 22,
+        "n": 64,
+        "winsAdded": 5,
+        "winsLost": 16,
+        "diff": -17.188,
+        "ci95": [
+          -35.938,
+          1.562
+        ],
+        "cleanN": 40,
+        "cleanDiff": -15.0,
+        "cap": 0,
+        "fallbackGames": 16
+      },
+      "second": {
+        "w": 50,
+        "d": 0,
+        "l": 14,
+        "n": 64,
+        "winsAdded": 9,
+        "winsLost": 12,
+        "diff": -4.688,
+        "ci95": [
+          -25.0,
+          14.062
+        ],
+        "cleanN": 50,
+        "cleanDiff": -10.0,
+        "cap": 0,
+        "fallbackGames": 6
+      },
+      "third": {
+        "w": 50,
+        "d": 0,
+        "l": 14,
+        "n": 64,
+        "winsAdded": 7,
+        "winsLost": 10,
+        "diff": -4.688,
+        "ci95": [
+          -21.875,
+          12.5
+        ],
+        "cleanN": 50,
+        "cleanDiff": -10.0,
+        "cap": 0,
+        "fallbackGames": 6
+      },
+      "expanded": {
+        "w": 55,
+        "d": 0,
+        "l": 9,
+        "n": 64,
+        "winsAdded": 4,
+        "winsLost": 2,
+        "diff": 3.125,
+        "ci95": [
+          -6.25,
+          15.625
+        ],
+        "cleanN": 54,
+        "cleanDiff": -3.704,
+        "cap": 0,
+        "fallbackGames": 10
+      }
+    }
+  },
+  "C02": {
+    "target": {
+      "base": {
+        "w": 44,
+        "d": 0,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 42,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 22
+      },
+      "alt": {
+        "w": 54,
+        "d": 0,
+        "l": 10,
+        "n": 64,
+        "winsAdded": 12,
+        "winsLost": 2,
+        "diff": 15.625,
+        "ci95": [
+          0.0,
+          31.25
+        ],
+        "cleanN": 40,
+        "cleanDiff": 10.0,
+        "cap": 0,
+        "fallbackGames": 14
+      },
+      "trio": {
+        "w": 52,
+        "d": 0,
+        "l": 12,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 6,
+        "diff": 12.5,
+        "ci95": [
+          -12.5,
+          34.375
+        ],
+        "cleanN": 40,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 10
+      },
+      "second": {
+        "w": 50,
+        "d": 0,
+        "l": 14,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 8,
+        "diff": 9.375,
+        "ci95": [
+          -9.375,
+          21.875
+        ],
+        "cleanN": 40,
+        "cleanDiff": 10.0,
+        "cap": 0,
+        "fallbackGames": 4
+      },
+      "third": {
+        "w": 56,
+        "d": 0,
+        "l": 8,
+        "n": 64,
+        "winsAdded": 18,
+        "winsLost": 6,
+        "diff": 18.75,
+        "ci95": [
+          0.0,
+          40.625
+        ],
+        "cleanN": 40,
+        "cleanDiff": 20.0,
+        "cap": 0,
+        "fallbackGames": 10
+      }
+    },
+    "general": {
+      "base": {
+        "w": 46,
+        "d": 0,
+        "l": 18,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 44,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 20
+      },
+      "alt": {
+        "w": 44,
+        "d": 2,
+        "l": 18,
+        "n": 64,
+        "winsAdded": 8,
+        "winsLost": 10,
+        "diff": -3.125,
+        "ci95": [
+          -21.875,
+          15.625
+        ],
+        "cleanN": 40,
+        "cleanDiff": -5.0,
+        "cap": 2,
+        "fallbackGames": 16
+      },
+      "trio": {
+        "w": 43,
+        "d": 2,
+        "l": 19,
+        "n": 64,
+        "winsAdded": 12,
+        "winsLost": 15,
+        "diff": -4.688,
+        "ci95": [
+          -26.562,
+          18.75
+        ],
+        "cleanN": 40,
+        "cleanDiff": 7.5,
+        "cap": 2,
+        "fallbackGames": 10
+      },
+      "second": {
+        "w": 49,
+        "d": 0,
+        "l": 15,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 11,
+        "diff": 4.688,
+        "ci95": [
+          -15.625,
+          26.562
+        ],
+        "cleanN": 36,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 14
+      },
+      "third": {
+        "w": 44,
+        "d": 0,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 12,
+        "winsLost": 14,
+        "diff": -3.125,
+        "ci95": [
+          -25.0,
+          18.75
+        ],
+        "cleanN": 38,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 8
+      },
+      "expanded": {
+        "w": 44,
+        "d": 0,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 2,
+        "diff": -3.125,
+        "ci95": [
+          -9.375,
+          0.0
+        ],
+        "cleanN": 44,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 20
+      }
+    }
+  },
+  "C03": {
+    "target": {
+      "base": {
+        "w": 50,
+        "d": 0,
+        "l": 14,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 60,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 4
+      },
+      "alt": {
+        "w": 56,
+        "d": 0,
+        "l": 8,
+        "n": 64,
+        "winsAdded": 8,
+        "winsLost": 2,
+        "diff": 9.375,
+        "ci95": [
+          -6.25,
+          31.25
+        ],
+        "cleanN": 48,
+        "cleanDiff": 12.5,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "trio": {
+        "w": 49,
+        "d": 0,
+        "l": 15,
+        "n": 64,
+        "winsAdded": 6,
+        "winsLost": 7,
+        "diff": -1.562,
+        "ci95": [
+          -20.312,
+          23.438
+        ],
+        "cleanN": 52,
+        "cleanDiff": -1.923,
+        "cap": 0,
+        "fallbackGames": 8
+      },
+      "second": {
+        "w": 50,
+        "d": 0,
+        "l": 14,
+        "n": 64,
+        "winsAdded": 6,
+        "winsLost": 6,
+        "diff": 0.0,
+        "ci95": [
+          -12.5,
+          12.5
+        ],
+        "cleanN": 58,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 2
+      },
+      "third": {
+        "w": 49,
+        "d": 0,
+        "l": 15,
+        "n": 64,
+        "winsAdded": 8,
+        "winsLost": 9,
+        "diff": -1.562,
+        "ci95": [
+          -23.438,
+          21.875
+        ],
+        "cleanN": 53,
+        "cleanDiff": 1.887,
+        "cap": 0,
+        "fallbackGames": 9
+      }
+    },
+    "general": {
+      "base": {
+        "w": 46,
+        "d": 0,
+        "l": 18,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 64,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 0
+      },
+      "alt": {
+        "w": 50,
+        "d": 0,
+        "l": 14,
+        "n": 64,
+        "winsAdded": 8,
+        "winsLost": 4,
+        "diff": 6.25,
+        "ci95": [
+          -9.375,
+          21.875
+        ],
+        "cleanN": 62,
+        "cleanDiff": 6.452,
+        "cap": 0,
+        "fallbackGames": 2
+      },
+      "trio": {
+        "w": 47,
+        "d": 0,
+        "l": 17,
+        "n": 64,
+        "winsAdded": 12,
+        "winsLost": 11,
+        "diff": 1.562,
+        "ci95": [
+          -18.75,
+          21.875
+        ],
+        "cleanN": 55,
+        "cleanDiff": 7.273,
+        "cap": 0,
+        "fallbackGames": 9
+      },
+      "second": {
+        "w": 58,
+        "d": 0,
+        "l": 6,
+        "n": 64,
+        "winsAdded": 16,
+        "winsLost": 4,
+        "diff": 18.75,
+        "ci95": [
+          0.0,
+          37.5
+        ],
+        "cleanN": 60,
+        "cleanDiff": 20.0,
+        "cap": 0,
+        "fallbackGames": 4
+      },
+      "third": {
+        "w": 54,
+        "d": 0,
+        "l": 10,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 6,
+        "diff": 12.5,
+        "ci95": [
+          -6.25,
+          31.25
+        ],
+        "cleanN": 52,
+        "cleanDiff": 15.385,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "expanded": {
+        "w": 44,
+        "d": 0,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 2,
+        "diff": -3.125,
+        "ci95": [
+          -9.375,
+          0.0
+        ],
+        "cleanN": 64,
+        "cleanDiff": -3.125,
+        "cap": 0,
+        "fallbackGames": 0
+      }
+    }
+  },
+  "C04": {
+    "target": {
+      "base": {
+        "w": 35,
+        "d": 0,
+        "l": 29,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 58,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 6
+      },
+      "alt": {
+        "w": 38,
+        "d": 0,
+        "l": 26,
+        "n": 64,
+        "winsAdded": 12,
+        "winsLost": 9,
+        "diff": 4.688,
+        "ci95": [
+          -9.375,
+          21.875
+        ],
+        "cleanN": 52,
+        "cleanDiff": 1.923,
+        "cap": 0,
+        "fallbackGames": 10
+      },
+      "trio": {
+        "w": 34,
+        "d": 0,
+        "l": 30,
+        "n": 64,
+        "winsAdded": 12,
+        "winsLost": 13,
+        "diff": -1.562,
+        "ci95": [
+          -20.312,
+          25.0
+        ],
+        "cleanN": 50,
+        "cleanDiff": 6.0,
+        "cap": 0,
+        "fallbackGames": 10
+      },
+      "second": {
+        "w": 42,
+        "d": 0,
+        "l": 22,
+        "n": 64,
+        "winsAdded": 19,
+        "winsLost": 12,
+        "diff": 10.938,
+        "ci95": [
+          -21.875,
+          37.5
+        ],
+        "cleanN": 50,
+        "cleanDiff": 22.0,
+        "cap": 0,
+        "fallbackGames": 8
+      },
+      "third": {
+        "w": 22,
+        "d": 0,
+        "l": 42,
+        "n": 64,
+        "winsAdded": 6,
+        "winsLost": 19,
+        "diff": -20.312,
+        "ci95": [
+          -42.188,
+          0.0
+        ],
+        "cleanN": 50,
+        "cleanDiff": -24.0,
+        "cap": 0,
+        "fallbackGames": 10
+      }
+    },
+    "general": {
+      "base": {
+        "w": 44,
+        "d": 2,
+        "l": 18,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 56,
+        "cleanDiff": 0.0,
+        "cap": 2,
+        "fallbackGames": 6
+      },
+      "alt": {
+        "w": 44,
+        "d": 0,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 14,
+        "diff": 0.0,
+        "ci95": [
+          -21.875,
+          21.875
+        ],
+        "cleanN": 48,
+        "cleanDiff": -4.167,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "trio": {
+        "w": 40,
+        "d": 2,
+        "l": 22,
+        "n": 64,
+        "winsAdded": 12,
+        "winsLost": 16,
+        "diff": -6.25,
+        "ci95": [
+          -28.125,
+          15.625
+        ],
+        "cleanN": 52,
+        "cleanDiff": -11.538,
+        "cap": 2,
+        "fallbackGames": 6
+      },
+      "second": {
+        "w": 40,
+        "d": 0,
+        "l": 24,
+        "n": 64,
+        "winsAdded": 10,
+        "winsLost": 14,
+        "diff": -6.25,
+        "ci95": [
+          -28.125,
+          15.625
+        ],
+        "cleanN": 52,
+        "cleanDiff": -11.538,
+        "cap": 0,
+        "fallbackGames": 6
+      },
+      "third": {
+        "w": 53,
+        "d": 0,
+        "l": 11,
+        "n": 64,
+        "winsAdded": 16,
+        "winsLost": 7,
+        "diff": 14.062,
+        "ci95": [
+          -6.25,
+          34.375
+        ],
+        "cleanN": 50,
+        "cleanDiff": 2.0,
+        "cap": 0,
+        "fallbackGames": 10
+      },
+      "expanded": {
+        "w": 40,
+        "d": 2,
+        "l": 22,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 4,
+        "diff": -6.25,
+        "ci95": [
+          -15.625,
+          0.0
+        ],
+        "cleanN": 52,
+        "cleanDiff": -3.846,
+        "cap": 2,
+        "fallbackGames": 10
+      }
+    }
+  },
+  "C05": {
+    "target": {
+      "base": {
+        "w": 40,
+        "d": 0,
+        "l": 24,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 42,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 22
+      },
+      "alt": {
+        "w": 43,
+        "d": 0,
+        "l": 21,
+        "n": 64,
+        "winsAdded": 10,
+        "winsLost": 7,
+        "diff": 4.688,
+        "ci95": [
+          -7.812,
+          15.625
+        ],
+        "cleanN": 42,
+        "cleanDiff": 7.143,
+        "cap": 0,
+        "fallbackGames": 4
+      },
+      "trio": {
+        "w": 38,
+        "d": 0,
+        "l": 26,
+        "n": 64,
+        "winsAdded": 8,
+        "winsLost": 10,
+        "diff": -3.125,
+        "ci95": [
+          -18.75,
+          15.625
+        ],
+        "cleanN": 37,
+        "cleanDiff": 2.703,
+        "cap": 0,
+        "fallbackGames": 5
+      },
+      "second": {
+        "w": 46,
+        "d": 0,
+        "l": 18,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 8,
+        "diff": 9.375,
+        "ci95": [
+          -12.5,
+          31.25
+        ],
+        "cleanN": 38,
+        "cleanDiff": 15.789,
+        "cap": 0,
+        "fallbackGames": 6
+      },
+      "third": {
+        "w": 37,
+        "d": 0,
+        "l": 27,
+        "n": 64,
+        "winsAdded": 10,
+        "winsLost": 13,
+        "diff": -4.688,
+        "ci95": [
+          -34.375,
+          17.188
+        ],
+        "cleanN": 30,
+        "cleanDiff": -20.0,
+        "cap": 0,
+        "fallbackGames": 12
+      }
+    },
+    "general": {
+      "base": {
+        "w": 36,
+        "d": 0,
+        "l": 28,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 53,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 11
+      },
+      "alt": {
+        "w": 36,
+        "d": 0,
+        "l": 28,
+        "n": 64,
+        "winsAdded": 8,
+        "winsLost": 8,
+        "diff": 0.0,
+        "ci95": [
+          -15.625,
+          18.75
+        ],
+        "cleanN": 51,
+        "cleanDiff": 3.922,
+        "cap": 0,
+        "fallbackGames": 2
+      },
+      "trio": {
+        "w": 44,
+        "d": 0,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 6,
+        "diff": 12.5,
+        "ci95": [
+          -6.25,
+          31.25
+        ],
+        "cleanN": 48,
+        "cleanDiff": 29.167,
+        "cap": 0,
+        "fallbackGames": 8
+      },
+      "second": {
+        "w": 37,
+        "d": 2,
+        "l": 25,
+        "n": 64,
+        "winsAdded": 12,
+        "winsLost": 11,
+        "diff": 1.562,
+        "ci95": [
+          -18.75,
+          21.875
+        ],
+        "cleanN": 45,
+        "cleanDiff": 2.222,
+        "cap": 2,
+        "fallbackGames": 9
+      },
+      "third": {
+        "w": 43,
+        "d": 0,
+        "l": 21,
+        "n": 64,
+        "winsAdded": 22,
+        "winsLost": 15,
+        "diff": 10.938,
+        "ci95": [
+          -15.625,
+          37.5
+        ],
+        "cleanN": 49,
+        "cleanDiff": 26.531,
+        "cap": 0,
+        "fallbackGames": 4
+      },
+      "expanded": {
+        "w": 36,
+        "d": 0,
+        "l": 28,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 53,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 11
+      }
+    }
+  },
+  "C06": {
+    "target": {
+      "base": {
+        "w": 42,
+        "d": 0,
+        "l": 22,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 50,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 14
+      },
+      "alt": {
+        "w": 36,
+        "d": 0,
+        "l": 28,
+        "n": 64,
+        "winsAdded": 2,
+        "winsLost": 8,
+        "diff": -9.375,
+        "ci95": [
+          -25.0,
+          3.125
+        ],
+        "cleanN": 46,
+        "cleanDiff": -8.696,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "trio": {
+        "w": 36,
+        "d": 0,
+        "l": 28,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 20,
+        "diff": -9.375,
+        "ci95": [
+          -43.75,
+          21.875
+        ],
+        "cleanN": 36,
+        "cleanDiff": -16.667,
+        "cap": 0,
+        "fallbackGames": 14
+      },
+      "second": {
+        "w": 41,
+        "d": 0,
+        "l": 23,
+        "n": 64,
+        "winsAdded": 18,
+        "winsLost": 19,
+        "diff": -1.562,
+        "ci95": [
+          -31.25,
+          26.562
+        ],
+        "cleanN": 40,
+        "cleanDiff": -7.5,
+        "cap": 0,
+        "fallbackGames": 16
+      },
+      "third": {
+        "w": 40,
+        "d": 0,
+        "l": 24,
+        "n": 64,
+        "winsAdded": 16,
+        "winsLost": 18,
+        "diff": -3.125,
+        "ci95": [
+          -34.375,
+          25.0
+        ],
+        "cleanN": 36,
+        "cleanDiff": -16.667,
+        "cap": 0,
+        "fallbackGames": 16
+      }
+    },
+    "general": {
+      "base": {
+        "w": 52,
+        "d": 0,
+        "l": 12,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 52,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "alt": {
+        "w": 44,
+        "d": 0,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 2,
+        "winsLost": 10,
+        "diff": -12.5,
+        "ci95": [
+          -28.125,
+          0.0
+        ],
+        "cleanN": 46,
+        "cleanDiff": -8.696,
+        "cap": 0,
+        "fallbackGames": 10
+      },
+      "trio": {
+        "w": 54,
+        "d": 0,
+        "l": 10,
+        "n": 64,
+        "winsAdded": 10,
+        "winsLost": 8,
+        "diff": 3.125,
+        "ci95": [
+          -15.625,
+          21.875
+        ],
+        "cleanN": 42,
+        "cleanDiff": 4.762,
+        "cap": 0,
+        "fallbackGames": 20
+      },
+      "second": {
+        "w": 56,
+        "d": 0,
+        "l": 8,
+        "n": 64,
+        "winsAdded": 10,
+        "winsLost": 6,
+        "diff": 6.25,
+        "ci95": [
+          -12.5,
+          25.0
+        ],
+        "cleanN": 42,
+        "cleanDiff": 14.286,
+        "cap": 0,
+        "fallbackGames": 20
+      },
+      "third": {
+        "w": 50,
+        "d": 0,
+        "l": 14,
+        "n": 64,
+        "winsAdded": 6,
+        "winsLost": 8,
+        "diff": -3.125,
+        "ci95": [
+          -18.75,
+          12.5
+        ],
+        "cleanN": 50,
+        "cleanDiff": -12.0,
+        "cap": 0,
+        "fallbackGames": 8
+      },
+      "expanded": {
+        "w": 54,
+        "d": 0,
+        "l": 10,
+        "n": 64,
+        "winsAdded": 2,
+        "winsLost": 0,
+        "diff": 3.125,
+        "ci95": [
+          0.0,
+          9.375
+        ],
+        "cleanN": 50,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 14
+      }
+    }
+  },
+  "C07": {
+    "target": {
+      "base": {
+        "w": 44,
+        "d": 0,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 52,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "alt": {
+        "w": 46,
+        "d": 0,
+        "l": 18,
+        "n": 64,
+        "winsAdded": 8,
+        "winsLost": 6,
+        "diff": 3.125,
+        "ci95": [
+          -15.625,
+          21.875
+        ],
+        "cleanN": 44,
+        "cleanDiff": 4.545,
+        "cap": 0,
+        "fallbackGames": 14
+      },
+      "trio": {
+        "w": 46,
+        "d": 0,
+        "l": 18,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 12,
+        "diff": 3.125,
+        "ci95": [
+          -21.875,
+          31.25
+        ],
+        "cleanN": 48,
+        "cleanDiff": 8.333,
+        "cap": 0,
+        "fallbackGames": 6
+      },
+      "second": {
+        "w": 52,
+        "d": 0,
+        "l": 12,
+        "n": 64,
+        "winsAdded": 16,
+        "winsLost": 8,
+        "diff": 12.5,
+        "ci95": [
+          -12.5,
+          37.5
+        ],
+        "cleanN": 46,
+        "cleanDiff": 4.348,
+        "cap": 0,
+        "fallbackGames": 10
+      },
+      "third": {
+        "w": 40,
+        "d": 0,
+        "l": 24,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 18,
+        "diff": -6.25,
+        "ci95": [
+          -37.5,
+          28.125
+        ],
+        "cleanN": 50,
+        "cleanDiff": -8.0,
+        "cap": 0,
+        "fallbackGames": 6
+      }
+    },
+    "general": {
+      "base": {
+        "w": 41,
+        "d": 0,
+        "l": 23,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 64,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 0
+      },
+      "alt": {
+        "w": 44,
+        "d": 0,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 11,
+        "winsLost": 8,
+        "diff": 4.688,
+        "ci95": [
+          -14.062,
+          23.438
+        ],
+        "cleanN": 54,
+        "cleanDiff": 5.556,
+        "cap": 0,
+        "fallbackGames": 10
+      },
+      "trio": {
+        "w": 40,
+        "d": 0,
+        "l": 24,
+        "n": 64,
+        "winsAdded": 7,
+        "winsLost": 8,
+        "diff": -1.562,
+        "ci95": [
+          -18.75,
+          14.062
+        ],
+        "cleanN": 58,
+        "cleanDiff": -1.724,
+        "cap": 0,
+        "fallbackGames": 6
+      },
+      "second": {
+        "w": 46,
+        "d": 0,
+        "l": 18,
+        "n": 64,
+        "winsAdded": 15,
+        "winsLost": 10,
+        "diff": 7.812,
+        "ci95": [
+          -14.062,
+          28.125
+        ],
+        "cleanN": 60,
+        "cleanDiff": 5.0,
+        "cap": 0,
+        "fallbackGames": 4
+      },
+      "third": {
+        "w": 47,
+        "d": 0,
+        "l": 17,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 8,
+        "diff": 9.375,
+        "ci95": [
+          -10.938,
+          28.125
+        ],
+        "cleanN": 62,
+        "cleanDiff": 9.677,
+        "cap": 0,
+        "fallbackGames": 2
+      },
+      "expanded": {
+        "w": 41,
+        "d": 0,
+        "l": 23,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 64,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 0
+      }
+    }
+  },
+  "C08": {
+    "target": {
+      "base": {
+        "w": 54,
+        "d": 0,
+        "l": 10,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 50,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 14
+      },
+      "alt": {
+        "w": 40,
+        "d": 0,
+        "l": 24,
+        "n": 64,
+        "winsAdded": 4,
+        "winsLost": 18,
+        "diff": -21.875,
+        "ci95": [
+          -40.625,
+          -3.125
+        ],
+        "cleanN": 40,
+        "cleanDiff": -25.0,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "trio": {
+        "w": 52,
+        "d": 0,
+        "l": 12,
+        "n": 64,
+        "winsAdded": 6,
+        "winsLost": 8,
+        "diff": -3.125,
+        "ci95": [
+          -12.5,
+          6.25
+        ],
+        "cleanN": 44,
+        "cleanDiff": -4.545,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "second": {
+        "w": 50,
+        "d": 0,
+        "l": 14,
+        "n": 64,
+        "winsAdded": 4,
+        "winsLost": 8,
+        "diff": -6.25,
+        "ci95": [
+          -18.75,
+          6.25
+        ],
+        "cleanN": 42,
+        "cleanDiff": -14.286,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "third": {
+        "w": 44,
+        "d": 0,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 4,
+        "winsLost": 14,
+        "diff": -15.625,
+        "ci95": [
+          -34.375,
+          0.0
+        ],
+        "cleanN": 48,
+        "cleanDiff": -20.833,
+        "cap": 0,
+        "fallbackGames": 10
+      }
+    },
+    "general": {
+      "base": {
+        "w": 44,
+        "d": 0,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 50,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 14
+      },
+      "alt": {
+        "w": 40,
+        "d": 0,
+        "l": 24,
+        "n": 64,
+        "winsAdded": 12,
+        "winsLost": 16,
+        "diff": -6.25,
+        "ci95": [
+          -28.125,
+          15.625
+        ],
+        "cleanN": 46,
+        "cleanDiff": -13.043,
+        "cap": 0,
+        "fallbackGames": 6
+      },
+      "trio": {
+        "w": 42,
+        "d": 0,
+        "l": 22,
+        "n": 64,
+        "winsAdded": 10,
+        "winsLost": 12,
+        "diff": -3.125,
+        "ci95": [
+          -21.875,
+          15.625
+        ],
+        "cleanN": 40,
+        "cleanDiff": 5.0,
+        "cap": 0,
+        "fallbackGames": 14
+      },
+      "second": {
+        "w": 48,
+        "d": 0,
+        "l": 16,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 10,
+        "diff": 6.25,
+        "ci95": [
+          -15.625,
+          28.125
+        ],
+        "cleanN": 39,
+        "cleanDiff": 20.513,
+        "cap": 0,
+        "fallbackGames": 15
+      },
+      "third": {
+        "w": 42,
+        "d": 0,
+        "l": 22,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 16,
+        "diff": -3.125,
+        "ci95": [
+          -28.125,
+          18.75
+        ],
+        "cleanN": 46,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 8
+      },
+      "expanded": {
+        "w": 44,
+        "d": 0,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 2,
+        "winsLost": 2,
+        "diff": 0.0,
+        "ci95": [
+          -9.375,
+          9.375
+        ],
+        "cleanN": 50,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 14
+      }
+    }
+  },
+  "C09": {
+    "target": {
+      "base": {
+        "w": 54,
+        "d": 0,
+        "l": 10,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 50,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 14
+      },
+      "alt": {
+        "w": 50,
+        "d": 0,
+        "l": 14,
+        "n": 64,
+        "winsAdded": 6,
+        "winsLost": 10,
+        "diff": -6.25,
+        "ci95": [
+          -31.25,
+          15.625
+        ],
+        "cleanN": 46,
+        "cleanDiff": -8.696,
+        "cap": 0,
+        "fallbackGames": 14
+      },
+      "trio": {
+        "w": 58,
+        "d": 0,
+        "l": 6,
+        "n": 64,
+        "winsAdded": 6,
+        "winsLost": 2,
+        "diff": 6.25,
+        "ci95": [
+          -6.25,
+          18.75
+        ],
+        "cleanN": 48,
+        "cleanDiff": 4.167,
+        "cap": 0,
+        "fallbackGames": 2
+      },
+      "second": {
+        "w": 53,
+        "d": 0,
+        "l": 11,
+        "n": 64,
+        "winsAdded": 8,
+        "winsLost": 9,
+        "diff": -1.562,
+        "ci95": [
+          -23.438,
+          18.75
+        ],
+        "cleanN": 49,
+        "cleanDiff": -4.082,
+        "cap": 0,
+        "fallbackGames": 7
+      },
+      "third": {
+        "w": 62,
+        "d": 0,
+        "l": 2,
+        "n": 64,
+        "winsAdded": 10,
+        "winsLost": 2,
+        "diff": 12.5,
+        "ci95": [
+          -3.125,
+          28.125
+        ],
+        "cleanN": 48,
+        "cleanDiff": 12.5,
+        "cap": 0,
+        "fallbackGames": 6
+      }
+    },
+    "general": {
+      "base": {
+        "w": 54,
+        "d": 0,
+        "l": 10,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 50,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 14
+      },
+      "alt": {
+        "w": 52,
+        "d": 0,
+        "l": 12,
+        "n": 64,
+        "winsAdded": 10,
+        "winsLost": 12,
+        "diff": -3.125,
+        "ci95": [
+          -25.0,
+          18.75
+        ],
+        "cleanN": 42,
+        "cleanDiff": -9.524,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "trio": {
+        "w": 56,
+        "d": 0,
+        "l": 8,
+        "n": 64,
+        "winsAdded": 10,
+        "winsLost": 8,
+        "diff": 3.125,
+        "ci95": [
+          -15.625,
+          21.875
+        ],
+        "cleanN": 44,
+        "cleanDiff": 4.545,
+        "cap": 0,
+        "fallbackGames": 6
+      },
+      "second": {
+        "w": 45,
+        "d": 0,
+        "l": 19,
+        "n": 64,
+        "winsAdded": 4,
+        "winsLost": 13,
+        "diff": -14.062,
+        "ci95": [
+          -31.25,
+          3.125
+        ],
+        "cleanN": 40,
+        "cleanDiff": -17.5,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "third": {
+        "w": 54,
+        "d": 0,
+        "l": 10,
+        "n": 64,
+        "winsAdded": 8,
+        "winsLost": 8,
+        "diff": 0.0,
+        "ci95": [
+          -15.625,
+          18.75
+        ],
+        "cleanN": 41,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 15
+      },
+      "expanded": {
+        "w": 52,
+        "d": 0,
+        "l": 12,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 2,
+        "diff": -3.125,
+        "ci95": [
+          -9.375,
+          0.0
+        ],
+        "cleanN": 46,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 18
+      }
+    }
+  },
+  "C10": {
+    "target": {
+      "base": {
+        "w": 37,
+        "d": 0,
+        "l": 27,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 54,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 10
+      },
+      "alt": {
+        "w": 50,
+        "d": 0,
+        "l": 14,
+        "n": 64,
+        "winsAdded": 15,
+        "winsLost": 2,
+        "diff": 20.312,
+        "ci95": [
+          3.125,
+          35.938
+        ],
+        "cleanN": 48,
+        "cleanDiff": 18.75,
+        "cap": 0,
+        "fallbackGames": 8
+      },
+      "trio": {
+        "w": 39,
+        "d": 0,
+        "l": 25,
+        "n": 64,
+        "winsAdded": 15,
+        "winsLost": 13,
+        "diff": 3.125,
+        "ci95": [
+          -31.25,
+          32.812
+        ],
+        "cleanN": 48,
+        "cleanDiff": 2.083,
+        "cap": 0,
+        "fallbackGames": 10
+      },
+      "second": {
+        "w": 52,
+        "d": 0,
+        "l": 12,
+        "n": 64,
+        "winsAdded": 19,
+        "winsLost": 4,
+        "diff": 23.438,
+        "ci95": [
+          7.812,
+          39.062
+        ],
+        "cleanN": 50,
+        "cleanDiff": 6.0,
+        "cap": 0,
+        "fallbackGames": 4
+      },
+      "third": {
+        "w": 54,
+        "d": 0,
+        "l": 10,
+        "n": 64,
+        "winsAdded": 21,
+        "winsLost": 4,
+        "diff": 26.562,
+        "ci95": [
+          6.25,
+          43.75
+        ],
+        "cleanN": 50,
+        "cleanDiff": 18.0,
+        "cap": 0,
+        "fallbackGames": 6
+      }
+    },
+    "general": {
+      "base": {
+        "w": 50,
+        "d": 0,
+        "l": 14,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 52,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "alt": {
+        "w": 40,
+        "d": 0,
+        "l": 24,
+        "n": 64,
+        "winsAdded": 10,
+        "winsLost": 20,
+        "diff": -15.625,
+        "ci95": [
+          -37.5,
+          6.25
+        ],
+        "cleanN": 46,
+        "cleanDiff": 8.696,
+        "cap": 0,
+        "fallbackGames": 8
+      },
+      "trio": {
+        "w": 49,
+        "d": 0,
+        "l": 15,
+        "n": 64,
+        "winsAdded": 10,
+        "winsLost": 11,
+        "diff": -1.562,
+        "ci95": [
+          -21.875,
+          18.75
+        ],
+        "cleanN": 50,
+        "cleanDiff": 2.0,
+        "cap": 0,
+        "fallbackGames": 14
+      },
+      "second": {
+        "w": 50,
+        "d": 0,
+        "l": 14,
+        "n": 64,
+        "winsAdded": 8,
+        "winsLost": 8,
+        "diff": 0.0,
+        "ci95": [
+          -18.75,
+          18.75
+        ],
+        "cleanN": 48,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "third": {
+        "w": 50,
+        "d": 0,
+        "l": 14,
+        "n": 64,
+        "winsAdded": 10,
+        "winsLost": 10,
+        "diff": 0.0,
+        "ci95": [
+          -18.75,
+          18.75
+        ],
+        "cleanN": 42,
+        "cleanDiff": -4.762,
+        "cap": 0,
+        "fallbackGames": 16
+      },
+      "expanded": {
+        "w": 50,
+        "d": 0,
+        "l": 14,
+        "n": 64,
+        "winsAdded": 2,
+        "winsLost": 2,
+        "diff": 0.0,
+        "ci95": [
+          -9.375,
+          9.375
+        ],
+        "cleanN": 52,
+        "cleanDiff": 3.846,
+        "cap": 0,
+        "fallbackGames": 10
+      }
+    }
+  },
+  "C11": {
+    "target": {
+      "base": {
+        "w": 58,
+        "d": 0,
+        "l": 6,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 62,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 2
+      },
+      "alt": {
+        "w": 37,
+        "d": 0,
+        "l": 27,
+        "n": 64,
+        "winsAdded": 2,
+        "winsLost": 23,
+        "diff": -32.812,
+        "ci95": [
+          -54.688,
+          -9.375
+        ],
+        "cleanN": 56,
+        "cleanDiff": -37.5,
+        "cap": 0,
+        "fallbackGames": 6
+      },
+      "trio": {
+        "w": 52,
+        "d": 0,
+        "l": 12,
+        "n": 64,
+        "winsAdded": 6,
+        "winsLost": 12,
+        "diff": -9.375,
+        "ci95": [
+          -21.875,
+          6.25
+        ],
+        "cleanN": 52,
+        "cleanDiff": -11.538,
+        "cap": 0,
+        "fallbackGames": 10
+      },
+      "second": {
+        "w": 46,
+        "d": 0,
+        "l": 18,
+        "n": 64,
+        "winsAdded": 4,
+        "winsLost": 16,
+        "diff": -18.75,
+        "ci95": [
+          -34.375,
+          -6.25
+        ],
+        "cleanN": 56,
+        "cleanDiff": -21.429,
+        "cap": 0,
+        "fallbackGames": 6
+      },
+      "third": {
+        "w": 49,
+        "d": 0,
+        "l": 15,
+        "n": 64,
+        "winsAdded": 4,
+        "winsLost": 13,
+        "diff": -14.062,
+        "ci95": [
+          -34.375,
+          3.125
+        ],
+        "cleanN": 58,
+        "cleanDiff": -18.966,
+        "cap": 0,
+        "fallbackGames": 4
+      }
+    },
+    "general": {
+      "base": {
+        "w": 45,
+        "d": 0,
+        "l": 19,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 60,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 4
+      },
+      "alt": {
+        "w": 36,
+        "d": 0,
+        "l": 28,
+        "n": 64,
+        "winsAdded": 6,
+        "winsLost": 15,
+        "diff": -14.062,
+        "ci95": [
+          -32.812,
+          4.688
+        ],
+        "cleanN": 51,
+        "cleanDiff": -19.608,
+        "cap": 0,
+        "fallbackGames": 9
+      },
+      "trio": {
+        "w": 43,
+        "d": 0,
+        "l": 21,
+        "n": 64,
+        "winsAdded": 10,
+        "winsLost": 12,
+        "diff": -3.125,
+        "ci95": [
+          -21.875,
+          17.188
+        ],
+        "cleanN": 52,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 10
+      },
+      "second": {
+        "w": 35,
+        "d": 0,
+        "l": 29,
+        "n": 64,
+        "winsAdded": 5,
+        "winsLost": 15,
+        "diff": -15.625,
+        "ci95": [
+          -34.375,
+          3.125
+        ],
+        "cleanN": 50,
+        "cleanDiff": -16.0,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "third": {
+        "w": 44,
+        "d": 0,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 12,
+        "winsLost": 13,
+        "diff": -1.562,
+        "ci95": [
+          -21.875,
+          20.312
+        ],
+        "cleanN": 49,
+        "cleanDiff": -2.041,
+        "cap": 0,
+        "fallbackGames": 11
+      },
+      "expanded": {
+        "w": 45,
+        "d": 0,
+        "l": 19,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 60,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 4
+      }
+    }
+  },
+  "C12": {
+    "target": {
+      "base": {
+        "w": 44,
+        "d": 0,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 62,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 2
+      },
+      "alt": {
+        "w": 42,
+        "d": 0,
+        "l": 22,
+        "n": 64,
+        "winsAdded": 12,
+        "winsLost": 14,
+        "diff": -3.125,
+        "ci95": [
+          -34.375,
+          31.25
+        ],
+        "cleanN": 56,
+        "cleanDiff": -3.571,
+        "cap": 0,
+        "fallbackGames": 6
+      },
+      "trio": {
+        "w": 42,
+        "d": 0,
+        "l": 22,
+        "n": 64,
+        "winsAdded": 10,
+        "winsLost": 12,
+        "diff": -3.125,
+        "ci95": [
+          -28.125,
+          25.0
+        ],
+        "cleanN": 58,
+        "cleanDiff": -3.448,
+        "cap": 0,
+        "fallbackGames": 4
+      },
+      "second": {
+        "w": 54,
+        "d": 0,
+        "l": 10,
+        "n": 64,
+        "winsAdded": 12,
+        "winsLost": 2,
+        "diff": 15.625,
+        "ci95": [
+          0.0,
+          40.625
+        ],
+        "cleanN": 54,
+        "cleanDiff": 14.815,
+        "cap": 0,
+        "fallbackGames": 8
+      },
+      "third": {
+        "w": 36,
+        "d": 0,
+        "l": 28,
+        "n": 64,
+        "winsAdded": 8,
+        "winsLost": 16,
+        "diff": -12.5,
+        "ci95": [
+          -40.625,
+          18.75
+        ],
+        "cleanN": 54,
+        "cleanDiff": -18.519,
+        "cap": 0,
+        "fallbackGames": 8
+      }
+    },
+    "general": {
+      "base": {
+        "w": 42,
+        "d": 0,
+        "l": 22,
+        "n": 64,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 54,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 10
+      },
+      "alt": {
+        "w": 42,
+        "d": 0,
+        "l": 22,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 14,
+        "diff": 0.0,
+        "ci95": [
+          -21.875,
+          21.875
+        ],
+        "cleanN": 50,
+        "cleanDiff": -4.0,
+        "cap": 0,
+        "fallbackGames": 12
+      },
+      "trio": {
+        "w": 52,
+        "d": 0,
+        "l": 12,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 4,
+        "diff": 15.625,
+        "ci95": [
+          -3.125,
+          34.375
+        ],
+        "cleanN": 42,
+        "cleanDiff": 9.524,
+        "cap": 0,
+        "fallbackGames": 18
+      },
+      "second": {
+        "w": 46,
+        "d": 0,
+        "l": 18,
+        "n": 64,
+        "winsAdded": 12,
+        "winsLost": 8,
+        "diff": 6.25,
+        "ci95": [
+          -12.5,
+          25.0
+        ],
+        "cleanN": 44,
+        "cleanDiff": 4.545,
+        "cap": 0,
+        "fallbackGames": 16
+      },
+      "third": {
+        "w": 52,
+        "d": 0,
+        "l": 12,
+        "n": 64,
+        "winsAdded": 14,
+        "winsLost": 4,
+        "diff": 15.625,
+        "ci95": [
+          -3.125,
+          34.375
+        ],
+        "cleanN": 42,
+        "cleanDiff": 19.048,
+        "cap": 0,
+        "fallbackGames": 16
+      },
+      "expanded": {
+        "w": 44,
+        "d": 0,
+        "l": 20,
+        "n": 64,
+        "winsAdded": 2,
+        "winsLost": 0,
+        "diff": 3.125,
+        "ci95": [
+          0.0,
+          9.375
+        ],
+        "cleanN": 54,
+        "cleanDiff": 0.0,
+        "cap": 0,
+        "fallbackGames": 8
+      }
+    }
+  },
+  "all": {
+    "target": {
+      "base": {
+        "w": 543,
+        "d": 3,
+        "l": 222,
+        "n": 768,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 629,
+        "cleanDiff": 0.0,
+        "cap": 3,
+        "fallbackGames": 136
+      },
+      "alt": {
+        "w": 531,
+        "d": 0,
+        "l": 237,
+        "n": 768,
+        "winsAdded": 101,
+        "winsLost": 113,
+        "diff": -1.562,
+        "ci95": [
+          -7.422,
+          4.167
+        ],
+        "cleanN": 560,
+        "cleanDiff": -4.464,
+        "cap": 0,
+        "fallbackGames": 117
+      },
+      "trio": {
+        "w": 541,
+        "d": 0,
+        "l": 227,
+        "n": 768,
+        "winsAdded": 122,
+        "winsLost": 124,
+        "diff": -0.26,
+        "ci95": [
+          -6.771,
+          6.38
+        ],
+        "cleanN": 554,
+        "cleanDiff": -2.347,
+        "cap": 0,
+        "fallbackGames": 97
+      },
+      "second": {
+        "w": 578,
+        "d": 0,
+        "l": 190,
+        "n": 768,
+        "winsAdded": 147,
+        "winsLost": 112,
+        "diff": 4.557,
+        "ci95": [
+          -1.693,
+          10.677
+        ],
+        "cleanN": 565,
+        "cleanDiff": 1.593,
+        "cap": 0,
+        "fallbackGames": 88
+      },
+      "third": {
+        "w": 525,
+        "d": 0,
+        "l": 243,
+        "n": 768,
+        "winsAdded": 131,
+        "winsLost": 149,
+        "diff": -2.344,
+        "ci95": [
+          -9.375,
+          4.557
+        ],
+        "cleanN": 554,
+        "cleanDiff": -7.942,
+        "cap": 0,
+        "fallbackGames": 108
+      }
+    },
+    "general": {
+      "base": {
+        "w": 553,
+        "d": 2,
+        "l": 213,
+        "n": 768,
+        "winsAdded": 0,
+        "winsLost": 0,
+        "diff": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "cleanN": 655,
+        "cleanDiff": 0.0,
+        "cap": 2,
+        "fallbackGames": 111
+      },
+      "alt": {
+        "w": 512,
+        "d": 2,
+        "l": 254,
+        "n": 768,
+        "winsAdded": 106,
+        "winsLost": 147,
+        "diff": -5.339,
+        "ci95": [
+          -11.068,
+          0.911
+        ],
+        "cleanN": 582,
+        "cleanDiff": -4.811,
+        "cap": 2,
+        "fallbackGames": 111
+      },
+      "trio": {
+        "w": 552,
+        "d": 4,
+        "l": 212,
+        "n": 768,
+        "winsAdded": 126,
+        "winsLost": 127,
+        "diff": -0.13,
+        "ci95": [
+          -5.339,
+          4.948
+        ],
+        "cleanN": 563,
+        "cleanDiff": 3.375,
+        "cap": 4,
+        "fallbackGames": 137
+      },
+      "second": {
+        "w": 560,
+        "d": 2,
+        "l": 206,
+        "n": 768,
+        "winsAdded": 129,
+        "winsLost": 122,
+        "diff": 0.911,
+        "ci95": [
+          -3.255,
+          5.078
+        ],
+        "cleanN": 566,
+        "cleanDiff": 1.06,
+        "cap": 2,
+        "fallbackGames": 130
+      },
+      "third": {
+        "w": 583,
+        "d": 0,
+        "l": 185,
+        "n": 768,
+        "winsAdded": 149,
+        "winsLost": 119,
+        "diff": 3.906,
+        "ci95": [
+          -1.562,
+          9.375
+        ],
+        "cleanN": 571,
+        "cleanDiff": 3.853,
+        "cap": 0,
+        "fallbackGames": 116
+      },
+      "expanded": {
+        "w": 549,
+        "d": 2,
+        "l": 217,
+        "n": 768,
+        "winsAdded": 12,
+        "winsLost": 16,
+        "diff": -0.521,
+        "ci95": [
+          -2.344,
+          1.302
+        ],
+        "cleanN": 643,
+        "cleanDiff": -0.622,
+        "cap": 2,
+        "fallbackGames": 119
+      }
+    }
+  }
+}

@@ -49,9 +49,7 @@ window.ForecastPanel = (() => {
         .join('')}</div>`;
   }
   function replaceExample(preview) {
-    return (
-      S.source === '예시' && preview.length === 6 && !preview.some((n) => dex(n) === dex(S.foe.species))
-    );
+    return S.source === '예시' && preview.length === 6 && !preview.some((n) => dex(n) === dex(S.foe.species));
   }
   function mismatch(preview, seen) {
     const known = names([replaceExample(preview) ? '' : S.foe.species, ...Object.keys(seen)]);
@@ -75,8 +73,7 @@ window.ForecastPanel = (() => {
           .join('');
         body += `<div class="fc-target"><span>직접 교체한다면</span><b>${h(pn(top.species))} ${percent(top.prob)}</b></div>
         ${more ? `<details><summary>나머지 교체 후보</summary><div class="fc-more">${more}</div></details>` : ''}`;
-      } else if (!f.targets.length)
-        body += '<small>출전 기록상 교체할 수 있는 포켓몬이 없습니다.</small>';
+      } else if (!f.targets.length) body += '<small>출전 기록상 교체할 수 있는 포켓몬이 없습니다.</small>';
       if (f.enabled && f.changed)
         body += `<p class="fc-change">추천 변경 · ${h(f.before)} → ${h(result.actions[0].title)}</p>`;
     } else {
@@ -90,7 +87,7 @@ window.ForecastPanel = (() => {
     return `<section class="card fc-card">
       <div class="row"><h2>상대 행동 예측</h2>${badge(status, f?.enabled ? 'green' : '')}</div>
       ${body}
-      ${btn('fcOpen', icon('party', 16) + ' 상대 파티 · 설정 <span>' + S.preview.length + '/6</span>' + icon('arrow', 14), 'fc-open')}
+      ${btn('fcOpen', icon('party', 16) + ' 상대 파티 · 선출 추천 <span>' + S.preview.length + '/6</span>' + icon('arrow', 14), 'fc-open')}
     </section>`;
   }
 
@@ -138,6 +135,8 @@ window.ForecastPanel = (() => {
       </div>
       <div class="row"><h3>선출 화면의 상대 · ${preview.length}/6</h3>${preview.length ? btn('fcClear', '비우기', 'plain') : ''}</div>
       <div class="pair fc-grid">${namesGrid}</div>
+      <button class="wide trio-start" data-a="trioOpen" ${preview.length === 6 && S.team.length >= 3 ? '' : 'disabled'}>${icon('party', 17)} 선봉과 후속 2마리 추천</button>
+      <small>${S.team.length < 3 ? '내 파티에 3마리 이상 등록하세요.' : preview.length < 6 ? '상대 6마리를 입력하면 새 대전 선출을 비교합니다.' : '추천을 확인한 뒤 새 대전을 시작할 수 있습니다. 기존 출전 기록은 추천에 쓰지 않습니다.'}</small>
       ${canFill ? btn('fcFill', '출전한 상대 채우기', 'plain') : ''}
       <div class="row"><h3>출전 기록</h3>${known.length < 3 ? btn('fcSeenPick', icon('plus', 15) + ' 이전 상대 추가', 'plain', bench.length) : ''}</div>
       ${current ? `<div class="row fc-current"><span>${h(pn(current))} · ${pct(S.foe.hpPercent)}</span>${badge(S.source === '예시' ? '예시' : '출전 중', 'violet')}</div>` : ''}
@@ -219,6 +218,7 @@ window.ForecastPanel = (() => {
     compact,
     commands: {
       fcOpen: open,
+      trioOpen: () => TrioPanel.open(draft.preview, draft.enabled, editor),
       fcPick: (i) => selectSpecies(+i, false),
       fcSeenPick: (i) => selectSpecies(+i, true),
       fcFaint: (i) => {

@@ -1,8 +1,19 @@
-# 턴코치 랩 1.4.1
+# 턴코치 랩 1.5.0
 
 한국어 포켓몬 챔피언스 싱글배틀 연습과 복기용 Android 앱입니다. 내 파티를 등록해 두면 화면에 보이는 이름과 HP 바를 읽고, 현재 기술과 교체 후보를 비교합니다. 게임 조작은 플레이어가 직접 합니다.
 
-**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.4.1.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.4.1-source.zip)
+**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.5.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.5.0-source.zip)
+
+## 1.5.0 · 상대 6마리별 선출 추천과 262팀 기기 학습
+
+[변경 사항과 사용법](docs/TurnCoach-1.5.0-KO.md) · [12팀 선출별 승률 CSV](exploration/results/TurnCoach-1.5.0-Lineups.csv) · [확장 정책 JSON](exploration/results/TurnCoach-MD-Expanded-v1.json) · [모의대전 기록과 재현](exploration/README.md) · [APK 체크섬](dist/TurnCoach-1.5.0.apk.sha256)
+
+1. **내 파티 → 상대 6마리 입력 · 선출 추천**에서 여섯 종을 입력한다. 내 파티가 6마리이면 최대 60개 선출을 비교한다. 선봉·후속별 선택 이유와 상대별 대응을 살펴보고 세 조합 중 하나를 확인한 뒤 적용한다.
+2. **내 파티 → 추천 파티 보기**에서 기본과 가이드 대체 선출을 조건별 8팀, 일반 32팀을 상대로 각각 64전씩 비교한 성적을 확인한다. 12팀 중 6팀에서 조건별 대체 승수가 더 높았다. 자동 추천은 입력 세트로 별도 계산하며 1순위의 일관된 승률 우위는 확인되지 않았다.
+3. **학습 기록 → 기기에서 학습**은 기존 22팀에 새 240팀을 포함한다. 확장 자가대전 한 회차를 131경기로 설정하면 262팀이 한 번씩 출전한다. 확장 옵션을 끄면 이전 22팀으로 학습한다. 평가 128팀은 제외했다.
+4. **학습 기록 → 확장 모델 비교**에서 240팀 자가대전으로 출력층을 추가 학습한 MC48을 선택할 수 있다. 일반 768전에서 기존 553승, 확장 549승으로 개선을 확인하지 못했다. 사용자 모델을 자동으로 교체하지 않는다.
+
+턴코치 랩 1.4.1과 동일한 패키지와 서명이다. 기존 앱을 삭제하지 않고 업데이트한다. 모든 모의대전 수치는 M-D 가상 환경에서 얻은 결과다.
 
 ## 1.4.1 · 추천 파티 해설
 
@@ -10,7 +21,7 @@
 
 - **내 파티 → 추천 파티 보기**에서 팀별 한 줄 전략을 비교하고, 파티를 눌러 기본 선출과 운용 방법, 상대별 대체 선출, 주의할 점을 확인합니다.
 - **여섯 마리의 역할**에서 기술·도구·특성을 활용하는 방법을 확인합니다. 이미 사용 중인 추천 파티는 **내 파티 → 파티 해설**로 바로 엽니다.
-- 해설은 원본 12팀 기준입니다. 수정한 파티와 진행 중인 대전은 보존됩니다. 대체 선출은 별도 승률을 측정하지 않은 운용 제안입니다.
+- 해설은 원본 12팀 기준입니다. 수정한 파티와 진행 중인 대전은 보존됩니다. 1.4.1 당시 전략으로 제안했던 대체 선출은 1.5.0에서 별도로 시험했습니다.
 - 턴코치 랩 1.4.0과 동일한 패키지와 서명을 사용해 삭제하지 않고 업데이트할 수 있습니다.
 
 ## 1.4.0 · 기기 학습과 한카리아스 아이콘
@@ -90,6 +101,11 @@ Linux x86-64에서 JDK 17 이상과 Python 3.10 이상을 사용합니다. 빌�
 python3 -m unittest discover -s rl
 python3 tests/test_transfer.py
 node tests/squad_guides.cjs
+node tests/trio.cjs
+node tests/wide-pool.cjs
+python3 exploration/report.py --check
+node exploration/export.cjs --check
+node tests/trio_replay.cjs
 node tests/device-fit.cjs
 node tests/device-calibration.cjs
 node tests/check_mobile_sim.cjs
@@ -101,14 +117,14 @@ python3 tools/check-catalog.py
 node anticipation/check.cjs
 node anticipation/check-partial.cjs
 python3 -m unittest anticipation.test_analysis selfplay.test_analysis
-python3 build_android.py --output local-build/TurnCoach-1.4.1.apk
+python3 build_android.py --output local-build/TurnCoach-1.5.0.apk
 ```
 
-추천 파티 화면은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.4.1.apk python3 tests/squad_guides_ui.py`로 확인합니다. `web/squad-guides.js`에 있는 설명과 원본 팀의 순서를 맞춘 뒤 `node tools/party-notes.cjs`로 가이드를 다시 생성할 수 있습니다.
+상대별 추천 화면은 `QA_APK=local-build/TurnCoach-1.5.0.apk python3 tests/trio_ui.py`로 검증합니다. 추천 파티 화면은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.5.0.apk python3 tests/squad_guides_ui.py`로 확인합니다. `web/squad-guides.js`에 있는 설명과 원본 팀의 순서를 맞춘 뒤 `node tools/party-notes.cjs`로 가이드를 다시 생성할 수 있습니다.
 
-기기 학습은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.4.1.apk python3 tests/device_ui.py`로 시험합니다. 같은 환경 변수와 `python3 tests/device_trial.py`를 사용하면 시드 20261225의 60경기를 재현합니다.
+기기 학습은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.5.0.apk python3 tests/device_ui.py`로 시험합니다. 같은 환경 변수와 `python3 tests/device_trial.py`를 사용하면 시드 20261225의 확장 60경기를 재현합니다. 기존 22팀은 `QA_LEGACY=1`도 지정합니다.
 
-선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`, `python3 tests/forecast_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.4.1.apk.sha256`에서 확인할 수 있습니다.
+선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`, `python3 tests/forecast_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.5.0.apk.sha256`에서 확인할 수 있습니다.
 
 최초 로컬 빌드는 프로젝트의 `private-signing`에 별도의 서명키를 만듭니다. 이 폴더는 비공개로 두세요. 직접 만든 키로 서명한 파일은 공개 APK와 서명이 달라 덮어쓸 수 없습니다. 서명키와 테스트에 사용한 게임 캡처는 배포본에 포함하지 않습니다.
 

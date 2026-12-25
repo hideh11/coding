@@ -1,0 +1,16 @@
+{
+  "games": 1440,
+  "trainGames": 936,
+  "validGames": 233,
+  "skippedGames": 271,
+  "trainRows": 21582,
+  "validRows": 5461,
+  "feedbackRows": 0,
+  "samples": 21582,
+  "baseRMSE": 0.62452263507698,
+  "rmse": 0.6222417028604904,
+  "smallSample": false,
+  "trainParties": 240,
+  "allParties": 240,
+  "pairs": 1440
+}

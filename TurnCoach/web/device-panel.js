@@ -3,8 +3,12 @@
 'use strict';
 window.DevicePanel = (() => {
   const key = 'turncoach.device.1';
-  const sources = { pool: '내장 파티 자가대전', party: '내 파티 모의대전', feedback: '행동 평가만 갱신' };
-  const config = { source: 'pool', games: 30, rated: false };
+  const sources = {
+    pool: '내장 파티 자가대전',
+    party: '내 파티 모의대전',
+    feedback: '행동 평가만 갱신',
+  };
+  const config = { source: 'pool', games: 30, rated: false, wide: true };
   let saved = null,
     worker = null,
     job = null,
@@ -14,6 +18,7 @@ window.DevicePanel = (() => {
   const validSpec = (j) =>
     j &&
     Object.prototype.hasOwnProperty.call(sources, j.source) &&
+    (j.wide === undefined || typeof j.wide === 'boolean') &&
     Number.isSafeInteger(j.seed) &&
     Number.isInteger(j.total) &&
     j.total >= 0 &&
@@ -23,7 +28,9 @@ window.DevicePanel = (() => {
     (j.source === 'feedback' ? j.done === 0 && j.total === 0 : j.done < j.total) &&
     Array.isArray(j.feedback) &&
     j.feedback.length <= 50 &&
-    (j.source === 'party' ? Array.isArray(j.party) && j.party.length === 6 : j.party === null);
+    (j.source === 'party'
+      ? Array.isArray(j.party) && [3, 6].includes(j.party.length)
+      : j.party === null);
   function restore() {
     if (location.search.includes('live')) return;
     try {
@@ -52,6 +59,7 @@ window.DevicePanel = (() => {
           source: d.resume.source,
           games: d.resume.total,
           rated: d.resume.feedback.length > 0,
+          wide: d.resume.wide === true,
         });
       saved = d;
     } catch {
@@ -106,7 +114,9 @@ window.DevicePanel = (() => {
         if (!r.resume || pausing) {
           stop();
           if (!r.resume)
-            tip(r.policy ? '학습 완료 · 결과를 비교한 뒤 적용하세요.' : '유효한 경기 없이 종료했습니다.');
+            tip(
+              r.policy ? '학습 완료 · 결과를 비교한 뒤 적용하세요.' : '유효한 경기 없이 종료했습니다.',
+            );
           refresh();
           return;
         }
@@ -115,7 +125,12 @@ window.DevicePanel = (() => {
         if (p) p.outerHTML = progress(job);
         w.postMessage({ type: 'step' });
       };
-      w.postMessage({ type: 'init', spec, state: saved?.state || null, cal: saved?.calibration || null });
+      w.postMessage({
+        type: 'init',
+        spec,
+        state: saved?.state || null,
+        cal: saved?.calibration || null,
+      });
       refresh();
     } catch {
       fail('이 환경에서 학습을 시작할 수 없습니다. 설치한 앱에서 시도해 주세요.');
@@ -128,7 +143,9 @@ window.DevicePanel = (() => {
     const total = only ? 0 : Number(el('dlGames').value);
     if (!only && (!Number.isInteger(total) || total < 1 || total > 2000))
       return tip('경기 수는 1~2,000 사이의 정수로 입력하세요.');
-    if (source === 'party' && S.team.length !== 6) return tip('내 파티에 여섯 마리를 먼저 등록하세요.');
+    if (source === 'party' && ![3, 6].includes(S.team.length))
+      return tip('내 파티에 3마리 또는 6마리를 등록하세요.');
+    const wide = !only && el('dlWide').checked;
     const rated = el('dlUseFeedback').checked;
     const feedback = only || rated ? PolicyPanel.feedback() : [];
     if (only && !feedback.length) return tip('대전 분석에서 행동을 기록하고 먼저 평가하세요.');
@@ -145,7 +162,7 @@ window.DevicePanel = (() => {
         : null;
     Object.assign(config, { source, games: total || config.games, rated });
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-    run({ source, total, done: 0, seed, feedback, party });
+    run({ source, total, done: 0, seed, feedback, party, wide });
   }
   function pause() {
     if (worker && !pausing) {
@@ -167,23 +184,38 @@ window.DevicePanel = (() => {
       config.source = t.value;
       refresh();
     }
+    if (t.id === 'dlWide') {
+      config.wide = t.checked;
+      el('dlScope').textContent = scope(config.source, config.wide);
+    }
     if (t.id === 'dlUseFeedback') config.rated = t.checked;
     if (t.id === 'dlGames' && t.value) config.games = Number(t.value);
   });
+  function scope(source, wide) {
+    if (source === 'party')
+      return (
+        (wide ? '확장 262팀' : '기본 22팀') +
+        '에서 상대를 뽑습니다. 내 파티 3마리는 등록 순서대로, 6마리는 자동 선출로 출전합니다.'
+      );
+    return wide
+      ? '기본 22팀과 추가 240팀을 섞습니다. 131경기마다 262팀이 한 번씩 출전합니다.'
+      : '기본 22팀에서 서로 다른 두 팀을 뽑아 싱글 3대3을 진행합니다.';
+  }
   function progress(j) {
     const pct = j.total ? Math.floor((j.done * 100) / j.total) : 0;
     return `<div id="dlProgress"><div class="row"><b>${h(sources[j.source])}</b>
       <strong>${j.total ? j.done + ' / ' + j.total + '경기' : '계산 중'}</strong></div>
+      ${j.source === 'feedback' ? '' : '<small>' + (j.wide === true ? '확장 262팀' : '기본 22팀') + ' · 싱글 3대3</small>'}
       <div class="dl-track"><div style="width:${pct}%"></div></div>
       <small>${pausing ? '현재 경기를 마치는 중입니다.' : worker ? '경기마다 저장합니다. 앱을 화면에 열어 두세요.' : '시작할 때의 파티와 평가를 사용해 이어서 학습합니다.'}</small></div>`;
   }
   function inputForm(n) {
-    const only = config.source === 'feedback',
-      party = config.source === 'party';
+    const only = config.source === 'feedback';
     return `<div class="dl-inputs ${only ? 'dl-only' : ''}">
       ${label('학습 방식', select('dlSource', sources, config.source))}
       <label ${only ? 'hidden' : ''}><span>경기 수</span><input type="number" inputmode="numeric" id="dlGames" step="1" min="1" max="2000" value="${config.games}"></label></div>
-      <small>${only ? '최근 행동 중 평가한 ' + n + '건을 반영합니다. 누적 대전 통계는 유지합니다.' : party ? '내 여섯 마리 중 세 마리를 자동 선출합니다. 현재 HP와 선출은 바뀌지 않습니다.' : '내장 22팀에서 두 팀을 뽑아 싱글 3대3을 진행합니다.'}</small>
+      <div ${only ? 'hidden' : ''}>${toggle('dlWide', '확장 파티 사용 · 262팀', config.wide)}</div>
+      <small id="dlScope">${only ? '최근 행동 중 평가한 ' + n + '건을 반영합니다. 누적 대전 통계는 유지합니다.' : scope(config.source, config.wide)}</small>
       <div ${only ? 'hidden' : ''}>${toggle('dlUseFeedback', '최근 행동 평가도 반영 · ' + n + '건', config.rated)}</div>
       ${btn('dlStart', only ? '평가 반영하기' : saved?.report.games ? '추가 학습 시작' : '학습 시작', 'primary wide')}
       <small class="dl-note">${only ? '이전에 반영한 평가는 새 목록으로 대체합니다.' : '한 번에 1~2,000경기 · 화면을 벗어나면 일시 정지합니다.'}</small>`;
@@ -203,6 +235,7 @@ window.DevicePanel = (() => {
       ['제외 경기', r.skippedGames],
     ];
     return `<div class="dl-report"><div class="row"><h3>누적 학습 결과</h3>${badge('총 ' + r.games + '경기', 'violet')}</div>
+       ${saved.source === 'feedback' ? '' : '<small>최근 학습 · ' + (saved.wide === true ? '확장 262팀' : '기본 22팀') + ' · ' + h(String(saved.lastGames)) + '경기</small>'}
        <div class="dl-stats">${stats.map(([s, n]) => `<div><span>${s}</span><b>${h(String(n))}</b></div>`).join('')}</div>
        <p>훈련 행동 ${r.trainRows.toLocaleString('ko-KR')}건 · 평가 ${h(String(r.feedbackRows))}건</p>
        ${

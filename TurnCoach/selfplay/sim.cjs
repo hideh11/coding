@@ -302,7 +302,9 @@ function simulate(config) {
     send: () => {},
   });
   const pp = (team, other, tag, mode, myStyle, model, strength) => ({
-    pick: preview(team, other, random(salt + tag), mode),
+    // An explicit three-slot order is used for matched lineup experiments.
+    pick: typeof mode === 'string' && /^[1-6]{3}$/.test(mode) && new Set(mode).size === 3
+      ? mode : preview(team, other, random(salt + tag), mode),
     opts: { name: tag, team: team.sets.map(toSet) },
     rng: random(salt + 'choice' + tag),
     model,

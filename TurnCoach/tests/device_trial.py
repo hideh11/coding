@@ -1,4 +1,4 @@
-"""Reproduce the 60-game, no-feedback example on the packaged app's Web Worker."""
+"""Run 60 games on the bundled Worker. QA_LEGACY=1 selects the previous 22-team schedule."""
 import json
 import os
 from pathlib import Path
@@ -11,7 +11,8 @@ from device_ui import URL, DEVICE, TYPES, ROOT, check_report
 
 
 def run(browser):
-    apk = Path(os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.4.0.apk'))
+    apk = Path(os.environ['QA_APK']) if os.environ.get('QA_APK') else max(
+        (ROOT / 'dist').glob('TurnCoach-*.apk'), key=lambda path: path.stat().st_mtime)
     context = browser.new_context(viewport={'width': 390, 'height': 1080}, is_mobile=True, has_touch=True)
     page = context.new_page()
     errors = []
@@ -31,6 +32,10 @@ def run(browser):
     page.goto(URL)
     page.locator('button[data-a="nav"][data-i="3"]').click()
     page.evaluate('()=>{crypto.getRandomValues=a=>a.fill(20261225)}')
+    assert page.is_checked('#dlWide')
+    wide = os.environ.get('QA_LEGACY') != '1'
+    if not wide:
+        page.uncheck('#dlWide')
     page.fill('#dlGames', '60')
     assert not page.is_checked('#dlUseFeedback')
     page.locator('[data-a="dlStart"]').click()
@@ -41,6 +46,7 @@ def run(browser):
     assert not page.locator('#devicePanel [role=alert]').count(), page.inner_text('#devicePanel')
     d = page.evaluate('k=>JSON.parse(localStorage.getItem(k))', DEVICE)
     check_report(d, 60, 0)
+    assert d['wide'] is wide
     print(json.dumps([d['report'], d['calibration']['report']], indent=2))
     if os.environ.get('QA_DIR'):
         folder = Path(os.environ['QA_DIR'])

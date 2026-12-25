@@ -130,6 +130,30 @@ window.SquadPanel = (() => {
     if (returning) el('veil').querySelector('.sheetBody').scrollTop = listOffset;
   }
 
+  function comparison(row) {
+    const entry = window.PICK_RESULTS?.[row.id];
+    if (!entry || entry.main !== String(row.pick)) return '';
+    const [lead, b, c] = [...entry.alt].map((i) => h(pn(row.sets[i - 1].species)));
+    const line = (group, label) => {
+      const { base, alt, n } = entry[group];
+      const change = ((alt - base) * 100) / n;
+      const cell = (name, w) =>
+        `<div><small>${name}</small><b>${((w * 100) / n).toFixed(1)}%</b><small>${w}/${n}</small></div>`;
+      return `<div class="pick-row"><strong>${label}</strong>
+        <div>${cell('기본', base)}${cell('대체', alt)}<div><small>차이</small><b class="${change > 0 ? 'gain' : change < 0 ? 'loss' : ''}">${change > 0 ? '+' : ''}${change.toFixed(1)}%p</b></div></div></div>`;
+    };
+    return `<section class="pick-results">
+      <h3>선출별 모의 승률 · 승수/경기 수</h3>
+      <p>대체 선봉 <b>${lead}</b> · 후속 ${b}, ${c}</p>
+      ${line('target', h(entry.condition) + ' · 8팀')}
+      ${line('general', '일반 상대 · 32팀')}
+      <small>${entry.target.alt < entry.target.base ? '조건에 맞는 8팀과의 대전에서는 기본 선출이 더 많이 이겼습니다.' : entry.target.alt > entry.target.base ? '조건에 맞는 8팀과의 대전에서는 대체 선출이 더 많이 이겼습니다.' : '위 조건에서는 두 선출의 승수가 같습니다.'} 소수의 상대와 반복한 결과입니다.</small>
+      <details><summary>비교 조건과 한계</summary>
+      <p>원본 파티로 같은 상대 선출과 시드에서 양 진영을 바꿨습니다. 조건별 상대는 팀당 4개 시드, 일반 상대는 팀당 1개 시드입니다. 조건은 상대 6마리 기준이며 해당 포켓몬이 실제로 출전하지 않을 수도 있습니다.</p>
+      <p>빠른 포켓몬은 스피드 종족값 98 이상입니다. MC48 강도 100%, 교체 예측 끔. 무승부도 경기 수에 포함합니다. 기존 순위 산정과는 별도 시험입니다.</p></details>
+    </section>`;
+  }
+
   function strategy(row, existing) {
     const g = guideFor(row);
     if (!g) return '';
@@ -154,8 +178,9 @@ window.SquadPanel = (() => {
       <h3>기본 선출과 운용</h3>
       <div class="sp-lineup">${order.map((i) => `<span><small>${pickLabel(i)}</small>${h(pn(row.sets[i].species))}</span>`).join('')}</div>
       <p>${h(g.opening)}</p>
-      <h3>상대에 따른 대체 선출 제안</h3>
+      <h3>모의대전에서 시험한 대체 선출</h3>
       <p>${h(g.swap)}</p>
+      ${comparison(row)}
       <div class="sp-caution"><strong>주의할 점</strong><p>${h(g.warning)}</p></div>
       <details class="sp-roles"><summary>여섯 마리의 역할</summary>${roleList}</details>
     </section>`;
@@ -242,7 +267,7 @@ window.SquadPanel = (() => {
                <h3>${current ? '사용 중인' : '저장한'} 파티</h3><p>수정한 구성과 마지막 대전 상태가 유지됩니다.</p>`
               : '<p>처음 적용하면 이 세 마리가 선출됩니다.</p>'
           }
-          <p>파티를 바꿔도 모델 설정은 유지됩니다. 대체 선출은 운용 제안이며 위 전적은 원본 파티의 기록입니다.</p>
+          <p>파티를 바꿔도 모델 설정은 유지됩니다. 원본과 다른 세팅을 사용하면 선출별 결과도 달라질 수 있습니다.</p>
           ${members(existing || initial, !!existing)}
           <div class="sp-actions" style="bottom:calc(-24px - env(safe-area-inset-bottom))">
             ${btn('spList', '목록으로', 'soft', comparing ? 'compare' : '')}

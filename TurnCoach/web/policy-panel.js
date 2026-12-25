@@ -82,7 +82,9 @@ const PolicyPanel = (() => {
           ? '예제'
           : current.policy.name === '턴코치 M-D · 기기 학습'
             ? '기기'
-            : '외부') +
+            : current.policy.name === '턴코치 M-D · 확장 240팀'
+              ? '확장'
+              : '외부') +
         ' ' +
         current.strength +
         '%'
@@ -162,6 +164,9 @@ const PolicyPanel = (() => {
     <div class="sp-fit"><div class="row"><b>자가대전 모델</b>${badge('싱글 M-D', 'violet')}</div>
     <p>2,640경기에서 모은 행동 58,359개로 학습했습니다. 기술과 교체 순위에 반영할 수 있습니다.</p>
     ${btn('policyBuiltIn', '자가대전 모델 비교', 'sub wide')}</div>
+    <div class="sp-fit"><div class="row"><b>확장 자가대전 모델</b>${badge('240팀 · 실험', 'violet')}</div>
+    <p>새로운 240팀으로 1,440경기를 진행해 MC48의 출력층을 다시 학습했습니다. 기술·교체를 평가하며 선출 추천과 독립적으로 작동합니다.</p><p>일반 상대 32팀에 대한 768전에서 기존 모델 553승, 확장 모델 549승입니다. 승률 개선은 확인되지 않았습니다.</p>
+    ${btn('policyWide', '확장 모델 비교', 'sub wide')}</div>
     ${previous ? btn('policyBack', '이전 모델로 복원 · ' + h(previous.policy.name), 'plain wide') : ''}
     ${current || previous || warning ? `<div class="row">${current ? btn('policyExport', '모델 저장', 'plain') : ''}${btn('policyDelete', '모델 삭제', 'plain')}</div>` : ''}
     ${ForecastFile.summary()}
@@ -192,7 +197,7 @@ const PolicyPanel = (() => {
       base = window.SP_DATA.model.network;
     return (
       !policy.training.demo &&
-      policy.name === '턴코치 M-D · 기기 학습' &&
+      ['턴코치 M-D · 기기 학습', '턴코치 M-D · 확장 240팀'].includes(policy.name) &&
       policy.training.algorithm.endsWith('MC48 출력층 회귀') &&
       net.type === base.type &&
       JSON.stringify(net.hiddenWeights) === JSON.stringify(base.hiddenWeights) &&
@@ -311,6 +316,7 @@ const PolicyPanel = (() => {
     policyOpen: () => (native?.choosePolicy ? native.choosePolicy() : el('policyFile').click()),
     policyDemo: () => preview(TurnRL.validate(window.DEMO_POLICY)),
     policyBuiltIn: () => preview(TurnRL.validate(window.SP_DATA.model)),
+    policyWide: () => preview(TurnRL.validate(window.EXPANDED_MODEL), false, true),
     policyTune: () => preview(current.policy, true),
     policyApply: () => {
       if (modal !== 'policy' || !draft) return;

@@ -9,6 +9,7 @@ function init({ spec, state, cal }) {
   trainer = DeviceFit.create({ base: SP_DATA.model, state, feedback: job.feedback });
   calibration = DeviceCalibration.create(cal);
   if (job.source !== 'feedback') {
+    if (job.wide === true) importScripts('training-pool.js');
     importScripts(
       'data.js',
       'engine.bundle.js',
@@ -28,6 +29,8 @@ function step() {
   if (job.source !== 'feedback') {
     const game = LocalPlay.game({
       seed: job.seed + job.done,
+      position: job.done,
+      wide: job.wide === true,
       party: job.party,
       epsilon: 0.12,
       policy,
@@ -46,6 +49,7 @@ function step() {
       calibration: calibration.finish(),
       resume: job.done < job.total ? job : null,
       source: job.source,
+      wide: job.wide === true,
       lastGames: job.done,
     },
   });

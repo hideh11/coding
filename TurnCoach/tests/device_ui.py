@@ -131,16 +131,26 @@ def run(browser):
     click('nav', 3)
     panel('idle')
     assert page.input_value('#dlSource') == 'pool'
-    assert 'sim-runtime.js' not in requests
+    assert page.is_checked('#dlWide') and '262팀' in page.inner_text('#dlScope')
+    assert 'sim-runtime.js' not in requests and 'training-pool.js' not in requests
+    page.uncheck('#dlWide')
+    assert '22팀' in page.inner_text('#dlScope') and '262팀' not in page.inner_text('#dlScope')
+    page.check('#dlWide')
     for value in ['0', '1.5', '2001']:
         page.fill('#dlGames', value)
         click('dlStart')
         assert not workers and stored() is None, value
     page.fill('#dlGames', '1')
-    for source in ['feedback', 'party']:
-        page.select_option('#dlSource', source)
-        click('dlStart')
-        assert not workers and stored() is None, source
+    page.select_option('#dlSource', 'feedback')
+    assert not page.is_visible('#dlWide')
+    click('dlStart')
+    assert not workers and stored() is None
+    page.select_option('#dlSource', 'party')
+    assert '3마리' in page.inner_text('#dlScope')
+    js('()=>{window.initialTeam=S.team; S.team=S.team.slice(0,2)}')
+    click('dlStart')
+    assert not workers and stored() is None
+    js('()=>{S.team=window.initialTeam}')
     page.select_option('#dlSource', 'pool')
 
     # Pending, approved and rejected actions must remain distinct.
@@ -166,7 +176,10 @@ def run(browser):
     paused = stored()
     assert paused['resume'] and 0 < paused['state']['games'] < GAMES
     assert paused['resume']['seed'] == 1286
-    assert workers and 'sim-runtime.js' in requests
+    assert paused['resume']['wide'] is True and paused['wide'] is True
+    assert workers and 'sim-runtime.js' in requests and 'training-pool.js' in requests
+    assert js('typeof window.TURN_TRAINING_POOL') == 'undefined'
+    assert '262팀' in page.inner_text('#dlProgress')
     panel('paused')
     page.reload()
     click('nav', 3)
@@ -177,6 +190,8 @@ def run(browser):
     click('nav', 3)
     trained = completed(GAMES)
     check_report(trained, GAMES, 2)
+    assert trained['wide'] is True
+    assert requests.count('training-pool.js') == 2
     assert trained['report']['validGames'] > 0
     cal = trained['calibration']['report']
     assert cal['validRows'] > 0 and cal['trainRows'] > 0
@@ -237,6 +252,7 @@ def run(browser):
     active = stored(POLICY)
     # Re-fitting with the same ratings must not add to the saved Gram matrices.
     page.select_option('#dlSource', 'feedback')
+    assert not page.is_visible('#dlWide')
     click('dlStart')
     page.wait_for_function("k=>JSON.parse(localStorage.getItem(k)).source==='feedback'", arg=DEVICE)
     refreshed = stored()
@@ -267,6 +283,20 @@ def run(browser):
     panel('feedback')
     click('dlClear')
     click('dlClearYes')
+    assert requests.count('training-pool.js') == 2
+    # Three registered Pokémon use their existing order, without modifying the live party.
+    assert js('S.team.length') == 3
+    page.select_option('#dlSource', 'party')
+    page.check('#dlWide')
+    page.uncheck('#dlUseFeedback')
+    page.fill('#dlGames', '2')
+    click('dlStart')
+    trio = completed(2)
+    check_report(trio, 2, 0)
+    assert trio['wide'] is True and original_data() == initial
+    assert requests.count('training-pool.js') == 3
+    click('dlClear')
+    click('dlClearYes')
     click('nav', 1)
     click('spList')
     click('spPreview', 'C01')
@@ -275,11 +305,13 @@ def run(browser):
     click('nav', 3)
     js('()=>{crypto.getRandomValues=array=>array.fill(1286)}')
     page.select_option('#dlSource', 'party')
+    page.uncheck('#dlWide')
     page.fill('#dlGames', '3')
     page.uncheck('#dlUseFeedback')
     click('dlStart')
     party = completed(3)
     check_report(party, 3, 0)
+    assert party['wide'] is False and requests.count('training-pool.js') == 3
     assert original_data() == squad and stored(POLICY) == active
     print('Android bridge payloads, isolated clear, feedback-only and current-party modes OK')
 
@@ -293,6 +325,18 @@ def run(browser):
     click('dlEnd')
     click('dlEndYes')
     assert stored() == dict(after_extra, resume=None)
+    # Pre-upgrade jobs have no 'wide' flag and must continue on the same 22 teams.
+    legacy = after_extra
+    del legacy['resume']['wide']
+    del legacy['wide']
+    js('([key,d])=>localStorage.setItem(key,JSON.stringify(d))', [DEVICE, legacy])
+    page.reload()
+    click('nav', 3)
+    assert '22팀' in page.inner_text('#dlProgress')
+    click('dlResume')
+    restored = completed(13)
+    check_report(restored, 13, 0)
+    assert restored['wide'] is False and requests.count('training-pool.js') == 3
     js("key=>localStorage.setItem(key,'{')", DEVICE)
     page.reload()
     click('nav', 3)
