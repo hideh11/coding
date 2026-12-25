@@ -13,12 +13,14 @@
     <link rel="stylesheet" href="forecast.css" />
     <link rel="stylesheet" href="device.css" />
     <link rel="stylesheet" href="trio.css" />
+    <link rel="stylesheet" href="sheet.css" />
   </head>
   <body>
     <div id="app"></div>
     <div id="veil" hidden></div>
     <div id="toast" role="status"></div>
     <input id="image" type="file" accept="image/*" hidden />
+    <input id="foeSheet" type="file" accept="image/*" hidden />
     <script src="data.js"></script>
     <script src="engine.bundle.js"></script>
     <script src="prior.js"></script>
@@ -40,10 +42,17 @@
     <script src="pick-results.js"></script>
     <script src="expanded-model.js"></script>
     <script src="squad-guides.js"></script>
+    <script src="league-data.js"></script>
     <script src="squad-panel.js"></script>
     <script src="policy-panel.js"></script>
     <script src="device-calibration.js"></script>
     <script src="device-panel.js"></script>
+    <input id="sheets" type="file" accept="image/*" multiple hidden />
+    <script src="sheet-glyphs.js"></script>
+    <script src="sheet-text.js"></script>
+    <script src="sheet-stats.js"></script>
+    <script src="sheet-layout.js"></script>
+    <script src="sheet-panel.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

@@ -134,6 +134,11 @@ window.ForecastPanel = (() => {
         <small>상대 6마리를 입력하거나 출전한 3마리가 모두 확인되면 반영합니다. 꺼도 확률은 볼 수 있습니다.</small>
       </div>
       <div class="row"><h3>선출 화면의 상대 · ${preview.length}/6</h3>${preview.length ? btn('fcClear', '비우기', 'plain') : ''}</div>
+      <div class="fc-load">
+        <div class="pair">${live ? '' : btn('fcImage', icon('photo', 15) + ' 상대 사진 1장', 'soft')}${btn('fcPaste', '이름 붙여넣기', 'soft')}</div>
+        ${live ? '' : '<small>사진은 이름이 보이는 6칸 능력·스테이터스 화면에서 읽습니다. 아이콘만 보이면 이름을 선택하세요.</small>'}
+        ${draft.info ? '<p class="fc-warn">' + h(draft.info) + '</p>' : ''}
+      </div>
       <div class="pair fc-grid">${namesGrid}</div>
       <button class="wide trio-start" data-a="trioOpen" ${preview.length === 6 && S.team.length >= 3 ? '' : 'disabled'}>${icon('party', 17)} 선봉과 후속 2마리 추천</button>
       <small>${S.team.length < 3 ? '내 파티에 3마리 이상 등록하세요.' : preview.length < 6 ? '상대 6마리를 입력하면 새 대전 선출을 비교합니다.' : '추천을 확인한 뒤 새 대전을 시작할 수 있습니다. 기존 출전 기록은 추천에 쓰지 않습니다.'}</small>
@@ -175,6 +180,7 @@ window.ForecastPanel = (() => {
       d.species.filter((p) => !omit.has(p.num)).map((s) => s.name),
       current,
       (n) => {
+        draft.info = '';
         if (seen) {
           if (n !== current) draft.bench[i] = blank(n, draft.bench[i]?.hpPercent ?? 100);
         } else if (!n) draft.preview.splice(i, 1);
@@ -185,6 +191,66 @@ window.ForecastPanel = (() => {
       !seen && current ? '이 자리 비우기' : '',
     );
   }
+  const foePicker = document.getElementById('foeSheet');
+  foePicker.onchange = async () => {
+    const file = foePicker.files?.[0];
+    foePicker.value = '';
+    if (!file || modal !== 'forecast') return;
+    const target = draft;
+    sheet('fcReading', '상대 파티 읽기', '<p>사진에서 포켓몬 이름을 찾고 있습니다.</p>');
+    try {
+      const { image, kind } = await SheetLayout.load(file);
+      if (modal !== 'fcReading' || draft !== target) return;
+      const read = Array.from({ length: 6 }, (_, i) => SheetText.read(image, i, kind === 'stats'));
+      const preview = names(read.map((x) => x.species));
+      if (preview.length !== 6) throw Error('서로 다른 이름 6개를 읽지 못했습니다. 이름으로 입력해 주세요.');
+      const unsure = read.flatMap((x, i) => (x.candidates.length > 1 || !x.ok ? [i + 1] : []));
+      draft.preview = preview;
+      draft.info =
+        '사진에서 이름 6개를 읽었습니다. ' +
+        (unsure.length ? unsure.join(', ') + '번 이름·폼을 확인하세요.' : '선출 전 이름과 폼을 확인하세요.');
+    } catch (e) {
+      if (modal !== 'fcReading' || draft !== target) return;
+      draft.info = e.message;
+    }
+    editor();
+  };
+  function paste() {
+    sheet(
+      'fcText',
+      '상대 6마리 한 번에 입력',
+      `<div class="si">
+    <p>이름 6개를 쉼표나 줄바꿈으로 구분하세요. 한글 이름은 공백으로도 구분할 수 있습니다.</p>
+    <textarea id="pasteRoster" maxlength="400" placeholder="예시&#10;한카리아스, 누리레느, 마스카나,&#10;팬텀, 고릴타, 엘레이드"></textarea>
+    <small id="fcTextError" role="alert"></small>
+    <div class="pair">${btn('back', '취소', 'soft')}${btn('fcUseText', '이름 불러오기', 'primary')}</div>
+    </div>`,
+    );
+  }
+  function useText() {
+    const raw = el('pasteRoster').value.trim();
+    let input = raw
+      .split(/[,，、\n;·/]+/)
+      .map((n) => n.trim())
+      .filter(Boolean);
+    if (input.length === 1) input = raw.split(/\s+/);
+    const clean = (n) => n.replace(/\s+/g, '').toLowerCase();
+    const error = (s) => (el('fcTextError').textContent = s);
+    if (input.length !== 6) return error('이름을 6개 입력하세요. 현재 ' + input.length + '개입니다.');
+    const preview = [];
+    for (const word of input) {
+      let hits = d.species.filter((s) =>
+        [s.ko, s.name, s.ko?.match(/\((.+)\)/)?.[1]].filter(Boolean).some((n) => clean(n) === clean(word)),
+      );
+      if (hits.length !== 1) return error(word + '의 이름이나 폼을 확인하세요. 개별 선택도 가능합니다.');
+      preview.push(hits[0].name);
+    }
+    if (names(preview).length !== 6) return error('같은 도감 번호는 한 번만 입력하세요.');
+    draft.preview = preview;
+    draft.info = '';
+    editor();
+  }
+
   function commit() {
     const { preview, bench, enabled } = draft;
     if (bench.some((p) => !Number.isInteger(p.hpPercent) || p.hpPercent < 0 || p.hpPercent > 100))
@@ -210,6 +276,13 @@ window.ForecastPanel = (() => {
     );
   }
   return {
+    back: () => {
+      if (modal === 'fcReading' || modal === 'fcText') {
+        editor();
+        return true;
+      }
+      return false;
+    },
     names,
     observed,
     context,
@@ -218,6 +291,9 @@ window.ForecastPanel = (() => {
     compact,
     commands: {
       fcOpen: open,
+      fcImage: () => foePicker.click(),
+      fcPaste: paste,
+      fcUseText: useText,
       trioOpen: () => TrioPanel.open(draft.preview, draft.enabled, editor),
       fcPick: (i) => selectSpecies(+i, false),
       fcSeenPick: (i) => selectSpecies(+i, true),
@@ -231,6 +307,7 @@ window.ForecastPanel = (() => {
       },
       fcClear: () => {
         draft.preview = [];
+        draft.info = '';
         editor();
       },
       fcFill: () => {

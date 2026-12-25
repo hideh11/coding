@@ -4,12 +4,13 @@
 window.SquadPanel = (() => {
   const slot = () => S.spSlot || 'base';
   const entries = () => window.SP_DATA?.teams || [];
-  const entry = (id) => entries().find((row) => row.id === id);
+  const expandedRows = () => window.LEAGUE?.teams || [];
+  const entry = (id) => entries().find((row) => row.id === id) || expandedRows().find((row) => row.id === id);
   const saved = (id) => (id === slot() ? S : S.spParties?.[id]);
   // The two rankings use different orders. Keep advice attached to a preset,
   // never to a rank or a user's edited slot.
   function guideFor(row) {
-    const g = window.SQUAD_GUIDES?.[row?.id];
+    const g = row?.guide || window.SQUAD_GUIDES?.[row?.id];
     if (
       !g ||
       g.pick !== row.pick ||
@@ -38,12 +39,13 @@ window.SquadPanel = (() => {
     const id = slot(),
       personal = id === 'base';
     const row = entry(id);
-    const title = personal ? '개인 파티' : row?.title || id;
+    const title = personal ? '개인 파티' : id === 'photos' ? '사진 파티' : row?.title || id;
     const guide = personal ? null : guideFor(row);
     return `<section class="card sp-banner">
-      <div class="row"><div><small>${personal ? '사용 중' : '추천 파티 · ' + h(id)}</small>
+      <div class="row"><div><small>${personal || id === 'photos' ? '사용 중' : row?.origin ? '확장 추천 · ' + h(row.origin) : '추천 파티 · ' + h(id)}</small>
         <strong>${h(title)}</strong></div>
-        ${btn('spList', '추천 파티 보기' + icon('arrow', 16), 'sub')}</div>
+        ${btn('spList', '기존 12팀' + icon('arrow', 16), 'plain')}</div>
+      ${expandedRows().length ? btn('spLeague', icon('party', 18) + ' 확장 추천 12팀 보기 ' + icon('arrow', 15), 'sub wide lg-open') : ''}
       ${
         personal
           ? '<p>추천 파티로 바꿔도 내 파티와 대전 상태는 따로 보관됩니다.</p>'
@@ -52,6 +54,7 @@ window.SquadPanel = (() => {
             <div class="sp-banner-actions">${btn('spPreview', '파티 해설', 'sub')}${btn('spApply', icon('switch', 16) + '개인 파티로 전환', 'outline', 'base')}</div>`
             : btn('spApply', icon('switch', 16) + '개인 파티로 전환', 'outline wide', 'base')
       }
+    ${id !== 'photos' && saved('photos') ? btn('spApply', '사진 파티로 전환', 'soft wide', 'photos') : ''}
     </section>`;
   }
 
@@ -130,7 +133,59 @@ window.SquadPanel = (() => {
     if (returning) el('veil').querySelector('.sheetBody').scrollTop = listOffset;
   }
 
+  function league() {
+    comparing = false;
+    if (modal !== 'spPreview') listOffset = 0;
+    const report = window.LEAGUE.comparison;
+    const list = expandedRows()
+      .map((r, i) => {
+        const flag = r.id === slot() ? badge('사용 중', 'violet') : saved(r.id) ? badge('저장됨') : '';
+        return btn(
+          'spPreview',
+          `<span class="sp-rank">${i + 1}</span>
+      <span class="sp-summary"><strong>${h(r.title)}</strong>${flag}
+        <span class="sp-idea">${h(r.guide.summary)}</span>
+        <small>${r.sets.map((p) => h(pn(p.species))).join(' · ')}</small>
+        <small>${h(r.origin)} · ${h(record(r).results)}</small></span>
+        <b>${h(record(r).rate)}</b>${icon('arrow', 14)}`,
+          'sp-choice',
+          r.id,
+        );
+      })
+      .join('');
+    const overall = (g) => ((100 * g.W) / (g.W + g.L + g.D)).toFixed(2) + '%';
+    sheet(
+      'spList',
+      '확장 추천 12팀',
+      `<div class="sp-list lg-list">
+      <section class="sp-strategy"><small>싱글 M-D · 262팀에서 선발</small>
+        <h3>상대별 자동 선출 승률 순</h3>
+        <p>최종 12팀은 선발에 쓰지 않은 상대 48팀과 각각 96경기를 치렀습니다. 승률이 비슷한 팀의 순위는 달라질 수 있습니다.</p>
+        <div class="row"><b>새 12팀 ${overall(report.new)}</b><b>기존 12팀 ${overall(report.previous)}</b></div>
+      </section>
+      <details><summary>시험 조건과 비교 방법</summary><p>262팀을 16전씩 시험해 48팀을 남기고, 각 64전으로 최종 12팀을 정했습니다. 자동 선출 1순위와 MC48 강도 100%를 사용해 새 상대와 양 진영에서 시험했습니다. 교체 확률 보정은 껐습니다. 기존 12팀도 같은 상대 집단으로 비교했습니다. 실제 랭크배틀 성적과 다를 수 있습니다.</p></details>
+      ${list}</div>`,
+    );
+    el('veil').querySelector('.sheetBody').scrollTop = listOffset;
+  }
+  function leagueStats(row) {
+    const lineup = (p) =>
+      [...p.pick]
+        .map((n, i) => (i === 0 ? '선봉 ' : i === 1 ? '후속 ' : '') + h(pn(row.sets[n - 1].species)))
+        .join(' · ');
+    const line = (
+      name,
+      r,
+    ) => `<div class="lg-rate"><div class="row"><strong>${name}</strong><b>${precise(r)}</b></div>
+      <small>${h(record(r).results)}</small>${r === row ? '' : `<p>${lineup(r)}</p>`}</div>`;
+    return `<section class="pick-results lg-results"><h3>최종 시험 · 같은 상대 48팀</h3>
+      ${line('상대별 자동 1순위', row)}
+      ${line('기본 고정', row.main)}
+      ${line('대체 고정', row.alt)}
+      <small>선발전에서 가장 자주 추천된 선출을 기본으로, 세 마리 구성이 달라지는 다음 후보를 대체로 정했습니다. 세 방식 모두 같은 상대 선출·시드·진영으로 비교했습니다.</small></section>`;
+  }
   function comparison(row) {
+    if (row.origin) return leagueStats(row);
     const entry = window.PICK_RESULTS?.[row.id];
     if (!entry || entry.main !== String(row.pick)) return '';
     const [lead, b, c] = [...entry.alt].map((i) => h(pn(row.sets[i - 1].species)));
@@ -248,7 +303,10 @@ window.SquadPanel = (() => {
         row.title,
         `<div class="sp-detail">
           ${strategy(row, existing)}
-          <h3>모의대전 기록</h3>
+          ${
+            row.origin
+              ? '<p>처음 적용할 때는 기본 고정 선출로 시작합니다. 상대 여섯 마리를 입력하면 자동 선출을 다시 계산합니다.</p>'
+              : `          <h3>모의대전 기록</h3>
           ${
             comparing
               ? breakdown(window.FC_RECORDS[id])
@@ -261,16 +319,20 @@ window.SquadPanel = (() => {
           <h3>${comparing ? '1.2.0 · ' : ''}${row.fixed ? '선봉 비교에서 가장 좋았던 선출' : '승리 횟수가 가장 많았던 선출'}</h3>
           <p>선봉 ${lead} · 후속 ${second}, ${third}</p>
           <small>${row.fixed ? '별도 선봉 재시험' : '이 조합으로'} ${row.pickGames}전 ${row.pickWins}승 · ${row.fixed ? '같은 세 마리로 선봉을 바꿔 비교했습니다.' : '자주 쓴 조합일수록 승수가 많을 수 있습니다.'}</small>
+`
+          }
           ${
             existing
               ? `<details><summary>원본 6마리 보기</summary>${members(initial)}</details>
                <h3>${current ? '사용 중인' : '저장한'} 파티</h3><p>수정한 구성과 마지막 대전 상태가 유지됩니다.</p>`
-              : '<p>처음 적용하면 이 세 마리가 선출됩니다.</p>'
+              : row.origin
+                ? ''
+                : '<p>처음 적용하면 이 세 마리가 선출됩니다.</p>'
           }
           <p>파티를 바꿔도 모델 설정은 유지됩니다. 원본과 다른 세팅을 사용하면 선출별 결과도 달라질 수 있습니다.</p>
           ${members(existing || initial, !!existing)}
           <div class="sp-actions" style="bottom:calc(-24px - env(safe-area-inset-bottom))">
-            ${btn('spList', '목록으로', 'soft', comparing ? 'compare' : '')}
+            ${btn(row.origin ? 'spLeague' : 'spList', '목록으로', 'soft', comparing ? 'compare' : '')}
             ${
               current
                 ? btn('back', '현재 파티 보기', 'primary')
@@ -313,13 +375,14 @@ window.SquadPanel = (() => {
     });
   }
 
-  function apply(id) {
-    if (live || id === slot() || (id !== 'base' && !entry(id))) return;
+  function apply(id, imported = null) {
+    if (live || (!imported && id === slot()) || (id !== 'base' && id !== 'photos' && !entry(id))) return;
     if (busy) return tip('화면 인식이 끝나면 전환하세요.');
     let next;
     try {
       const archive = { ...S.spParties, [slot()]: snapshot(S) };
-      const target = archive[id] === undefined && id !== 'base' ? original(entry(id)) : archive[id];
+      const target =
+        imported || (archive[id] === undefined && id !== 'base' ? original(entry(id)) : archive[id]);
       delete archive[id];
       next = { ...S, ...snapshot(target), spSlot: id, spParties: archive };
     } catch {
@@ -338,8 +401,32 @@ window.SquadPanel = (() => {
     held = waiting = false;
     notice = '이름과 체력바를 찾는 중';
     go(1);
-    tip(id === 'base' ? '개인 파티로 전환했습니다.' : '추천 파티로 전환했습니다.');
+    tip(
+      id === 'base'
+        ? '개인 파티로 전환했습니다.'
+        : id === 'photos'
+          ? '사진 파티로 전환했습니다.'
+          : '추천 파티로 전환했습니다.',
+    );
+    return true;
+  }
+  function importPhotos(team) {
+    return apply('photos', {
+      team,
+      active: -1,
+      example: false,
+      foe: blank(),
+      seen: {},
+      preview: [],
+      field: {},
+      source: '대기',
+      pin: false,
+    });
   }
 
-  return { banner, commands: { spList: list, spPreview: preview, spApply: apply } };
+  return {
+    banner,
+    importPhotos,
+    commands: { spLeague: league, spList: list, spPreview: preview, spApply: apply },
+  };
 })();

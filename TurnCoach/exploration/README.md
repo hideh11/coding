@@ -1,3 +1,41 @@
+# 턴코치 랩 1.6.0의 추천 파티 재선발
+
+[설명과 순위표](../docs/TurnCoach-1.6.0-KO.md) · [전체 세팅](results/TurnCoach-1.6.0-Parties.csv) · [본시험 원자료](results/league.csv.gz) · [기존 팀 추가 경기](results/reference.csv.gz) · [비교 결과](results/reference.json)
+
+기존 C 12팀, H 10팀과 [T 240팀](train.json)을 합쳐 262팀을 후보로 삼았다. [새 상대 V 96팀](challengers.json)의 여섯 종 조합은 이전 후보·평가팀과 겹치지 않게 생성했다. 개별 세트는 재사용할 수 있다. 모든 단계에서 내 행동 모델은 기존 MC48 강도 100%이고 상대는 규칙 기반이다. 예측 보정과 개인화는 사용하지 않는다. 선출 시 상대 종명만 사용한다. 기존 학습 모델과 사전 분포를 유지한 상태로 파티를 고른 실험이다.
+
+| 단계 | 후보 | 상대 | 후보당 경기 | 선출 |
+|:---|---:|:---|---:|:---|
+| 예선 | 262 | V001~V016 | 16 | match |
+| 선발전 | 48 | V017~V048 | 64 | Trio.rank 첫 조합 |
+| 최종 시험 | 12 | V049~V096 | 288 | 자동, 기본 고정, 대체 고정 각 96전 |
+| 이전 목록 비교 | 10 | V049~V096 | 96 | 이전 12팀 중 중복 2팀 제외, 자동 |
+
+승수, 무승부 수가 많은 순으로 정하고 동률이면 엔진 기본 행동이 필요한 경기가 적은 팀, 팀 ID 순으로 정렬한다. 선발전에서 가장 자주 고른 선출을 기본으로, 구성원이 다른 다음 조합을 대체로 고정한다. 빈도가 같으면 해당 선출의 승수와 선출 번호 순으로 정한다. 최종 시험은 12팀 내부 표시 순위에만 사용한다. 같은 팀의 세 방식은 상대 선출과 진영·시드가 같다. 서로 다른 팀은 상대의 대응 선출이 다를 수 있다. 경기 중 양측은 교체할 수 있다. 상대 행동은 기본, 공격 선호, 안전 선호, 점수 변동을 순환한다. 상대 선출은 match와 wide를 섞는다.
+
+`pick`과 `opick`은 1부터 세는 세 자리 슬롯 번호이며 첫 자리가 선봉이다. `fallback`은 양측 중 선택 불가 등으로 엔진의 기본 행동을 사용한 횟수다. 60턴 또는 140단계 제한까지 종료되지 않으면 `cap`에 1을 기록하고 무승부로 집계한다. 제한과 기본 행동 사용 경기를 모두 포함했다. 이전 목록 비교는 같은 상대 48팀을 단위로 양 진영과 비교 대상 팀을 묶어 10,000회 복원추출한다. 시드는 161226이다. 이 구간은 정해진 두 목록에 대한 것이며 예선 탈락이나 모델의 불확실성을 반영하지 않는다.
+
+### 기존 기록 검산
+
+```sh
+python3 exploration/league.py --check
+python3 exploration/reference.py --check
+node exploration/embed-league.cjs --check
+python3 tests/league_ui.py
+```
+
+### 모든 경기 재실행
+
+아래 1.5.0 실험과 동일한 Showdown 빌드를 사용한다. 프로젝트 루트에서 Bash로 실행한다. 후보 생성기를 검증한 뒤 임시 디렉터리에 경기 기록을 모은다. 새로 실행한 결과가 기존 배포 결과를 대체하므로 별도 작업 사본을 사용한다. 최종 명단이나 선출이 바뀌면 설명 파일도 검토한다.
+
+```sh
+export PS_ROOT=/absolute/path/to/pokemon-showdown
+export RUN_DIR="$(mktemp -d)"
+node exploration/generate.cjs --league --check
+JOBS=4 bash exploration/league.sh
+node exploration/embed-league.cjs
+```
+
 # 턴코치 랩 1.5.0의 선출과 확장 학습 실험
 
 [결과 및 사용법](../docs/TurnCoach-1.5.0-KO.md) · [파티 생성·분리 기준](POOL.md) · [12팀 요약표](results/TurnCoach-1.5.0-Lineups.csv) · [확장 모델](results/TurnCoach-MD-Expanded-v1.json)

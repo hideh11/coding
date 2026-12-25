@@ -310,7 +310,8 @@ function party() {
   return `<div class="row head"><h1>내 파티</h1>${badge('선출 ' + n + ' / 3', 'violet')}</div>
  <p class="lead">${S.example ? '예시 파티입니다. 아래 세트를 수정하거나 새로 등록하세요.' : '대전에 내보낼 세 마리를 체크하고 선봉을 지정하세요.'}</p>
  ${SquadPanel.banner()}
- ${btn('fcOpen',icon('party',18)+' 상대 6마리 입력 · 선출 추천 '+icon('arrow',14),'trio-start wide')}
+ ${btn('sheetOpen', icon('photo', 18) + ' 사진 두 장으로 파티 등록', 'primary wide si-open')}
+ ${btn('fcOpen', icon('party', 18) + ' 상대 6마리 입력 · 선출 추천 ' + icon('arrow', 14), 'trio-start wide')}
  <div class="squad">${S.team
    .map(
      (p, i) => `<article class="card member"><div class="row">
@@ -344,7 +345,7 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.5.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.6.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
  <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 사용자가 직접 저장하는 모델과 평가 데이터 외에는 파티와 학습 기록이 앱에만 남습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
@@ -424,8 +425,7 @@ async function loadFrame(url, auto) {
       page = 2;
       window.scrollTo(0, 0);
     }
-    if (!auto || before !== JSON.stringify([S.foe, S.active, mine(), waiting, notice, S.source]))
-      render();
+    if (!auto || before !== JSON.stringify([S.foe, S.active, mine(), waiting, notice, S.source])) render();
   } catch (e) {
     notice = '이미지를 인식할 수 없습니다.';
     if (auto) {
@@ -633,6 +633,8 @@ window.appBack = () => {
     b();
     return true;
   }
+  if (ForecastPanel.back()) return true;
+  if (SheetPanel.back()) return true;
   if (TrioPanel.back()) return true;
   if (modal) {
     closeSheet();
@@ -708,7 +710,7 @@ function initEdit(i) {
 }
 function chooseSpecies() {
   const p = editing.p,
-    back = p.species ? editor : closeSheet;
+    back = p.species ? editor : editing.review ? SheetPanel.review : closeSheet;
   pick(
     'species',
     '포켓몬 선택',
@@ -735,8 +737,8 @@ function editor() {
     s = sp(p.species);
   sheet(
     'edit',
-    editing.i < 0 ? '새 포켓몬' : '포켓몬 수정',
-    `${editButton('species', '포켓몬 · 계산할 폼', pn(p.species))}
+    editing.review ? '사진 인식 수정' : editing.i < 0 ? '새 포켓몬' : '포켓몬 수정',
+    `${editing.review ? SheetPanel.source() : ''}${editButton('species', '포켓몬 · 계산할 폼', pn(p.species))}
  <div class="pair">${editButton('pickItem', '도구', ko('items', p.item) || '없음')}${label('특성', select('ability', currentOptions(s.abilities, 'abilities'), p.ability))}</div>
  ${moveButtons(p)}
  <div class="pair">${label(
@@ -759,10 +761,10 @@ function editor() {
    )
    .join('')}</div>
  <p class="tip">한 능력당 0~32, 합계 66까지. 메가진화 후의 능력치를 쓰려면 해당 폼을 직접 선택하세요.</p>
- ${btn('saveEdit', '파티에 저장', 'wide primary')}${editing.i >= 0 ? btn('remove', '파티에서 삭제', 'wide danger') : ''}`,
+ ${btn('saveEdit', editing.review ? '수정 완료' : '파티에 저장', 'wide primary')}${!editing.review && editing.i >= 0 ? btn('remove', '파티에서 삭제', 'wide danger') : ''}`,
   );
-  const sum = () =>
-    (el('sum').textContent = Object.values(p.points).reduce((a, b) => a + b, 0) + ' / 66');
+  if (editing.review) SheetPanel.paint(el('veil'), editing.i);
+  const sum = () => (el('sum').textContent = Object.values(p.points).reduce((a, b) => a + b, 0) + ' / 66');
   sum();
   el('ability').onchange = (e) => (p.ability = e.target.value);
   el('nature').onchange = (e) => (p.nature = e.target.value);
@@ -780,6 +782,7 @@ function saveEdit() {
     nums = Object.values(p.points);
   if (nums.some((v) => !Number.isInteger(v) || v < 0 || v > 32) || nums.reduce((a, b) => a + b, 0) > 66)
     return tip('능력 포인트 범위를 확인하세요.');
+  if (editing.review) return SheetPanel.commitEdit();
   if (pairs.some((x) => sp(x.species).num === sp(p.species).num))
     return tip('같은 도감 번호의 포켓몬이 있습니다.');
   if (sp(p.species).mega && p.selected && pairs.some((x) => x.selected && sp(x.species).mega))
@@ -1105,6 +1108,7 @@ function lineup() {
 const actions = {
   ...ForecastPanel.commands,
   ...TrioPanel.commands,
+  ...SheetPanel.commands,
   ...PolicyPanel.commands,
   ...DevicePanel.commands,
   ...SquadPanel.commands,
@@ -1249,8 +1253,7 @@ const actions = {
     applyRegions();
   },
   apply: () => {
-    if (!S.foe.species || !Number.isFinite(S.foe.hpPercent))
-      return tip('상대 이름과 HP를 먼저 확인하세요.');
+    if (!S.foe.species || !Number.isFinite(S.foe.hpPercent)) return tip('상대 이름과 HP를 먼저 확인하세요.');
     if (live) held = true;
     go(0);
   },
@@ -1288,8 +1291,7 @@ document.addEventListener('focusin', (e) => {
 });
 document.addEventListener('focusout', () =>
   setTimeout(() => {
-    if (!document.activeElement.matches('input[type=search],input[type=number]'))
-      native?.keyboard?.(false);
+    if (!document.activeElement.matches('input[type=search],input[type=number]')) native?.keyboard?.(false);
   }, 80),
 );
 if (live) {
@@ -1333,8 +1335,7 @@ if (live) {
   S.foe = blank();
   S.source = '대기';
   setInterval(() => {
-    if (!held && !modal && page === 0 && !waiting && lastStamp && Date.now() - lastStamp > 6500)
-      lostFrame();
+    if (!held && !modal && page === 0 && !waiting && lastStamp && Date.now() - lastStamp > 6500) lostFrame();
   }, 1500);
 }
 document.addEventListener('keydown', (e) => {

@@ -10,11 +10,13 @@ import android.provider.Settings;
 import android.view.*;
 import android.webkit.*;
 import android.widget.Toast;
+import java.util.LinkedHashSet;
 
 public final class MainActivity extends Activity {
   private WebView page;
   private PolicyFiles files;
   private ValueCallback<Uri[]> imageCallback;
+  private boolean multipleImages;
   private static final int OVERLAY = 101, CAPTURE = 102, PICTURE = 103, ALERT = 104;
   private boolean requesting;
 
@@ -105,23 +107,59 @@ public final class MainActivity extends Activity {
           @Override
           public boolean onShowFileChooser(
               WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
-            if (imageCallback != null) imageCallback.onReceiveValue(null);
+            // Never send the result of a still-open picker to another input.
+            if (imageCallback != null) {
+              cb.onReceiveValue(null);
+              return true;
+            }
             imageCallback = cb;
+            multipleImages = params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
             try {
               startActivityForResult(
                   new Intent(Intent.ACTION_OPEN_DOCUMENT)
                       .addCategory(Intent.CATEGORY_OPENABLE)
-                      .setType("image/*"),
+                      .setType("image/*")
+                      .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multipleImages),
                   PICTURE);
-            } catch (Exception e) {
-              cb.onReceiveValue(null);
-              imageCallback = null;
+            } catch (RuntimeException e) {
+              finishPictures(null);
+              Toast.makeText(MainActivity.this, "사진 선택기를 열 수 없습니다.", Toast.LENGTH_SHORT).show();
             }
             return true;
           }
         });
     setContentView(root);
     page.loadUrl(LocalPage.URL);
+  }
+
+  // ACTION_OPEN_DOCUMENT may supply data, ClipData, or both. Keep selection order
+  // and reject unsupported results in full instead of silently dropping a page.
+  static Uri[] selectedPictures(Intent data, boolean multiple) {
+    if (data == null) return null;
+    int limit = multiple ? 2 : 1;
+    LinkedHashSet<Uri> selected = new LinkedHashSet<>();
+    ClipData clip = data.getClipData();
+    if (clip != null) {
+      if (clip.getItemCount() > limit) return null;
+      for (int i = 0; i < clip.getItemCount(); i++) {
+        Uri uri = clip.getItemAt(i).getUri();
+        if (uri == null) return null;
+        selected.add(uri);
+      }
+    }
+    if (data.getData() != null) selected.add(data.getData());
+    if (selected.isEmpty() || selected.size() > limit) return null;
+    for (Uri uri : selected)
+      if (!"content".equals(uri.getScheme()) || uri.getAuthority() == null
+          || uri.getAuthority().isEmpty()) return null;
+    return selected.toArray(new Uri[0]);
+  }
+
+  private void finishPictures(Uri[] result) {
+    ValueCallback<Uri[]> callback = imageCallback;
+    imageCallback = null;
+    multipleImages = false;
+    if (callback != null) callback.onReceiveValue(result);
   }
 
   @Override
@@ -131,10 +169,21 @@ public final class MainActivity extends Activity {
     if (files.handleResult(code, allowed ? data : null)) return;
     if (code == PICTURE) {
       if (imageCallback != null) {
-        Uri uri = allowed ? data.getData() : null;
-        imageCallback.onReceiveValue(
-            uri != null && "content".equals(uri.getScheme()) ? new Uri[] {uri} : null);
-        imageCallback = null;
+        Uri[] images = null;
+        if (allowed) {
+          try {
+            images = selectedPictures(data, multipleImages);
+          } catch (RuntimeException ignored) {
+            // A document provider may return malformed data.
+          }
+          if (images == null)
+            Toast.makeText(
+                    this,
+                    multipleImages ? "사진을 한 장 또는 두 장 선택해 주세요." : "사진을 한 장만 선택해 주세요.",
+                    Toast.LENGTH_SHORT)
+                .show();
+        }
+        finishPictures(images);
       }
     } else if (code == OVERLAY) {
       if (Settings.canDrawOverlays(this)) notifyPermission();
@@ -171,7 +220,7 @@ public final class MainActivity extends Activity {
 
   @Override
   protected void onDestroy() {
-    if (imageCallback != null) imageCallback.onReceiveValue(null);
+    finishPictures(null);
     if (files != null) files.close();
     if (page != null) {
       page.removeJavascriptInterface("Turn");

@@ -30,7 +30,9 @@ const nums = (t) =>
     .sort((a, b) => a - b)
     .join('/');
 const seen = new Set(old.map(nums));
-let seed = 122501;
+const league = process.argv.includes('--league');
+if (league) for(const t of [...require('./train.json'), ...require('./evaluation.json')]) seen.add(nums(t));
+let seed = league ? 161225 : 122501;
 function random() {
   seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
   return seed / 4294967296;
@@ -201,7 +203,7 @@ function make(id, g) {
   }
   throw Error(id);
 }
-for (const [file, n, key] of [
+for (const [file, n, key] of league ? [['challengers', 96, 'V']] : [
   ['train', 240, 'T'],
   ['evaluation', 128, 'E'],
 ]) {

@@ -1,8 +1,18 @@
-# 턴코치 랩 1.5.0
+# 턴코치 랩 1.6.0
 
 한국어 포켓몬 챔피언스 싱글배틀 연습과 복기용 Android 앱입니다. 내 파티를 등록해 두면 화면에 보이는 이름과 HP 바를 읽고, 현재 기술과 교체 후보를 비교합니다. 게임 조작은 플레이어가 직접 합니다.
 
-**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.5.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.5.0-source.zip)
+**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.6.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.6.0-source.zip)
+
+## 1.6.0 · 262팀에서 다시 뽑은 12팀과 사진 등록
+
+[업데이트와 사용법](docs/TurnCoach-1.6.0-KO.md) · [12팀 전원 세팅·선출·전적 CSV](exploration/results/TurnCoach-1.6.0-Parties.csv) · [실험과 재현](exploration/README.md) · [사진 인식](docs/vision.md) · [APK 체크섬](dist/TurnCoach-1.6.0.apk.sha256)
+
+- **내 파티 → 확장 추천 12팀 보기**에서 10개 신규 팀과 기존 C09, C12를 확인하세요. 예선과 선발전 후 별도 상대 48팀으로 시험했습니다. 자동 선출로 새 목록 852승, 이전 목록 829승을 기록했습니다. 각각 1,152경기이며 차이의 95% 재표집 구간은 −3.13%p~+7.03%p입니다. 기존 12팀도 별도 메뉴로 남겼습니다.
+- **내 파티 → 사진 두 장으로 파티 등록**에서 같은 파티의 한국어 능력·스테이터스 화면을 선택하세요. 이름과 폼, 특성·도구·기술·성격 보정·포인트를 확인한 뒤 **저장 후 선출 추천**을 누르세요.
+- 상대 6마리는 같은 6칸 화면의 사진 한 장으로 읽거나 이름을 입력하세요. **선봉과 후속 2마리 추천**을 누르면 세 조합의 장단점을 보고 적용할 수 있습니다. 아이콘만 보이는 화면은 직접 입력하세요.
+
+이전 1.5.0과 패키지와 서명이 같습니다. 공개 APK를 설치한 경우 앱을 삭제하지 말고 업데이트하세요. 모의 승률은 내장 M-D 환경에서 측정했습니다.
 
 ## 1.5.0 · 상대 6마리별 선출 추천과 262팀 기기 학습
 
@@ -87,7 +97,7 @@ python3 rl/train.py demo.json --check
 
 ## 지원 범위
 
-- 싱글 M-D 도감 288개 등록 항목과 배틀 중 폼을 포함한 383개 계산 항목을 지원합니다. 이름표가 같은 폼, 별명, 상태와 필드는 직접 확인하세요. 더블배틀과 선출 화면의 그림 인식은 지원하지 않습니다.
+- 싱글 M-D 도감 288개 등록 항목과 배틀 중 폼을 포함한 383개 계산 항목을 지원합니다. 이름표가 같은 폼, 별명, 상태와 필드는 직접 확인하세요. 파티 사진은 이름이 보이는 한국어 6칸 화면에서 읽습니다. 더블배틀과 아이콘만 있는 선출 화면은 지원하지 않습니다.
 - 상대 정보가 없으면 2026년 11월 Pokémon Showdown 싱글 M-C 집계 또는 습득 가능 기술로 추정합니다. 개인화는 사용자가 남긴 선택 평가로 학습합니다. 추천 점수는 승률과 다릅니다.
 - HP는 바의 길이로 추정하므로 오차가 있습니다. 같은 값을 연속 확인해도 오인식이 반복될 수 있습니다. 이름표가 가려지거나 화면 공유가 차단된 환경에서는 직접 입력하세요.
 - 한국어 공개 화면 표본과 브라우저 통합 시험을 거쳤습니다. 실제 Android 휴대폰과 태블릿의 화면 공유·회전·발열·게임 호환성은 검증하지 못했습니다.
@@ -117,14 +127,14 @@ python3 tools/check-catalog.py
 node anticipation/check.cjs
 node anticipation/check-partial.cjs
 python3 -m unittest anticipation.test_analysis selfplay.test_analysis
-python3 build_android.py --output local-build/TurnCoach-1.5.0.apk
+python3 build_android.py --output local-build/TurnCoach-1.6.0.apk
 ```
 
-상대별 추천 화면은 `QA_APK=local-build/TurnCoach-1.5.0.apk python3 tests/trio_ui.py`로 검증합니다. 추천 파티 화면은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.5.0.apk python3 tests/squad_guides_ui.py`로 확인합니다. `web/squad-guides.js`에 있는 설명과 원본 팀의 순서를 맞춘 뒤 `node tools/party-notes.cjs`로 가이드를 다시 생성할 수 있습니다.
+상대별 추천 화면은 `QA_APK=local-build/TurnCoach-1.6.0.apk python3 tests/trio_ui.py`로 검증합니다. 추천 파티 화면은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.6.0.apk python3 tests/squad_guides_ui.py`로 확인합니다. `web/squad-guides.js`에 있는 설명과 원본 팀의 순서를 맞춘 뒤 `node tools/party-notes.cjs`로 가이드를 다시 생성할 수 있습니다.
 
-기기 학습은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.5.0.apk python3 tests/device_ui.py`로 시험합니다. 같은 환경 변수와 `python3 tests/device_trial.py`를 사용하면 시드 20261225의 확장 60경기를 재현합니다. 기존 22팀은 `QA_LEGACY=1`도 지정합니다.
+기기 학습은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.6.0.apk python3 tests/device_ui.py`로 시험합니다. 같은 환경 변수와 `python3 tests/device_trial.py`를 사용하면 시드 20261225의 확장 60경기를 재현합니다. 기존 22팀은 `QA_LEGACY=1`도 지정합니다.
 
-선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`, `python3 tests/forecast_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.5.0.apk.sha256`에서 확인할 수 있습니다.
+선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`, `python3 tests/forecast_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.6.0.apk.sha256`에서 확인할 수 있습니다.
 
 최초 로컬 빌드는 프로젝트의 `private-signing`에 별도의 서명키를 만듭니다. 이 폴더는 비공개로 두세요. 직접 만든 키로 서명한 파일은 공개 APK와 서명이 달라 덮어쓸 수 없습니다. 서명키와 테스트에 사용한 게임 캡처는 배포본에 포함하지 않습니다.
 
