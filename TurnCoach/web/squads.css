@@ -54,7 +54,7 @@
   color: var(--gray);
   font-size: 13px;
 }
-.sp-choice:nth-of-type(-n+3) .sp-rank,
+.sp-choice:nth-of-type(-n + 3) .sp-rank,
 .sp-result {
   color: var(--violet);
   background: var(--light);
@@ -133,5 +133,166 @@
   }
   .sp-choice > svg {
     display: none;
+  }
+}
+
+.sp-banner-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.sp-banner-actions button {
+  min-height: 42px;
+  font-size: 13px;
+}
+.sp-idea {
+  margin: 4px 0;
+  display: block;
+  color: #126862;
+  font-size: 13px;
+  font-weight: 570;
+  line-height: 1.5;
+}
+.sp-guide {
+  margin: 0 0 17px;
+}
+.sp-guide h3 {
+  font-size: 15px;
+  letter-spacing: -0.035em;
+  margin: 18px 0 6px;
+}
+.sp-guide p,
+.sp-banner p {
+  color: #454a64;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.sp-strategy {
+  background: linear-gradient(135deg, #ebf9f6, #f3f6ff);
+  border-radius: 16px;
+  padding: 15px;
+}
+.sp-strategy .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sp-strategy strong {
+  color: #08675b;
+  font-size: 13px;
+}
+.sp-strategy small {
+  font-size: 12px;
+  color: #4e5570;
+}
+.sp-strategy h3 {
+  font-size: 17px;
+  margin-top: 9px;
+  line-height: 1.45;
+}
+.sp-guide p.sp-edited {
+  padding: 10px;
+  background: #fff6e9;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #884713;
+  margin: 9px 0;
+}
+.sp-lineup {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+.sp-lineup span {
+  padding: 8px 5px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #383950;
+  background: #f4f5f9;
+  font-weight: 670;
+  border-radius: 10px;
+  text-align: center;
+}
+.sp-lineup small {
+  display: block;
+  font-size: 11px;
+  font-weight: 570;
+  margin-bottom: 2px;
+  color: #63687e;
+}
+.sp-lineup span:first-child {
+  background: #efedff;
+  color: #4637b7;
+}
+.sp-lineup span:first-child small {
+  color: #5a4abd;
+}
+.sp-caution {
+  margin: 16px 0;
+  background: #fff6e9;
+  color: #884713;
+  font-size: 13px;
+  border-radius: 12px;
+  padding: 11px 13px;
+}
+.sp-caution p {
+  color: #72411c;
+  margin: 3px 0 0;
+  font-size: 13px;
+}
+.sp-roles {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.sp-roles summary {
+  min-height: 46px;
+  line-height: 1.55;
+}
+.sp-role {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.sp-role strong {
+  font-size: 14px;
+}
+.sp-role .inline {
+  flex-wrap: wrap;
+}
+.sp-role p {
+  font-size: 13px;
+}
+.sp-role .tag {
+  font-size: 11px;
+}
+.sp-detail .sp-actions {
+  z-index: 1;
+}
+@media (max-width: 355px) {
+  .sp-banner .row {
+    flex-wrap: wrap;
+  }
+  .sp-lineup span {
+    font-size: 12px;
+    padding: 8px 3px;
+  }
+  .sp-strategy {
+    padding: 13px;
+  }
+  .sp-choice {
+    gap: 6px;
+  }
+  .sp-choice > b {
+    font-size: 15px;
+  }
+  .sp-idea {
+    font-size: 12px;
+  }
+  .sp-banner-actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .sp-banner-actions button {
+    flex: 1 0 auto;
   }
 }

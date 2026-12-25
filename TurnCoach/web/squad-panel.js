@@ -6,11 +6,40 @@ window.SquadPanel = (() => {
   const entries = () => window.SP_DATA?.teams || [];
   const entry = (id) => entries().find((row) => row.id === id);
   const saved = (id) => (id === slot() ? S : S.spParties?.[id]);
+  // The two rankings use different orders. Keep advice attached to a preset,
+  // never to a rank or a user's edited slot.
+  function guideFor(row) {
+    const g = window.SQUAD_GUIDES?.[row?.id];
+    if (
+      !g ||
+      g.pick !== row.pick ||
+      g.roles?.length !== 6 ||
+      !row.sets.every((set, i) => g.species?.[i] === set.species)
+    )
+      return null;
+    return g;
+  }
+  function changed(row, state) {
+    if (!state) return false;
+    return (
+      state.team.length !== row.sets.length ||
+      row.sets.some((p, i) => {
+        const liveSet = state.team[i];
+        return (
+          ['species', 'ability', 'item', 'nature'].some((k) => (liveSet[k] || '') !== (p[k] || '')) ||
+          p.moves.join('|') !== liveSet.moves.join('|') ||
+          Object.keys(stats).some((k) => (liveSet.points?.[k] || 0) !== (p.points?.[k] || 0))
+        );
+      })
+    );
+  }
 
   function banner() {
     const id = slot(),
       personal = id === 'base';
-    const title = personal ? '개인 파티' : entry(id)?.title || id;
+    const row = entry(id);
+    const title = personal ? '개인 파티' : row?.title || id;
+    const guide = personal ? null : guideFor(row);
     return `<section class="card sp-banner">
       <div class="row"><div><small>${personal ? '사용 중' : '추천 파티 · ' + h(id)}</small>
         <strong>${h(title)}</strong></div>
@@ -18,7 +47,10 @@ window.SquadPanel = (() => {
       ${
         personal
           ? '<p>추천 파티로 바꿔도 내 파티와 대전 상태는 따로 보관됩니다.</p>'
-          : btn('spApply', icon('switch', 16) + '개인 파티로 전환', 'outline wide', 'base')
+          : guide
+            ? `<p>${changed(row, S) ? '원본 파티의 구성과 운용법을 확인할 수 있습니다.' : h(guide.summary)}</p>
+            <div class="sp-banner-actions">${btn('spPreview', '파티 해설', 'sub')}${btn('spApply', icon('switch', 16) + '개인 파티로 전환', 'outline', 'base')}</div>`
+            : btn('spApply', icon('switch', 16) + '개인 파티로 전환', 'outline wide', 'base')
       }
     </section>`;
   }
@@ -32,7 +64,8 @@ window.SquadPanel = (() => {
   }
 
   // Sorting the report must never reorder party slots or change the stored lineup.
-  let comparing = false;
+  let comparing = false,
+    listOffset = 0;
   const fraction = (r) => r.w / (r.w + r.d + r.l);
   const precise = (r) => (fraction(r) * 100).toFixed(2) + '%';
   function compareRate({ on, off }) {
@@ -53,6 +86,8 @@ window.SquadPanel = (() => {
     </section>`;
   }
   function list(mode) {
+    const returning = modal === 'spPreview';
+    if (!returning) listOffset = 0;
     const rows = entries().slice();
     const data = window.FC_RECORDS;
     const available =
@@ -68,6 +103,7 @@ window.SquadPanel = (() => {
     </div>`
       : '';
     const cards = rows.map((row, i) => {
+      const g = guideFor(row);
       const pair = comparing ? data[row.id] : null;
       const { rate, results } = record(row);
       const tag = row.id === slot() ? badge('사용 중', 'violet') : saved(row.id) ? badge('저장됨') : '';
@@ -75,6 +111,7 @@ window.SquadPanel = (() => {
         'spPreview',
         `<span class="sp-rank">${i + 1}</span>
           <span class="sp-summary"><strong>${h(row.title)}</strong> ${tag}
+            ${g ? `<span class="sp-idea">${h(g.summary)}</span>` : ''}
             <small>${row.sets.map((p) => h(pn(p.species))).join(' · ')}</small>
             <small>${pair ? '끔 ' + precise(pair.off) + ' · 차이 ' + compareRate(pair) : h(results)}</small>
           </span><b>${pair ? '<small style="margin:0;text-align:right;color:inherit">예측 켬</small>' + precise(pair.on) : h(rate)}</b>${icon('arrow', 15)}`,
@@ -90,6 +127,38 @@ window.SquadPanel = (() => {
       <p>${comparing ? '같은 조건에서 예측을 켜고 끈 모의대전 결과입니다. 파티 구성과 기본 선출은 1.2.0과 같고 예측 설정은 유지됩니다.' : '교체 예측을 끈 원본 파티의 전적입니다. 실제 랭크배틀 결과는 상대와 선출에 따라 달라집니다.'}</p>
         ${cards.join('') || '<p>추천 파티를 불러오지 못했습니다.</p>'}</div>`,
     );
+    if (returning) el('veil').querySelector('.sheetBody').scrollTop = listOffset;
+  }
+
+  function strategy(row, existing) {
+    const g = guideFor(row);
+    if (!g) return '';
+    const order = [...row.pick].map((n) => Number(n) - 1);
+    const pickLabel = (i) => (i === order[0] ? '선봉' : order.includes(i) ? '후속' : '대체');
+    const roleList = row.sets
+      .map(
+        (set, i) => `
+      <div class="sp-role">
+        <div class="inline"><strong>${h(pn(set.species))}</strong>${badge(pickLabel(i), i === order[0] ? 'violet' : order.includes(i) ? 'green' : '')}</div>
+        <p>${h(g.roles[i])}</p>
+      </div>`,
+      )
+      .join('');
+    return `<section class="sp-guide" aria-label="파티 해설" data-team="${h(row.id)}">
+      <div class="sp-strategy">
+        <div class="row"><strong>구성 의도 · ${h(g.tag)}</strong><small>${h(row.id)} · 원본 기준</small></div>
+        <h3>${h(g.summary)}</h3>
+        <p>${h(g.intent)}</p>
+      </div>
+      ${changed(row, existing) ? '<p class="sp-edited">저장한 구성과 원본이 다릅니다. 아래 해설은 원본 기술과 도구를 기준으로 합니다.</p>' : ''}
+      <h3>기본 선출과 운용</h3>
+      <div class="sp-lineup">${order.map((i) => `<span><small>${pickLabel(i)}</small>${h(pn(row.sets[i].species))}</span>`).join('')}</div>
+      <p>${h(g.opening)}</p>
+      <h3>상대에 따른 대체 선출 제안</h3>
+      <p>${h(g.swap)}</p>
+      <div class="sp-caution"><strong>주의할 점</strong><p>${h(g.warning)}</p></div>
+      <details class="sp-roles"><summary>여섯 마리의 역할</summary>${roleList}</details>
+    </section>`;
   }
 
   function original(row) {
@@ -132,6 +201,13 @@ window.SquadPanel = (() => {
   }
 
   function preview(id) {
+    if (!id) {
+      id = slot();
+      comparing = false;
+      listOffset = 0;
+    } else if (modal === 'spList') {
+      listOffset = el('veil').querySelector('.sheetBody').scrollTop;
+    }
     const row = entry(id);
     if (!row) return;
     const { rate, results } = record(row);
@@ -146,6 +222,8 @@ window.SquadPanel = (() => {
         'spPreview',
         row.title,
         `<div class="sp-detail">
+          ${strategy(row, existing)}
+          <h3>모의대전 기록</h3>
           ${
             comparing
               ? breakdown(window.FC_RECORDS[id])
@@ -164,7 +242,7 @@ window.SquadPanel = (() => {
                <h3>${current ? '사용 중인' : '저장한'} 파티</h3><p>수정한 구성과 마지막 대전 상태가 유지됩니다.</p>`
               : '<p>처음 적용하면 이 세 마리가 선출됩니다.</p>'
           }
-          <p>파티를 바꿔도 모델 설정은 유지됩니다.</p>
+          <p>파티를 바꿔도 모델 설정은 유지됩니다. 대체 선출은 운용 제안이며 위 전적은 원본 파티의 기록입니다.</p>
           ${members(existing || initial, !!existing)}
           <div class="sp-actions" style="bottom:calc(-24px - env(safe-area-inset-bottom))">
             ${btn('spList', '목록으로', 'soft', comparing ? 'compare' : '')}
