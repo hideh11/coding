@@ -142,7 +142,9 @@ window.TrackPanel = (() => {
     const t = B.info(S),
       foe = activeFoe(),
       a = details(mine(), true),
-      b = details(foe, true);
+      b = [details(foe, true), foe?.nature && ko('natures', foe.nature), foe?.points && '포인트 지정']
+        .filter(Boolean)
+        .join(' · ');
     const rows = [effects().join(' · '), a ? '내 ' + a : '', b ? '상대 ' + b : ''].filter(Boolean);
     const out = team().filter(B.dead).length,
       opp = [foe, ...Object.values(S.seen)].filter(B.dead).length;

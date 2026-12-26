@@ -129,3 +129,25 @@
   display: block;
   margin-bottom: 10px;
 }
+
+/* Risk labels remain visible even in the narrow floating panel. */
+.order-alert {
+  display: block;
+  margin-top: 5px;
+  color: #a63325;
+  font-size: 13px;
+}
+.hero .order-alert {
+  color: #ffecb4;
+}
+#opponentStats {
+  margin: 10px 0;
+}
+#opponentStats > summary {
+  font-weight: 700;
+  cursor: pointer;
+  padding: 8px 0;
+}
+#foeSpread[hidden] {
+  display: none;
+}

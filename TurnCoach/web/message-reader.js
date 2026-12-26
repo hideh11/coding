@@ -10,6 +10,7 @@
     pending = null,
     previous = null,
     next = 0,
+    nextTerrain = 0,
     retry = 0;
   const names = [...new Set((env.CHAMPIONS_DATA?.species || []).map((p) => p.ko.split(' (')[0]))];
   const moveNames = (env.CHAMPIONS_DATA?.moves || []).map((m) => m.ko).filter(Boolean);
@@ -217,7 +218,7 @@
     if (worker) worker.terminate();
     worker = null;
     previous = null;
-    next = retry = 0;
+    next = nextTerrain = retry = 0;
     resolve(null);
   }
   function failed() {
@@ -293,5 +294,71 @@
       return null;
     }
   }
-  env.MessageReader = { read, reset };
+  // The upper-left terrain label is separate from the battle log. Use
+  // the same on-device worker, and only accept the complete label + counter.
+  async function terrain(canvas, foeName, manual = false) {
+    const now = Date.now();
+    if (
+      !env.HAS_MESSAGE_OCR ||
+      !env.Worker ||
+      !foeName ||
+      pending ||
+      now < retry ||
+      (!manual && now < nextTerrain)
+    )
+      return null;
+    const scale = Math.min(canvas.width, (canvas.height * 16) / 9);
+    const top = Math.round(foeName.y * canvas.height - 0.009 * scale);
+    if (scale < 640 || top < 0 || top > canvas.height / 5) return null;
+    nextTerrain = now + 1800;
+    try {
+      const c = env.document.createElement('canvas');
+      c.width = 1275;
+      c.height = 144;
+      const t = c.getContext('2d');
+      t.drawImage(
+        canvas,
+        Math.round((220 * scale) / 1440),
+        top,
+        Math.round((425 * scale) / 1440),
+        Math.round((48 * scale) / 1440),
+        0,
+        0,
+        c.width,
+        c.height,
+      );
+      const data = t.getImageData(0, 0, c.width, c.height).data;
+      const pixels = new Uint8Array(c.width * c.height);
+      let left = 0,
+        right = 0;
+      for (let i = 0; i < pixels.length; i++) {
+        const k = 4 * i;
+        pixels[i] = 255 - Math.min(data[k], data[k + 1], data[k + 2]);
+        if (pixels[i] < 95) {
+          if (i % c.width < 0.7 * c.width) left++;
+          else right++;
+        }
+      }
+      if (left < 700 || right < 200 || left + right > pixels.length * 0.28) return null;
+      if (!worker) worker = createWorker();
+      const out = await new Promise((finish) => {
+        pending = { finish, history: false, timeout: env.setTimeout(failed, TIMEOUT) };
+        try {
+          worker.postMessage({ width: c.width, height: c.height, pixels });
+        } catch {
+          failed();
+        }
+      });
+      if (!out || out.conf < 86) return null;
+      const match = out.text
+        .replace(/\s/g, '')
+        .match(/^(그래스|일렉트릭|사이코|미스트)필드상태([1-8])\/([58])$/);
+      if (!match || +match[2] > +match[3]) return null;
+      const types = { 그래스: 'Grassy', 일렉트릭: 'Electric', 사이코: 'Psychic', 미스트: 'Misty' };
+      return { value: types[match[1]], counter: match[2] + '/' + match[3] };
+    } catch {
+      return null;
+    }
+  }
+  env.MessageReader = { read, reset, terrain };
 })(window);

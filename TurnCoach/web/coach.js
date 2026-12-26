@@ -328,7 +328,8 @@
     if (nullified || r.max === 0) return { m, priority, loss: 0, ko: 0, text: '0%', harmless: true };
     const full = r.currentHP === r.maxHP,
       single = r.move.hits === 1;
-    const disguise = full && b.ability === 'Disguise' && !pierces;
+    const disguise = b.species === 'Mimikyu' && b.ability === 'Disguise' && !pierces;
+    const disguiseCost = Math.max(1, Math.floor(r.maxHP / 8));
     const sash =
       full &&
       single &&
@@ -337,8 +338,16 @@
     const acc = accuracy(m, a, b, field, r.move.hits);
     const absorbed = disguise && single;
     const band = !field.previewOnly && single && b.item === 'Focus Band' && itemOn(b, field);
-    const ko = sash || disguise ? 0 : clamp(r.immediateKOChance) * acc * (band ? 0.9 : 1);
-    const loss = absorbed ? 0.125 : clamp((r.min + r.max) / (2 * r.currentHP)) * acc;
+    const ko = disguise
+      ? r.currentHP <= disguiseCost
+        ? acc
+        : 0
+      : sash
+        ? 0
+        : clamp(r.immediateKOChance) * acc * (band ? 0.9 : 1);
+    const loss = absorbed
+      ? clamp(disguiseCost / r.currentHP) * acc
+      : clamp((r.min + r.max) / (2 * r.currentHP)) * acc;
     const note = disguise
       ? ' · 탈 유지 가정'
       : sash
@@ -348,6 +357,23 @@
           : '';
     const text = absorbed ? '탈 소모' : span(r) + (r.move.hits > 1 ? ' (' + r.move.hits + '회)' : '');
     return { m, r, priority, acc, ko, loss, text, note };
+  }
+
+  // Incoming HP loss is limited by remaining HP and known one-hit survival.
+  function received(hit, target) {
+    if (!hit.r || hit.text === '탈 소모') return hit.text;
+    const r = hit.r;
+    const limit = r.currentHP - Number(hit.note.includes('1타 생존'));
+    if (r.max <= limit) return hit.text;
+    const shown = (amount) =>
+      amount >= r.currentHP && !target.currentHP && Number.isFinite(target.hpPercent)
+        ? target.hpPercent
+        : Math.floor((1000 * amount) / r.maxHP) / 10;
+    const low = shown(Math.min(r.min, limit)),
+      high = shown(limit);
+    return (
+      (low === high ? high : low + '~' + high) + '%' + (r.move.hits > 1 ? ' (' + r.move.hits + '회)' : '')
+    );
   }
 
   // The same possible enemy attacks are compared for every switch-in.
@@ -629,8 +655,12 @@
           : '') +
         (warning ? ' · ' + warning : '') +
         (before > 0.35 ? ' · 행동 전 기절 주의' : '') +
-        (hit.acc < 1 ? ' · 명중 추정 ' + percent(hit.acc) : '');
-      add({ ...row, reason, detail, score }, [
+        (hit.acc < 1
+          ? (m.multiaccuracy && hit.r.move.hits > 1 && p.ability !== 'Skill Link'
+              ? ' · 전타 명중 추정 '
+              : ' · 명중 추정 ') + percent(hit.acc)
+          : '');
+      add({ ...row, reason, detail, score, survive }, [
         1,
         0,
         0,
@@ -710,7 +740,7 @@
       const power = (0.62 * h.loss + 0.38 * h.ko) * (1 - turn(danger, h.priority).before);
       if (power > best) {
         best = power;
-        follow = (h.m.ko || name) + ' ' + h.text;
+        follow = h.m.ko || name;
       }
     }
     const cost = danger.loss * 53 + danger.ko * 64 + (danger.worst?.ko || 0) * 18;
@@ -724,7 +754,7 @@
       ? (current ? '교체 시 ' : '다음 턴 ') +
         (danger.worst.m.ko || danger.worst.m.name) +
         ' 피해 ' +
-        danger.worst.text +
+        received(danger.worst, p) +
         (danger.worst.note || '')
       : '상대 공격 정보 부족';
     const detail =
@@ -739,6 +769,7 @@
         kind: 'switch',
         name: p.species,
         index,
+        survive: 1 - danger.ko,
         title: '교체 · ' + (species.get(p.species).ko || p.species),
         reason,
         detail,
@@ -814,7 +845,12 @@
       : out
         ? '내 포켓몬 기절 · 다음 출전 후보' + ctx.inferred
         : (worst
-            ? ctx.source + ' · ' + (worst.m.ko || worst.m.name) + ' 피해 ' + worst.text + (worst.note || '')
+            ? ctx.source +
+              ' · ' +
+              (worst.m.ko || worst.m.name) +
+              ' 피해 ' +
+              received(worst, mine) +
+              (worst.note || '')
             : '상대 공격 정보 부족') + ctx.inferred;
     return {
       actions,

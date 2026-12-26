@@ -160,7 +160,15 @@ with sync_playwright() as pw:
     assert js("!result.forecast.enabled && result.forecast.targets.length===2")
     assert js("""()=>{const ctx=ForecastPanel.context();
       const plain=TurnRL.apply(Coach.rank({...ctx,model:null}),ctx,SP_DATA.model,100);
-      return plain.actions.every((a,i)=>a.score===result.actions[i].score && a.name===result.actions[i].name)}""")
+      // The independent live-battle review remains on when forecasting is off.
+      const expected=BattleReview.refine(ctx,plain);
+      return result.actions.length===plain.actions.length && expected.actions.every((a,i)=>{
+        const current=result.actions[i];
+        const original=plain.actions.find(row=>row.kind===current.kind && row.index===current.index);
+        return original && !current.forecastDelta && current.name===a.name && current.score===a.score &&
+          current.riskLevel===a.riskLevel && current.checkPenalty===a.checkPenalty &&
+          Math.abs(current.score+current.checkPenalty-original.score)<0.005;
+      })}""")
     page.goto(URL+'?live')
     page.set_viewport_size({'width':258,'height':187})
     js("""()=>{recall('Garchomp',91); waiting=false;render()}""")

@@ -6,7 +6,7 @@ from zipfile import ZipFile
 from playwright.sync_api import sync_playwright
 from device_ui import ROOT, URL, TYPES
 
-with ZipFile(os.getenv("QA_APK", ROOT / "dist/TurnCoach-1.10.1.apk")) as z:
+with ZipFile(os.getenv("QA_APK", ROOT / "dist/TurnCoach-1.11.0.apk")) as z:
     assets = {k[7:]: z.read(k) for k in z.namelist() if k.startswith('assets/')}
 errors = []
 

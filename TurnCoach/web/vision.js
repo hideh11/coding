@@ -14,6 +14,11 @@
     if (!labels.has(k)) labels.set(k, []);
     labels.get(k).push(p.name);
   }
+  const families = new Map(species.map((p) => [p.name, labels.get(keyName(p))]));
+  // In-battle states (e.g. Busted Mimikyu) share one team registration.
+  // A team preview can only disambiguate independently registered forms.
+  const ids = new Map(species.map((p) => [p.name, p.officialId]));
+  const registeredForms = (names) => new Set(names.map((name) => ids.get(name))).size === names.length;
   function unit(a) {
     let sum = 0,
       sum2 = 0;
@@ -120,6 +125,7 @@
       best = {
         score,
         faint,
+        active,
         x,
         y,
         n,
@@ -198,6 +204,7 @@
       values = [];
     for (let y = c.y; y < c.y + c.h; y++) {
       let gap = 0,
+        first = 0,
         end = 0,
         count = 0,
         dark = 0;
@@ -206,14 +213,18 @@
         const t = tone(d, 4 * (y * w + c.x + i));
         if (t === 4) dark++;
         if (t > 0 && t < 4 && gap <= Math.max(2, c.w * 0.035)) {
+          if (!count) first = i;
           end = i + 1;
           gap = 0;
           count++;
           counts[t]++;
         } else gap++;
       }
-      const q = end / c.w;
-      if (count + dark < c.w * 0.72 || count < end * 0.82) continue;
+      // The active player's highlighted, slanted frame can leave a few
+      // dark pixels before the fill. They are outside the actual track.
+      const inset = anchor?.active ? first : 0;
+      const q = (end - inset) / (c.w - inset);
+      if (count + dark < c.w * 0.72 || count < (end - inset) * 0.82) continue;
       if (!count) {
         if (anchor?.faint && dark > c.w * 0.8) values.push(0);
         continue;
@@ -252,7 +263,9 @@
         const k = 4 * ((y + j) * img.width + x + i);
         const light = Math.min(data[k + 1], data[k] + 29, data[k + 2] + 29);
         const value =
-          foe && i < w * 0.027 && j < 0.38 * h ? 0 : clip((light - (foe ? 125 : 162)) / (foe ? 110 : 83));
+          foe && i < w * 0.027 && j < 0.38 * h
+            ? 0
+            : clip((light - (foe ? 125 : 162)) / (foe ? 110 : 83));
         a[j * w + i] = value;
         xs[i] += value;
         ys[j] += value;
@@ -289,9 +302,138 @@
       }
     return { ratio, bits: btoa(bits), vector: unit(v) };
   }
-  function predict(f, team, side) {
+  // PREVIEW_FEATURES loads after this script. The same premultiplied RGBA
+  // profiles work in battle if we exclude the diagonal border of the badge.
+  let profiles;
+  function iconProfiles() {
+    if (!profiles && env.PREVIEW_FEATURES?.size === 16) {
+      profiles = new Map();
+      for (const [name, bits] of env.PREVIEW_FEATURES.samples) {
+        if (!profiles.has(name)) profiles.set(name, []);
+        const raw = atob(bits),
+          rgba = new Uint8Array(16 * 16 * 4);
+        for (let i = 0; i < raw.length; i++) {
+          rgba[i * 2] = (raw.charCodeAt(i) >> 4) * 17;
+          rgba[i * 2 + 1] = (raw.charCodeAt(i) & 15) * 17;
+        }
+        profiles.get(name).push(rgba);
+      }
+    }
+    return profiles;
+  }
+  function iconMatch(img, anchor, foe) {
+    if (!anchor?.n || anchor.faint || !iconProfiles()) return null;
+    const { data, width, height } = img,
+      { n } = anchor;
+    const x = anchor.x - n * (foe ? 0.27 : 0.24),
+      y = anchor.y - n * (foe ? 0.015 : 0);
+    const pad = 0.22 * n;
+    if (x < pad || y < pad || x + pad >= width || y + pad >= height) return null;
+    // Estimate this frame's pink/purple background. No colour samples from
+    // the screenshot, icon crops or scores are persisted.
+    const bg = [[], [], []];
+    for (let j = -5; j <= 5; j++)
+      for (let i = -4; i <= 4; i++) {
+        const k = 4 * (Math.floor(y + j * n * 0.03) * width + Math.floor(x + i * n * 0.036));
+        const r = data[k],
+          g = data[k + 1],
+          b = data[k + 2];
+        if (foe ? r > g + 60 && r > b + 20 && b > g + 30 : b > r + 50 && b > g + 50)
+          for (let c = 0; c < 3; c++) bg[c].push(data[k + c]);
+      }
+    if (bg[0].length < 6) return null;
+    const base = bg.map((a) => a.sort((l, r) => l - r)[a.length >> 1]);
+    const scores = new Map(),
+      obs = new Float32Array(16 * 16 * 4);
+    const indices = [];
+    for (let j = 0; j < 16; j++)
+      for (let i = 0; i < 16; i++)
+        if (Math.abs(i - 7.5 + (j - 7.5) * 0.35) < 6 && Math.abs(j - 7.5) < 7)
+          indices.push(4 * (j * 16 + i));
+    function trial(dx, dy, names) {
+      const step = (0.395 * n) / 16;
+      let energy = 0;
+      for (const i of indices) {
+        const u = x + dx * n + (((i / 4) % 16) - 8) * step,
+          v = y + dy * n + ((i >> 6) - 8) * step;
+        obs[i] = obs[i + 1] = obs[i + 2] = 0;
+        for (let j = 0; j < 3; j++)
+          for (let l = 0; l < 3; l++) {
+            const k =
+              4 *
+              (Math.floor(v + ((j + 0.5) * step) / 3) * width + Math.floor(u + ((l + 0.5) * step) / 3));
+            for (let c = 0; c < 3; c++) obs[i + c] += data[k + c];
+          }
+        for (let c = 0; c < 3; c++) {
+          const diff = (obs[i + c] = obs[i + c] / 9 - base[c]);
+          energy += diff * diff;
+        }
+      }
+      if (energy < indices.length * 450) return;
+      for (const name of names) {
+        let score = scores.get(name) || 0;
+        for (const ref of profiles.get(name)) {
+          let dot = 0,
+            norm = 0;
+          for (const i of indices) {
+            const alpha = ref[i + 3] / 255;
+            for (let c = 0; c < 3; c++) {
+              const delta = ref[i + c] - base[c] * alpha;
+              dot += obs[i + c] * delta;
+              norm += delta * delta;
+            }
+          }
+          score = Math.max(score, (2 * dot) / (energy + norm + indices.length * 90));
+        }
+        scores.set(name, score);
+      }
+    }
+    const ranked = () => [...scores].sort((a, b) => b[1] - a[1]);
+    trial(0, 0, profiles.keys());
+    if (scores.size < 2) return null;
+    const nearby = ranked()
+      .slice(0, 20)
+      .map(([name]) => name);
+    for (const dx of [-0.015, 0, 0.015])
+      for (const dy of [-0.015, 0, 0.015]) if (dx || dy) trial(dx, dy, nearby);
+    const [[name, score], [, next]] = ranked();
+    // Compare across species and colours. Shared or nearly identical icons
+    // must not distinguish forms or abilities on their own.
+    return score >= 0.79 && score - next >= 0.055 ? { name, score, gap: score - next } : null;
+  }
+  // Keep manual crops authoritative. A corner detector can lend its icon
+  // position only if both the name and the track refer to that same plate.
+  function iconAnchor(img, opts, side, anchor) {
+    const name = opts[side + 'Name'],
+      bar = opts[side + 'Bar'];
+    if (!name && !bar) return anchor;
+    const a = name && bar ? locate(img, side === 'foe') : anchor;
+    if (!a?.n) return null;
+    for (const [manual, auto] of [
+      [name, a.name],
+      [bar, a.bar],
+    ]) {
+      if (!manual) continue;
+      const c = crop(img, manual),
+        ref = crop(img, auto);
+      if (
+        !c ||
+        !ref ||
+        Math.abs(c.x - ref.x) > a.n * 0.09 ||
+        Math.abs(c.y + c.h / 2 - ref.y - ref.h / 2) > a.n * 0.05 ||
+        c.h > ref.h + a.n * 0.09 ||
+        c.w > ref.w + a.n * 0.1 ||
+        (manual === bar && Math.abs(c.x + c.w - ref.x - ref.w) > a.n * 0.09)
+      )
+        return null;
+    }
+    return a;
+  }
+  function predict(f, opts, side, img, anchor) {
     const none = { name: null, confidence: 0, candidates: [], learned: false };
     if (!f) return none;
+    const foe = side === 'foe',
+      team = foe ? null : opts.team;
     const ranking = [];
     let highest = 0;
     function score(t, names, learned) {
@@ -312,11 +454,15 @@
       }
       const score = corr - 0.4 * distance + (learned && corr > 0.65 ? 0.06 : 0);
       highest = Math.max(highest, score);
-      if (team?.length) names = names.filter((n) => team.includes(n));
-      if (names.length) ranking.push({ names, score, learned });
+      if (!team?.length || names.some((n) => team.includes(n))) ranking.push({ names, score, learned });
     }
     for (const t of templates) score(t, t.names, false);
-    for (const t of samples) if (t.side === side) score(t, [t.name], true);
+    for (const t of samples)
+      if (t.side === side) {
+        // A correction teaches the spelling, not the form of a future opponent.
+        const names = families.get(t.name);
+        score(t, registeredForms(names) ? names : [t.name], true);
+      }
     ranking.sort((a, b) => b.score - a.score);
     if (!ranking.length) return none;
     const top = ranking[0],
@@ -324,14 +470,52 @@
     const margin = top.score - (next?.score || 0);
     const candidates = [...new Set(ranking.flatMap((r) => r.names))].slice(0, 6);
     const confidence = pct(clip(0.18 + 0.93 * top.score + Math.min(0.145, margin)));
-    const name =
-      top.names.length === 1 &&
-      top.score >= highest - 0.065 &&
-      top.score > 0.35 &&
-      margin > 0.035 &&
-      confidence >= 0.65
-        ? top.names[0]
-        : null;
+    const reliable =
+      top.score >= highest - 0.065 && top.score > 0.35 && margin > 0.035 && confidence >= 0.65;
+    if (!reliable || top.names.length > 1 || confidence < 0.72) {
+      const icon = iconMatch(img, iconAnchor(img, opts, side, anchor), foe);
+      const match = icon && ranking.find((entry) => entry.names.includes(icon.name));
+      // Small lettering can shift the first few text scores. Only a strong,
+      // separated icon with supporting glyph evidence can resolve a tie.
+      const corroborated =
+        match &&
+        (!reliable || confidence < 0.72 || top.names.includes(icon.name)) &&
+        ((match.score > 0.35 && match.score >= highest - 0.1) ||
+          (highest < 0.5 && match.score > 0.18 && icon.score >= 0.84 && icon.gap >= 0.12));
+      const group = corroborated ? match.names : top.names;
+      const roster = foe ? opts.preview : team;
+      const listed = group.filter((n) => roster?.includes(n));
+      const conflict = icon && listed.length && !listed.includes(icon.name);
+      if (corroborated && !conflict && group.every((n) => profiles.has(n))) {
+        return {
+          name: icon.name,
+          confidence: pct(icon.score),
+          learned: match.learned,
+          formSource: 'icon',
+          candidates: [
+            icon.name,
+            ...(group.length > 1 ? group : candidates).filter((n) => n !== icon.name),
+          ].slice(0, 6),
+        };
+      }
+      if (group.length > 1) {
+        if (reliable && listed.length === 1 && !conflict && (registeredForms(group) || !foe))
+          return {
+            name: listed[0],
+            confidence,
+            learned: top.learned,
+            formSource: foe ? 'preview' : 'team',
+            candidates: [...listed, ...group.filter((n) => n !== listed[0])],
+          };
+        return {
+          ...none,
+          formAmbiguous: reliable || !!corroborated,
+          candidates: group,
+          confidence: Math.min(0.6, confidence),
+        };
+      }
+    }
+    const name = reliable ? top.names[0] : null;
     return {
       name,
       confidence: name ? confidence : Math.min(0.6, confidence),
@@ -356,7 +540,7 @@
       result.regions[side + 'Name'] = nameRect || null;
       result.regions[side + 'Bar'] = barRect || null;
       result[side] = {
-        ...predict(feature, side === 'own' ? options.team : null, side),
+        ...predict(feature, options, side, img, anchor),
         ...health(img, barRect, options[side + 'Bar'] ? null : anchor),
       };
     }

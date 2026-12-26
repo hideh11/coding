@@ -132,6 +132,7 @@ window.BattleState = (() => {
     const old = get(s.field, path);
     if ((!old && !v) || (old === v && !restart)) return false;
     const t = info(s);
+    if (path === 'terrain') delete t.hudTerrain;
     put(s.field, path, v);
     delete t.timers[path];
     let d = duration(path, v);
@@ -157,6 +158,13 @@ window.BattleState = (() => {
     if (!Number.isInteger(to) || to <= t.turn || to > 999) return false;
     const n = to - t.turn;
     t.turn = to;
+    // A HUD counter alone does not specify remaining turns. Only carry it
+    // through the current turn, unless the log or player has taken over.
+    if (t.hudTerrain) {
+      if (s.field.terrain === t.hudTerrain.value) delete s.field.terrain;
+      delete t.hudTerrain;
+    }
+    delete t.ignoreHudTerrain;
     for (const p of [...s.team, s.foe, t.lastFoe]) if (p?.firstTurn) p.firstTurn = false;
     for (const [path, timer] of Object.entries(t.timers)) {
       timer.left -= n;

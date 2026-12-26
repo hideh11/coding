@@ -98,15 +98,17 @@ const PolicyPanel = (() => {
   function apply(ctx) {
     const use = on();
     const base = Coach.rank(use && !current.personal ? { ...ctx, model: null } : ctx);
+    let ranked;
     try {
-      return ForecastPanel.apply(
+      ranked = ForecastPanel.apply(
         TurnRL.apply(base, ctx, use ? current.policy : null, use ? current.strength : 0),
         ctx,
       );
     } catch {
       if (use) warning = '현재 대면에는 모델을 적용하지 못했습니다. 기본 추천을 사용합니다.';
-      return { ...Coach.rank(ctx), rlFailed: true };
+      ranked = { ...Coach.rank(ctx), rlFailed: true };
     }
+    return BattleReview.refine(ctx, ranked);
   }
   function scoreLabel(a) {
     const external = Number.isFinite(a.q);
@@ -115,7 +117,8 @@ const PolicyPanel = (() => {
     const title = external ? h(marker()) + ' · ' + (current.personal ? '기본+개인' : '기본') : '기존';
     const model = external ? ' ' + diff(a.rlDelta) : '';
     const predicted = adjusted ? ' · 예측 ' + diff(a.forecastDelta) : '';
-    return `<div class="qline">${title} ${a.localScore.toFixed(2)}${model}${predicted} → ${a.score.toFixed(2)}점</div>`;
+    const review = a.checkPenalty ? ' · 피해·생존 ' + diff(-a.checkPenalty) : '';
+    return `<div class="qline">${title} ${a.localScore.toFixed(2)}${model}${predicted}${review} → ${a.score.toFixed(2)}점</div>`;
   }
   function diff(n) {
     return (n >= 0 ? '+' : '−') + Math.abs(n).toFixed(2);
@@ -254,7 +257,10 @@ const PolicyPanel = (() => {
     if (!before.actions.length)
       return '<p class="hint">대전 분석에서 상대 이름과 HP를 지정하면 현재 대면으로 순위를 비교할 수 있습니다.</p>';
     const baseline = Coach.rank(entry.personal || !entry.strength ? ctx : { ...ctx, model: null });
-    const after = ForecastPanel.apply(TurnRL.apply(baseline, ctx, entry.policy, entry.strength), ctx);
+    const after = BattleReview.refine(
+      ctx,
+      ForecastPanel.apply(TurnRL.apply(baseline, ctx, entry.policy, entry.strength), ctx),
+    );
     const pos = (a) =>
       before.actions.findIndex((b) => b.kind === a.kind && b.index === a.index && b.name === a.name);
     return `<div class="compare"><div class="row"><b>현재 대면</b><span>${h(pn(mine().species))} vs ${h(pn(S.foe.species))}</span></div>

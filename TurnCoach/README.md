@@ -1,8 +1,17 @@
-# 턴코치 랩 1.10.1
+# 턴코치 랩 1.11.0
 
 한국어 포켓몬 챔피언스 싱글배틀 연습과 복기용 Android 앱입니다. 내 파티를 등록해 두면 화면에 보이는 이름과 HP 바를 읽고, 현재 기술과 교체 후보를 비교합니다. 게임 조작은 플레이어가 직접 합니다.
 
-**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.10.1.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.10.1-source.zip)
+**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.11.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.11.0-source.zip)
+
+## 1.11.0 · 동명 폼 인식과 행동 전 기절 위험
+
+[변경 사항과 피해 계산 예시](docs/TurnCoach-1.11.0-KO.md) · [APK 체크섬](dist/TurnCoach-1.11.0.apk.sha256)
+
+- 대전 중 로토무처럼 이름이 같은 폼은 아이콘과 선출 명단으로 구분합니다. 명단과 아이콘이 충돌하면 **폼 선택**을 누르세요.
+- 내구에 따른 피해 범위와 현재 HP 한도를 표시합니다. **상대 수정 → 상대 성격 · 능력 포인트**에서 배분을 지정할 수 있습니다.
+- 행동 전에 먼저 쓰러질 수 있는 기술과 교체 직후 쓰러질 수 있는 후보를 따로 점검합니다. **상세 · 수정**에서 우선도와 스피드, 위협이 되는 기술을 확인하세요.
+- 한국어 메시지 자동 인식이 켜져 있으면 상단의 필드 이름과 턴 표시를 확인해 이번 턴의 계산에 적용합니다.
 
 ## 1.10.1 · 실전에서 선택할 때 알 수 있었던 정보로 학습
 
@@ -148,7 +157,7 @@ python3 rl/train.py demo.json --check
 
 ## 지원 범위
 
-- 싱글 M-D 도감 288개 등록 항목과 배틀 중 폼을 포함한 383개 계산 항목을 지원합니다. 이름표가 같은 폼, 별명, 상태와 필드는 직접 확인하세요. 파티 사진은 이름이 보이는 한국어 6칸 화면에서 읽습니다. 선출 화면은 우측 아이콘과 타입 기호를 읽습니다. 추천은 싱글 3마리 기준입니다.
+- 싱글 M-D 도감 288개 등록 항목과 배틀 중 폼을 포함한 383개 계산 항목을 지원합니다. 같은 이름의 폼은 아이콘과 명단을 대조합니다. 판별이 어려운 폼, 별명, 상태와 필드는 직접 확인하세요. 파티 사진은 이름이 보이는 한국어 6칸 화면에서 읽습니다. 선출 화면은 우측 아이콘과 타입 기호를 읽습니다. 추천은 싱글 3마리 기준입니다.
 - 상대 정보가 없으면 2026년 11월 Pokémon Showdown 싱글 M-C 집계 또는 습득 가능 기술로 추정합니다. 개인화는 사용자가 남긴 선택 평가로 학습합니다. 추천 점수는 승률과 다릅니다.
 - HP는 바의 길이로 추정하므로 오차가 있습니다. 같은 값을 연속 확인해도 오인식이 반복될 수 있습니다. 이름표가 가려지거나 화면 공유가 차단된 환경에서는 직접 입력하세요.
 - 한국어 공개 화면 표본과 브라우저 통합 시험을 거쳤습니다. 실제 Android 휴대폰과 태블릿의 화면 공유·회전·발열·게임 호환성은 검증하지 못했습니다.
@@ -188,13 +197,13 @@ node tests/mobile-items.cjs
 node tests/replay_fit.cjs
 python3 -B renew/report.py --check
 python3 -B tools/embed_items.py
-python3 build_android.py --output local-build/TurnCoach-1.10.1.apk
+python3 build_android.py --output local-build/TurnCoach-1.11.0.apk
 ```
 
 빌드할 때 한국어 문자 인식용 [Tesseract.js-core 6.1.1](https://www.npmjs.com/package/tesseract.js-core/v/6.1.1)과 [tessdata_fast 한국어 모델](https://github.com/tesseract-ocr/tessdata_fast)을 확인된 SHA-256으로 검증하고 APK에 포함합니다. 라이선스는 Apache 2.0이며 앱의 **학습 기록 → 라이선스 보기**에서 확인할 수 있습니다. 기기에서 네트워크 다운로드를 하지 않습니다. 개발용 web 폴더만 열면 이 두 리소스가 없으므로 OCR은 APK로 검사하세요. [한국어 이벤트 규칙](web/event-text.js)은 [공개 다국어 말뭉치](https://github.com/abcboy101/poke-corpus/tree/454bdc303e0b10f24035c36fe6b489b53b1f8513)에서 대전 메시지의 표기와 조사를 확인했습니다.
 
 ```sh
-export QA_APK=local-build/TurnCoach-1.10.1.apk
+export QA_APK=local-build/TurnCoach-1.11.0.apk
 python3 -B tests/message_ocr.py
 python3 -B tests/battle_ui.py
 python3 -B tests/replacement_ui.py
@@ -209,7 +218,7 @@ python3 -B tests/upgrade_ui.py
 
 상대별 선출과 새 추천 파티 설명은 `python3 -B tests/trio_ui.py`와 `python3 -B tests/squad_guides_ui.py`로 확인합니다. 위의 `QA_APK`와 Python Playwright, Chromium이 필요합니다.
 
-기기 학습은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.10.1.apk python3 tests/device_ui.py`로 시험합니다. 같은 환경 변수와 `python3 tests/device_trial.py`를 사용하면 시드 20261225의 확장 60경기를 재현합니다. 기존 22팀은 `QA_LEGACY=1`도 지정합니다.
+기기 학습은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.11.0.apk python3 tests/device_ui.py`로 시험합니다. 같은 환경 변수와 `python3 tests/device_trial.py`를 사용하면 시드 20261225의 확장 60경기를 재현합니다. 기존 22팀은 `QA_LEGACY=1`도 지정합니다.
 
 선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`, `python3 tests/forecast_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.10.1.apk.sha256`에서 확인할 수 있습니다.
 
