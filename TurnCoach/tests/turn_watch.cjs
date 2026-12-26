@@ -1,0 +1,141 @@
+'use strict';
+const assert = require('node:assert/strict');
+global.window = global;
+require('../web/turn-watch.js');
+const watch = TurnWatch.create();
+const board = { own: 1, foe: 2, hp: 95, other: 91 };
+let turn = 1,
+  time = 0,
+  size = '1440/900';
+function step(menu, seconds = null, b = board, override = {}) {
+  time += 700;
+  const out = watch.step({ time, menu, turn, size, seconds, board: b, ...override });
+  if (out?.next) {
+    assert.equal(out.next, turn + 1);
+    turn++;
+  }
+  return out;
+}
+function start() {
+  watch.reset();
+  turn = 1;
+  assert.equal(step(true, 27), null);
+  assert.equal(step(true, 26), null);
+}
+function away(n = 3, b = null) {
+  for (let i = 0; i < n; i++) assert.equal(step(false, null, b), null);
+}
+function back(b = board, seconds = null) {
+  assert.equal(step(true, seconds, b), null);
+  return step(true, seconds === null ? null : seconds - 1, b);
+}
+start();
+for (let i = 0; i < 45; i++) assert.equal(step(true, 25), null);
+away(1);
+assert.equal(back(board, 44), null);
+start();
+away(4);
+assert.equal(back(board, 20), null);
+start();
+away(4);
+assert.equal(back(board, 44).cause, '선택 시간 갱신');
+assert.equal(turn, 2);
+for (let n = 0; n < 10; n++) assert.equal(step(true, 43 - n), null);
+away(2);
+assert.equal(back({ ...board, hp: 90 }).cause, 'HP 변화');
+assert.equal(turn, 3);
+away(2);
+assert.equal(back({ ...board, hp: 90, foe: 3 }).cause, '교체');
+assert.equal(turn, 4);
+start();
+away();
+assert.equal(back({ ...board, hp: 94 }).check, true);
+assert.equal(turn, 1);
+start();
+away();
+step(true, null, { ...board, hp: 48 });
+assert.equal(step(true, null, board), null);
+assert.equal(step(true, null, board).check, true);
+start();
+away();
+step(true, 45);
+assert.equal(step(true, 19), null);
+assert.equal(step(true, 18), null);
+assert.equal(turn, 1);
+start();
+away(2);
+step(true, null, null);
+step(true, null, { ...board, hp: 65 });
+assert.equal(step(true, null, { ...board, hp: 65 }).next, 2);
+start();
+away();
+step(true, null);
+step(true, 45);
+assert.equal(step(true, 44).next, 2);
+start();
+away();
+step(true, null, null);
+step(true, null, null);
+step(true, null, null);
+assert.equal(step(true, null, null).check, true);
+start();
+away();
+step(true, null);
+watch.signal('기술 사용');
+assert.equal(step(true, null).next, 2);
+start();
+step(false, 21);
+step(false, 20);
+assert.equal(back(board, 19), null);
+start();
+away();
+watch.signal('기술 사용');
+assert.equal(back().cause, '기술 사용');
+assert.equal(back(), null);
+start();
+watch.signal('기술 사용');
+away();
+assert.equal(back().check, true);
+start();
+away(100);
+assert.equal(turn, 1);
+for (const action of [
+  () => watch.reset(),
+  () => turn++,
+  () => (time += 6000),
+  () => (time -= 5000),
+  () => (size += 'x'),
+  () => step(false, null, null, { disabled: true }),
+]) {
+  start();
+  away(4);
+  watch.signal('기술 사용');
+  action();
+  assert.equal(back({ ...board, other: 40 }, 44), null);
+}
+start();
+step(false, 12);
+step(false, 11);
+away();
+assert.equal(back(board, 25).next, 2);
+start();
+away();
+step(true, 44);
+away();
+assert.equal(back(board, 41).next, 2);
+start();
+away();
+watch.signal('턴 종료');
+assert.equal(back(null).next, 2);
+start();
+away();
+assert.equal(back(null, 45).next, 2);
+start();
+away();
+step(true, 44);
+turn++;
+assert.equal(step(true, 43), null);
+assert.equal(turn, 2);
+console.log(
+  'Turn watch OK: command cycles, no-damage turn, switches, timers, noise, interruption, double count',
+);

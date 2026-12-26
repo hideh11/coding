@@ -46,7 +46,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--tools", type=Path, default=ROOT.parent / "android-build-tools")
     parser.add_argument("--assets", type=Path, default=ROOT / "web")
-    parser.add_argument("--output", type=Path, default=ROOT / "dist" / "TurnCoach-1.11.0.apk")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist" / "TurnCoach-1.12.0.apk")
     args = parser.parse_args()
     if platform.system() != "Linux":
         raise SystemExit("This script builds on Linux. On Windows use WSL2 Ubuntu with JDK 17+ and Python 3.")

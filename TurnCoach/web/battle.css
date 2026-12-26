@@ -151,3 +151,18 @@
 #foeSpread[hidden] {
   display: none;
 }
+.tc-jump summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--violet);
+  padding: 6px 0;
+}
+.tc-jump .pair {
+  align-items: end;
+  margin-top: 6px;
+}
+.tc-jump input {
+  min-width: 0;
+  width: 100%;
+}

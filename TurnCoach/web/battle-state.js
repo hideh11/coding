@@ -158,6 +158,13 @@ window.BattleState = (() => {
     if (!Number.isInteger(to) || to <= t.turn || to > 999) return false;
     const n = to - t.turn;
     t.turn = to;
+    t.turnVia = via || '턴 번호';
+    // An incoming forced replacement has not yet had its first command.
+    // An ordinary voluntary switch has already spent its turn on entry.
+    const opener = n === 1 && t.afterFaint === s.active ? s.team[s.active] : null;
+    delete t.afterFaint;
+    if (dead(s.team[s.active])) t.downAtBoundary = s.active;
+    else delete t.downAtBoundary;
     // A HUD counter alone does not specify remaining turns. Only carry it
     // through the current turn, unless the log or player has taken over.
     if (t.hudTerrain) {
@@ -165,7 +172,7 @@ window.BattleState = (() => {
       delete t.hudTerrain;
     }
     delete t.ignoreHudTerrain;
-    for (const p of [...s.team, s.foe, t.lastFoe]) if (p?.firstTurn) p.firstTurn = false;
+    for (const p of [...s.team, s.foe, t.lastFoe]) if (p?.firstTurn && p !== opener) p.firstTurn = false;
     for (const [path, timer] of Object.entries(t.timers)) {
       timer.left -= n;
       if (timer.left <= 0)
@@ -194,6 +201,8 @@ window.BattleState = (() => {
         );
       case 'turn':
         return v + '턴으로 이동';
+      case 'turnEnd':
+        return (v || '이번 ') + '턴 종료';
       case 'faint':
         return label + '기절';
       case 'ability':
@@ -233,6 +242,7 @@ window.BattleState = (() => {
     const own = s.team[s.active],
       foe = s.foe?.species ? s.foe : t.lastFoe;
     if (e.kind === 'turn') return advance(s, v, via);
+    if (e.kind === 'turnEnd') return Number.isInteger(v) && v >= 1 && advance(s, v + 1, via);
     if (e.kind === 'weather' || e.kind === 'terrain' || e.kind === 'field')
       return change(s, e.kind === 'field' ? key : e.kind, v, via, true);
     if (e.kind === 'side') {

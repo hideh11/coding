@@ -197,13 +197,28 @@
     return '';
   }
   const resultLabels = { win: '승리', loss: '패배', draw: '무승부', unknown: '종료 · 결과 미확인' };
+  // Only a numbered heading or an explicit transition is evidence of a
+  // turn. A bare duration ("2턴") also appears on the field/status screen.
+  function turnMessage(message) {
+    if (!message.includes('턴') || /\d\s+\d/.test(message)) return null;
+    const s = message.replace(/[\s\u200b-\u200f\ufeff]/g, '');
+    const end = s.match(/(?:종료|끝|[이가]?종료(?:되었|됐)(?:다|습니다)|[이가]?끝났(?:다|습니다))$/);
+    const marker = end || s.match(/(?:시작|[이가]?시작(?:됩니다|(?:되었|됐)(?:다|습니다)))$/);
+    const heading = marker ? s.slice(0, marker.index) : s;
+    if (end && /^(?:이번)?턴$/.test(heading)) return { kind: 'turnEnd', value: null };
+    if (!marker && /^\d+턴$/.test(heading)) return null;
+    const m = heading.match(/^(?:제?(\d{1,3})(?:턴째?|번째턴)|턴[:#]?(\d{1,3}))$/);
+    const value = m && Number(m[1] || m[2]);
+    return value ? { kind: end ? 'turnEnd' : 'turn', value } : null;
+  }
+  const boundary = (e) => e.kind === 'turn' || e.kind === 'turnEnd';
   function changes(message, roster, ctx, announced) {
     const s = clean(message);
     const end = outcome(s);
     if (end) return [{ kind: 'end', value: end }];
     if (s.startsWith('구애')) return lockMessage(s, roster, ctx);
-    const turn = s.match(/^(?:턴[:#]?(\d{1,2})|(\d{1,2})턴째)$/);
-    if (turn && Number(turn[1] || turn[2])) return [{ kind: 'turn', value: Number(turn[1] || turn[2]) }];
+    const turn = turnMessage(message);
+    if (turn) return [turn];
     if (/^(?:모든상태가원래대로(?:되)?돌아왔다|모든포켓몬의능력변화가사라졌다)$/.test(s))
       return [{ kind: 'clearBoosts', side: 'both', value: true }];
     for (const [kind, value, re, key] of globals) if (re.test(s)) return [{ kind, value, key: key || '' }];
@@ -346,13 +361,14 @@
     const roster = participants(ctx);
     const seen = new Set(),
       result = [];
-    const lines = input
-      .slice(0, 4096)
-      .normalize('NFKC')
-      .split(/([.!?。;；]+)/u);
+    const normalized = input.slice(0, 4096).normalize('NFKC');
+    const history = /로그|기록|리플레이|다시보기|(?:이전|지난|직전)턴/.test(clean(normalized));
+    const lines = normalized.split(/([.!?。;；]+)/u);
     for (let j = 0; j < lines.length; j += 2) {
       const phrase = lines[j];
       if (lines[j + 1]?.includes('?')) continue;
+      const pending = [];
+      let matched = 0;
       const parts = phrase
         .split(/[\r\n]+/)
         .map((s) => s.trim())
@@ -380,17 +396,43 @@
           )
             continue;
           if (!events.length) continue;
-          for (const e of events) {
-            const event = { side: '', species: '', key: '', ...e };
-            const key = JSON.stringify(event);
-            if (!seen.has(key))
-              result.push({ ...event, text: e.kind === 'end' ? resultLabels[e.value] : text });
-            seen.add(key);
-          }
+          for (const e of events) pending.push({ e, text });
+          matched += n;
           i += n - 1;
           break;
         }
       }
+      // A wrapped prefix or suffix may turn a heading into a countdown,
+      // history label or instruction. Do not retry just the matching lines.
+      const allowTurn =
+        !history &&
+        matched === parts.length &&
+        input.length <= 4096 &&
+        !lines[j + 1]?.includes('..') &&
+        !(/\d$/.test(phrase) && lines[j + 1] === '.' && /^\d/.test(lines[j + 2] || '')) &&
+        !(/^\d/.test(phrase) && lines[j - 1] === '.' && /\d$/.test(lines[j - 2] || ''));
+      for (const { e, text } of pending) {
+        if (boundary(e) && !allowTurn) continue;
+        const event = { side: '', species: '', key: '', ...e };
+        const key = JSON.stringify(event);
+        if (!seen.has(key)) result.push({ ...event, text: e.kind === 'end' ? resultLabels[e.value] : text });
+        seen.add(key);
+      }
+    }
+    // Multiple headings from one frame usually come from a scrolled log.
+    // A numbered end and the following start are independent observations.
+    const starts = result.filter((e) => e.kind === 'turn');
+    const ends = result.filter((e) => e.kind === 'turnEnd' && e.value !== null);
+    const conflict =
+      starts.length > 1 ||
+      ends.length > 1 ||
+      (starts.length &&
+        ends.length &&
+        starts[0].value !== ends[0].value + Number(result.indexOf(ends[0]) < result.indexOf(starts[0])));
+    for (let i = result.length - 1; i >= 0; i--) {
+      const e = result[i];
+      if ((conflict && boundary(e)) || (e.kind === 'turnEnd' && e.value === null && ends.length))
+        result.splice(i, 1);
     }
     const outcomes = new Set(result.filter((e) => e.kind === 'end').map((e) => e.value));
     if (outcomes.size > 1) {

@@ -71,7 +71,91 @@ window.TrackPanel = (() => {
     undo = null,
     pending = null;
   const recent = new Map();
+  // Never persist camera observations, menu state or countdown readings.
+  const watch = TurnWatch.create();
+  let turnCheck = false;
+  const watchOn = () => S.autoTurns ?? S.autoMessages !== false;
+  function interrupt() {
+    watch.reset();
+  }
+  function finished() {
+    return ReplayPanel.phase() || !!S.tracker?.book?.ended || !!MatchBook.outcome();
+  }
+  function applyTerrain(found, auto) {
+    // A fresh HUD reading is part of the just-observed turn. Keep Undo
+    // available when a single terrain refresh is the only additional change.
+    const attach = auto && undo?.turn && undo.after === signature();
+    if (!B.change(S, 'terrain', found.value, '상단 표시')) return;
+    delete S.tracker.timers.terrain;
+    S.tracker.hudTerrain = found;
+    save();
+    if (attach) undo.after = signature();
+    if (auto) render();
+  }
+  function advance(to, via, fromMenu = false) {
+    const t = B.info(S);
+    if (finished() || !Number.isInteger(to) || to <= t.turn || to > 999) return false;
+    if (!fromMenu) interrupt();
+    pending = null;
+    turnCheck = false;
+    const changed = record(() => {
+      if (B.advance(S, to, via)) B.note(S, to + '턴 시작', via);
+    });
+    if (changed && undo) undo.turn = true;
+    return changed;
+  }
+  function watchFrame(image, scan) {
+    if (
+      !live ||
+      !watchOn() ||
+      held ||
+      modal ||
+      remoteState ||
+      page !== 0 ||
+      scan?.multiple ||
+      !image?.width ||
+      !image?.height ||
+      finished()
+    ) {
+      interrupt();
+      return;
+    }
+    const o = scan?.own,
+      f = scan?.foe,
+      t = B.info(S);
+    const valid =
+      okName(o) &&
+      okName(f) &&
+      okHp(o) &&
+      okHp(f) &&
+      o.hp > 0 &&
+      f.hp > 0 &&
+      team().some((p) => p.species === o.name);
+    const board = valid ? { own: sp(o.name)?.num, foe: sp(f.name)?.num, hp: o.hp, other: f.hp } : null;
+    const observed = CommandVision.scan(image);
+    const hit = watch.step({
+      time: Date.now(),
+      turn: t.turn,
+      size: image.width + '/' + image.height,
+      menu: observed.menu,
+      seconds: observed.seconds,
+      board,
+    });
+    if (!hit || t.turn >= 999) return;
+    if (pending && pending.match !== match()) pending = null;
+    if (hit.check || pending || B.dead(mine()) || B.dead(activeFoe())) {
+      // Never discard an unconfirmed battle message to make a turn advance.
+      if (hit.next) interrupt();
+      turnCheck = true;
+      render();
+      return;
+    }
+    if (advance(hit.next, '명령 복귀 · ' + hit.cause, true)) tip(hit.next + '턴 · ' + hit.cause);
+  }
+
   function reset() {
+    interrupt();
+    turnCheck = false;
     epoch++;
     undo = pending = null;
     recent.clear();
@@ -148,11 +232,11 @@ window.TrackPanel = (() => {
     const rows = [effects().join(' · '), a ? '내 ' + a : '', b ? '상대 ' + b : ''].filter(Boolean);
     const out = team().filter(B.dead).length,
       opp = [foe, ...Object.values(S.seen)].filter(B.dead).length;
-    return `<div class="tc-summary"><div class="row">${btn('track', '대전 추적 · ' + t.turn + '턴 ' + icon('arrow', 13), 'plain')}${btn('nextTurn', '다음 턴', 'soft')}</div><small>내 생존 ${team().length - out}/${team().length} · 상대 기절 ${opp}마리${pending ? ' · 확인 필요' : ''}</small>${rows.map((s) => '<div>' + h(s) + '</div>').join('')}${t.log.length ? '<small>최근 · ' + h(t.log[0].text) + '</small>' : ''}</div>`;
+    return `<div class="tc-summary"><div class="row">${btn('track', '대전 추적 · ' + t.turn + '턴 ' + icon('arrow', 13), 'plain')}${btn('nextTurn', '다음 턴', 'soft')}</div><small>내 생존 ${team().length - out}/${team().length} · 상대 기절 ${opp}마리${pending ? ' · 확인 필요' : ''}${turnCheck ? ' · 턴 확인 필요' : ''}${t.turnVia ? ' · ' + h(t.turnVia) : ''}</small>${rows.map((s) => '<div>' + h(s) + '</div>').join('')}${t.log.length ? '<small>최근 · ' + h(t.log[0].text) + '</small>' : ''}</div>`;
   }
   function mini() {
     const t = B.info(S);
-    return btn('track', pending ? '확인' : t.turn + '턴', 'plain tc-mini');
+    return btn('track', pending ? '확인' : t.turn + (turnCheck ? '턴?' : '턴'), 'plain tc-mini');
   }
   function member(p, key, role) {
     if (!p?.species) return '';
@@ -183,7 +267,15 @@ window.TrackPanel = (() => {
       'track',
       '대전 추적 · ' + t.turn + '턴',
       `<div class="tc-body">${preview}
+   ${turnCheck ? `<div class="tc-pending"><b>다음 턴으로 넘어갔나요?</b><p>명령 화면이 돌아왔습니다. 턴이 그대로라면 현재 턴을 유지하세요.</p>${btn('turnDismiss', '현재 턴 유지', 'soft wide')}</div>` : ''}
+   ${t.turnVia ? `<small>현재 턴 반영 근거 · ${h(t.turnVia)}</small>` : ''}
    <div class="pair">${btn('nextTurn', '다음 턴', 'primary')}${btn('field', '필드 수정', 'sub')}</div>
+   ${
+     !finished() && t.turn < 999
+       ? `<details class="tc-jump"><summary>여러 턴을 놓쳤을 때</summary><small>실제 턴 번호를 입력하면 경과한 턴만큼 필드 지속 시간을 줄입니다.</small>
+   <div class="pair">${label('현재 게임 턴', `<input type="number" inputmode="numeric" min="${t.turn + 1}" max="999" id="syncTurnValue" placeholder="${t.turn + 1} 이상">`)}${btn('syncTurn', '턴 맞추기', 'sub')}</div></details>`
+       : ''
+   }
    ${!ReplayPanel.phase() && mine()?.selected && !B.dead(mine()) ? btn('pickUsedMove', '사용 기술 기록 · ' + h(pn(mine().species)), 'soft wide') : ''}
    ${ReplayPanel.buttons()}
    <div class="row">${btn('trackInput', '메시지 입력', 'plain')}${btn('trackRead', '현재 화면 읽기', 'plain')}</div>
@@ -195,7 +287,7 @@ window.TrackPanel = (() => {
    )}
    ${timers.map((k) => `<div class="row"><span>${h(timed(k))}</span><span>${btn('timerDown', '−', 'soft', k)} ${btn('timerUp', '+', 'soft', k)}</span></div>`).join('')}</div>
    ${fieldNotes()}
-   <small>현재 턴을 포함한 수치입니다. 연장 도구 등으로 다르면 ±로 보정하세요. 턴 번호 인식 또는 ‘다음 턴’으로 진행합니다.</small>
+   <small>현재 턴을 포함한 수치입니다. 연장 도구 등으로 다르면 ±로 보정하세요. 게임에서 턴이 지났는데 표시가 그대로라면 ‘다음 턴’을 누르세요.</small>
    <h3>내 선출 · 생존 ${team().filter((p) => !B.dead(p)).length}마리</h3>
    ${S.team.map((p, i) => (p.selected ? member(p, 't' + i, i === S.active ? '출전' : '후속') : '')).join('')}
    <div class="row"><h3>상대 · 확인된 정보</h3>${btn('fcOpen', '출전 기록 수정', 'plain')}</div>
@@ -206,10 +298,21 @@ window.TrackPanel = (() => {
          .join('') || '<small>상대의 이름과 HP를 확인하세요.</small>'
    }
    <h3>최근 변화</h3><ol>${log || '<li>아직 기록이 없습니다.</li>'}</ol>
+   ${toggle('autoTurns', '플로팅 중 턴 자동 추적', watchOn())}
+   <small>명령 화면이 돌아오면 HP, 교체, 기술 메시지 또는 선택 시간 변화를 확인합니다. 근거가 부족하면 턴 번호에 ?를 표시합니다.</small>
    ${toggle('autoRead', '플로팅 중 한국어 메시지 자동 인식', S.autoMessages !== false)}
    <small>실험 기능입니다. 화면 하단의 짧은 문구는 놓칠 수 있습니다. 확실하지 않은 결과는 확인 후 적용합니다. 기절을 잘못 읽었다면 직접 HP를 수정하세요.</small></div>`,
     );
+    el('autoTurns').onchange = (e) => {
+      S.autoTurns = e.target.checked;
+      turnCheck = false;
+      interrupt();
+      epoch++;
+      save();
+      render();
+    };
     el('autoRead').onchange = (e) => {
+      S.autoTurns ??= watchOn();
       S.autoMessages = e.target.checked;
       epoch++;
       MessageReader.reset();
@@ -226,8 +329,8 @@ window.TrackPanel = (() => {
   function match() {
     return JSON.stringify([S.spSlot, S.active, mine()?.species, activeFoe()?.species, B.info(S).turn]);
   }
-  function accept(events, via) {
-    if (ReplayPanel.phase()) return tip('이미 종료된 대전입니다.');
+  function acceptBatch(events, via) {
+    if (!events.length || ReplayPanel.phase()) return [];
     const applied = [];
     const end = events.find((e) => e.kind === 'end');
     const options = {};
@@ -237,26 +340,88 @@ window.TrackPanel = (() => {
       for (const e of events) if (e.kind === 'end' || B.apply(S, e, via)) applied.push(e);
       if (applied.some((e) => e.side === 'foe') && S.source === '예시') S.source = '메시지';
     }, options);
-    if (changed) tip(applied.map(B.describe).join(' · '));
+    if (!changed) return [];
+    if (via === '화면') {
+      if (applied.some((e) => e.kind === 'move')) watch.signal('기술 사용');
+      else if (applied.some((e) => ['boost', 'status', 'faint', 'clearBoosts'].includes(e.kind)))
+        watch.signal('대전 상태 변화');
+    }
+    if (end) {
+      interrupt();
+      turnCheck = false;
+      pending = null;
+    }
+    return applied;
+  }
+  function accept(events, via) {
+    if (ReplayPanel.phase()) return tip('이미 종료된 대전입니다. 새 대전을 시작하세요.');
+    // A replay step carries its own turn number. Flush any preceding actions
+    // before crossing the boundary, even if OCR returned a single block.
+    const applied = [],
+      batch = [];
+    const flush = () => applied.push(...acceptBatch(batch.splice(0), via));
+    for (const e of events) {
+      if (e.kind !== 'turn') {
+        batch.push(e);
+        continue;
+      }
+      flush();
+      if (advance(e.value, via === '화면' ? '화면 턴 번호' : '턴 번호 확인')) applied.push(e);
+    }
+    flush();
+    if (applied.length) tip(applied.map(B.describe).join(' · '));
     else tip('이미 반영했거나 현재 대면에 해당하지 않습니다.');
+  }
+  function normalizeTurns(raw, manual, score) {
+    const t = B.info(S),
+      end = raw.some((e) => e.kind === 'end');
+    const numbered = raw.some((e) => e.kind === 'turn' || (e.kind === 'turnEnd' && e.value != null));
+    let cursor = t.turn;
+    const out = [];
+    // A repeated frame can contain the last action of the previous turn.
+    // Only the suffix after a current-turn heading is still applicable.
+    let skipBefore = -1;
+    if (!manual && !end) {
+      for (let i = 0; i < raw.length; i++) {
+        const e = raw[i];
+        if (e.kind === 'turn' && e.value <= t.turn) skipBefore = e.value === t.turn ? i : raw.length;
+        if (e.kind === 'turnEnd' && e.value != null && e.value < t.turn)
+          skipBefore = e.value + 1 === t.turn ? i : raw.length;
+      }
+    }
+    for (const e of raw.slice(skipBefore + 1)) {
+      if (e.kind !== 'turn' && e.kind !== 'turnEnd') {
+        out.push(e);
+        continue;
+      }
+      if (end || finished() || (!manual && !watchOn())) continue;
+      if (e.kind === 'turnEnd' && e.value == null) {
+        if (numbered || cursor !== t.turn) continue;
+        // An unnumbered end can remain visible over many frames. Use it only
+        // as evidence for a full menu cycle, or request explicit confirmation.
+        if (!manual) {
+          const last = recent.get('end-marker');
+          recent.set('end-marker', Date.now());
+          if (last && Date.now() - last < 7500) continue;
+          if (score >= 85 && watch.signal('턴 종료 문구')) continue;
+        }
+      }
+      const to = e.kind === 'turn' ? e.value : (e.value ?? t.turn) + 1;
+      if (!Number.isInteger(to) || to <= cursor || to > 999) continue;
+      out.push({ ...e, kind: 'turn', value: to, unnumbered: e.value == null });
+      cursor = to;
+    }
+    return out;
   }
   function process(text, score, manual) {
     if (ReplayPanel.phase()) return;
     for (const [k, time] of recent) if (Date.now() - time > 7500) recent.delete(k);
+    let eventTurn = B.info(S).turn;
     const now = Date.now(),
-      events = EventText.parse(text, ctx()).filter((e) => {
-        if (e.kind === 'turn' && e.value <= B.info(S).turn) return false;
+      events = normalizeTurns(EventText.parse(text, ctx()), manual, score).filter((e) => {
+        if (e.kind === 'turn') eventTurn = e.value;
         if (manual) return true;
-        const id = JSON.stringify([
-          B.info(S).turn,
-          e.kind,
-          e.side,
-          e.species,
-          e.key,
-          e.value,
-          e.item,
-          e.absolute,
-        ]);
+        const id = JSON.stringify([eventTurn, e.kind, e.side, e.species, e.key, e.value, e.item, e.absolute]);
         const seen = recent.get(id);
         recent.set(id, now);
         return !seen || now - seen > 7500;
@@ -272,7 +437,7 @@ window.TrackPanel = (() => {
         (e) =>
           (e.kind === 'end' &&
             (score < 92 || e.value === 'unknown' || (!S.tracker.book && S.source === '예시'))) ||
-          (e.kind === 'turn' && e.value !== B.info(S).turn + 1) ||
+          (e.kind === 'turn' && (e.unnumbered || e.value !== B.info(S).turn + 1)) ||
           (e.kind === 'item' && e.side === 'own' && e.item !== mine()?.item) ||
           (e.kind === 'faint' && score < 92),
       )
@@ -346,8 +511,7 @@ window.TrackPanel = (() => {
   function nextTurn() {
     if (ReplayPanel.phase()) return tip('이미 종료된 대전입니다. 새 대전을 시작하세요.');
     const opened = modal === 'track';
-    record(() => B.advance(S, B.info(S).turn + 1, '직접'));
-    pending = null;
+    if (!advance(B.info(S).turn + 1, '직접')) return tip('현재 턴에서는 더 진행할 수 없습니다.');
     if (opened) show();
   }
   return {
@@ -357,6 +521,9 @@ window.TrackPanel = (() => {
     details,
     reset,
     frame,
+    watchFrame,
+    interrupt,
+    applyTerrain,
     process,
     activeFoe,
     commands: {
@@ -374,6 +541,16 @@ window.TrackPanel = (() => {
       trackInput: input,
       trackRead: read,
       nextTurn,
+      turnDismiss: () => {
+        turnCheck = false;
+        show();
+        render();
+      },
+      syncTurn: () => {
+        const to = Number(el('syncTurnValue')?.value);
+        if (!advance(to, '직접 보정')) return tip('현재 턴보다 큰 999 이하의 턴 번호를 입력하세요.');
+        show();
+      },
       timerDown: (k) => adjust(k, -1),
       timerUp: (k) => adjust(k, 1),
       trackPreview: () => process(el('battleText').value, 100, true),
@@ -394,6 +571,9 @@ window.TrackPanel = (() => {
       },
       trackUndo: () => {
         if (!undo || undo.after !== signature()) return tip('대전 상태가 바뀌어 취소할 수 없습니다.');
+        interrupt();
+        turnCheck = false;
+        epoch++;
         Object.assign(S, undo.before);
         previousFoe = S.tracker?.lastFoe || null;
         undo = null;

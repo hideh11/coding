@@ -259,6 +259,10 @@ function activate(i, via = '직접') {
   if (i !== S.active) {
     const next = S.team[i];
     if (next && (!next.selected || BattleState.dead(next))) return false;
+    const tracker = BattleState.info(S);
+    if (BattleState.dead(mine()) && tracker.downAtBoundary !== S.active) tracker.afterFaint = i;
+    else delete tracker.afterFaint;
+    delete tracker.downAtBoundary;
     if (mine()) clearSelections(mine());
     S.active = i;
     if (next) {
@@ -439,7 +443,7 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.11.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.12.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
  <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 파티와 대전 기록은 기기에 저장됩니다. 모델·평가 데이터와 복기 파일은 직접 내보낼 수 있습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
@@ -558,11 +562,7 @@ async function readTerrain(c, auto) {
     S.active === active;
   if (!valid() || !foe || reading?.multiple || !okName(reading?.foe) || !okHp(reading.foe)) return;
   const found = await MessageReader.terrain(c, reading.regions.foeName, !auto);
-  if (!found || !valid() || !BattleState.change(S, 'terrain', found.value, '상단 표시')) return;
-  delete t.timers.terrain;
-  t.hudTerrain = found;
-  save();
-  if (auto) render();
+  if (found && valid()) TrackPanel.applyTerrain(found, auto);
 }
 async function loadFrame(url, auto) {
   if (
@@ -587,6 +587,7 @@ async function loadFrame(url, auto) {
     lastStamp = Date.now();
     analyze();
     if (auto) {
+      TrackPanel.watchFrame(lastFrame, reading);
       // Battle messages have first use of the OCR worker. Never queue frames.
       TrackPanel.frame(c);
       void readTerrain(c, true);
@@ -599,6 +600,7 @@ async function loadFrame(url, auto) {
   } catch (e) {
     notice = '이미지를 인식할 수 없습니다.';
     if (auto) {
+      TrackPanel.interrupt();
       forgetFrame();
       render();
     } else tip(notice);
@@ -610,6 +612,7 @@ async function loadFrame(url, auto) {
 }
 window.liveFrame = (s) => loadFrame('data:image/jpeg;base64,' + s, true);
 window.lostFrame = () => {
+  TrackPanel.interrupt();
   if (!held && page === 0 && !modal) {
     forgetFrame();
     notice = '화면 공유 상태 확인';
@@ -751,7 +754,9 @@ let expanded = false;
 function sync() {
   if (!live) return;
   native?.expand(expanded || page !== 0 || !!modal);
-  native?.pause(ReplayPanel.phase() || held || page !== 0 || !!modal);
+  const paused = ReplayPanel.phase() || held || page !== 0 || !!modal;
+  if (paused) TrackPanel.interrupt();
+  native?.pause(paused);
 }
 function render() {
   let root = el('app');
@@ -1647,6 +1652,7 @@ document.addEventListener('click', (e) => {
       'applyField',
       'trackAccept',
       'nextTurn',
+      'syncTurn',
       'trackUndo',
       'fcSave',
       'saveEdit',
