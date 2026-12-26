@@ -1,0 +1,566 @@
+[
+  {
+    "id": "N023",
+    "w": 48,
+    "d": 0,
+    "l": 0,
+    "fallback": 4,
+    "cap": 0,
+    "decisions": 420,
+    "selection": {
+      "id": "N023",
+      "w": 13,
+      "d": 0,
+      "l": 3,
+      "fallback": 3,
+      "cap": 0,
+      "decisions": 141,
+      "main": "145",
+      "alt": "524",
+      "screen": {
+        "id": "N023",
+        "w": 6,
+        "d": 0,
+        "l": 2,
+        "fallback": 0,
+        "cap": 0,
+        "decisions": 48
+      }
+    },
+    "main": {
+      "pick": "145",
+      "w": 44,
+      "d": 0,
+      "l": 4,
+      "fallback": 2,
+      "cap": 0,
+      "decisions": 446
+    },
+    "alt": {
+      "pick": "524",
+      "w": 40,
+      "d": 0,
+      "l": 8,
+      "fallback": 2,
+      "cap": 0,
+      "decisions": 432
+    }
+  },
+  {
+    "id": "N115",
+    "w": 45,
+    "d": 0,
+    "l": 3,
+    "fallback": 0,
+    "cap": 0,
+    "decisions": 395,
+    "selection": {
+      "id": "N115",
+      "w": 13,
+      "d": 0,
+      "l": 3,
+      "fallback": 0,
+      "cap": 0,
+      "decisions": 147,
+      "main": "312",
+      "alt": "326",
+      "screen": {
+        "id": "N115",
+        "w": 6,
+        "d": 0,
+        "l": 2,
+        "fallback": 1,
+        "cap": 0,
+        "decisions": 53
+      }
+    },
+    "main": {
+      "pick": "312",
+      "w": 25,
+      "d": 0,
+      "l": 23,
+      "fallback": 4,
+      "cap": 0,
+      "decisions": 346
+    },
+    "alt": {
+      "pick": "326",
+      "w": 34,
+      "d": 0,
+      "l": 14,
+      "fallback": 2,
+      "cap": 0,
+      "decisions": 353
+    }
+  },
+  {
+    "id": "N018",
+    "w": 42,
+    "d": 0,
+    "l": 6,
+    "fallback": 6,
+    "cap": 0,
+    "decisions": 338,
+    "selection": {
+      "id": "N018",
+      "w": 13,
+      "d": 0,
+      "l": 3,
+      "fallback": 2,
+      "cap": 0,
+      "decisions": 136,
+      "main": "156",
+      "alt": "512",
+      "screen": {
+        "id": "N018",
+        "w": 7,
+        "d": 0,
+        "l": 1,
+        "fallback": 1,
+        "cap": 0,
+        "decisions": 51
+      }
+    },
+    "main": {
+      "pick": "156",
+      "w": 36,
+      "d": 0,
+      "l": 12,
+      "fallback": 2,
+      "cap": 0,
+      "decisions": 409
+    },
+    "alt": {
+      "pick": "512",
+      "w": 36,
+      "d": 0,
+      "l": 12,
+      "fallback": 2,
+      "cap": 0,
+      "decisions": 440
+    }
+  },
+  {
+    "id": "N089",
+    "w": 39,
+    "d": 0,
+    "l": 9,
+    "fallback": 6,
+    "cap": 0,
+    "decisions": 365,
+    "selection": {
+      "id": "N089",
+      "w": 14,
+      "d": 0,
+      "l": 2,
+      "fallback": 2,
+      "cap": 0,
+      "decisions": 150,
+      "main": "356",
+      "alt": "136",
+      "screen": {
+        "id": "N089",
+        "w": 7,
+        "d": 0,
+        "l": 1,
+        "fallback": 0,
+        "cap": 0,
+        "decisions": 78
+      }
+    },
+    "main": {
+      "pick": "356",
+      "w": 41,
+      "d": 0,
+      "l": 7,
+      "fallback": 12,
+      "cap": 0,
+      "decisions": 383
+    },
+    "alt": {
+      "pick": "136",
+      "w": 26,
+      "d": 0,
+      "l": 22,
+      "fallback": 2,
+      "cap": 0,
+      "decisions": 477
+    }
+  },
+  {
+    "id": "N006",
+    "w": 38,
+    "d": 0,
+    "l": 10,
+    "fallback": 2,
+    "cap": 0,
+    "decisions": 330,
+    "selection": {
+      "id": "N006",
+      "w": 13,
+      "d": 0,
+      "l": 3,
+      "fallback": 5,
+      "cap": 0,
+      "decisions": 107,
+      "main": "236",
+      "alt": "234",
+      "screen": {
+        "id": "N006",
+        "w": 7,
+        "d": 0,
+        "l": 1,
+        "fallback": 2,
+        "cap": 0,
+        "decisions": 64
+      }
+    },
+    "main": {
+      "pick": "236",
+      "w": 35,
+      "d": 0,
+      "l": 13,
+      "fallback": 4,
+      "cap": 0,
+      "decisions": 315
+    },
+    "alt": {
+      "pick": "234",
+      "w": 32,
+      "d": 0,
+      "l": 16,
+      "fallback": 4,
+      "cap": 0,
+      "decisions": 340
+    }
+  },
+  {
+    "id": "N029",
+    "w": 37,
+    "d": 0,
+    "l": 11,
+    "fallback": 2,
+    "cap": 0,
+    "decisions": 351,
+    "selection": {
+      "id": "N029",
+      "w": 13,
+      "d": 0,
+      "l": 3,
+      "fallback": 1,
+      "cap": 0,
+      "decisions": 150,
+      "main": "456",
+      "alt": "246",
+      "screen": {
+        "id": "N029",
+        "w": 5,
+        "d": 0,
+        "l": 3,
+        "fallback": 0,
+        "cap": 0,
+        "decisions": 71
+      }
+    },
+    "main": {
+      "pick": "456",
+      "w": 39,
+      "d": 0,
+      "l": 9,
+      "fallback": 4,
+      "cap": 0,
+      "decisions": 387
+    },
+    "alt": {
+      "pick": "246",
+      "w": 30,
+      "d": 0,
+      "l": 18,
+      "fallback": 2,
+      "cap": 0,
+      "decisions": 418
+    }
+  },
+  {
+    "id": "N070",
+    "w": 34,
+    "d": 0,
+    "l": 14,
+    "fallback": 6,
+    "cap": 0,
+    "decisions": 418,
+    "selection": {
+      "id": "N070",
+      "w": 14,
+      "d": 0,
+      "l": 2,
+      "fallback": 1,
+      "cap": 0,
+      "decisions": 152,
+      "main": "215",
+      "alt": "124",
+      "screen": {
+        "id": "N070",
+        "w": 6,
+        "d": 0,
+        "l": 2,
+        "fallback": 0,
+        "cap": 0,
+        "decisions": 79
+      }
+    },
+    "main": {
+      "pick": "215",
+      "w": 30,
+      "d": 0,
+      "l": 18,
+      "fallback": 2,
+      "cap": 0,
+      "decisions": 422
+    },
+    "alt": {
+      "pick": "124",
+      "w": 26,
+      "d": 2,
+      "l": 20,
+      "fallback": 8,
+      "cap": 2,
+      "decisions": 584
+    }
+  },
+  {
+    "id": "N004",
+    "w": 31,
+    "d": 0,
+    "l": 17,
+    "fallback": 0,
+    "cap": 0,
+    "decisions": 445,
+    "selection": {
+      "id": "N004",
+      "w": 15,
+      "d": 0,
+      "l": 1,
+      "fallback": 1,
+      "cap": 0,
+      "decisions": 126,
+      "main": "415",
+      "alt": "513",
+      "screen": {
+        "id": "N004",
+        "w": 6,
+        "d": 0,
+        "l": 2,
+        "fallback": 0,
+        "cap": 0,
+        "decisions": 71
+      }
+    },
+    "main": {
+      "pick": "415",
+      "w": 26,
+      "d": 0,
+      "l": 22,
+      "fallback": 0,
+      "cap": 0,
+      "decisions": 418
+    },
+    "alt": {
+      "pick": "513",
+      "w": 34,
+      "d": 0,
+      "l": 14,
+      "fallback": 4,
+      "cap": 0,
+      "decisions": 423
+    }
+  },
+  {
+    "id": "N048",
+    "w": 30,
+    "d": 0,
+    "l": 18,
+    "fallback": 0,
+    "cap": 0,
+    "decisions": 375,
+    "selection": {
+      "id": "N048",
+      "w": 13,
+      "d": 0,
+      "l": 3,
+      "fallback": 1,
+      "cap": 0,
+      "decisions": 129,
+      "main": "246",
+      "alt": "456",
+      "screen": {
+        "id": "N048",
+        "w": 7,
+        "d": 0,
+        "l": 1,
+        "fallback": 0,
+        "cap": 0,
+        "decisions": 64
+      }
+    },
+    "main": {
+      "pick": "246",
+      "w": 20,
+      "d": 0,
+      "l": 28,
+      "fallback": 4,
+      "cap": 0,
+      "decisions": 376
+    },
+    "alt": {
+      "pick": "456",
+      "w": 32,
+      "d": 0,
+      "l": 16,
+      "fallback": 4,
+      "cap": 0,
+      "decisions": 408
+    }
+  },
+  {
+    "id": "N035",
+    "w": 30,
+    "d": 0,
+    "l": 18,
+    "fallback": 2,
+    "cap": 0,
+    "decisions": 572,
+    "selection": {
+      "id": "N035",
+      "w": 12,
+      "d": 0,
+      "l": 4,
+      "fallback": 0,
+      "cap": 0,
+      "decisions": 165,
+      "main": "526",
+      "alt": "213",
+      "screen": {
+        "id": "N035",
+        "w": 5,
+        "d": 0,
+        "l": 3,
+        "fallback": 0,
+        "cap": 0,
+        "decisions": 86
+      }
+    },
+    "main": {
+      "pick": "526",
+      "w": 27,
+      "d": 0,
+      "l": 21,
+      "fallback": 0,
+      "cap": 0,
+      "decisions": 503
+    },
+    "alt": {
+      "pick": "213",
+      "w": 22,
+      "d": 0,
+      "l": 26,
+      "fallback": 8,
+      "cap": 0,
+      "decisions": 548
+    }
+  },
+  {
+    "id": "N039",
+    "w": 28,
+    "d": 0,
+    "l": 20,
+    "fallback": 2,
+    "cap": 0,
+    "decisions": 410,
+    "selection": {
+      "id": "N039",
+      "w": 12,
+      "d": 0,
+      "l": 4,
+      "fallback": 0,
+      "cap": 0,
+      "decisions": 146,
+      "main": "513",
+      "alt": "514",
+      "screen": {
+        "id": "N039",
+        "w": 6,
+        "d": 0,
+        "l": 2,
+        "fallback": 1,
+        "cap": 0,
+        "decisions": 67
+      }
+    },
+    "main": {
+      "pick": "513",
+      "w": 19,
+      "d": 0,
+      "l": 29,
+      "fallback": 0,
+      "cap": 0,
+      "decisions": 538
+    },
+    "alt": {
+      "pick": "514",
+      "w": 24,
+      "d": 0,
+      "l": 24,
+      "fallback": 2,
+      "cap": 0,
+      "decisions": 454
+    }
+  },
+  {
+    "id": "N055",
+    "w": 26,
+    "d": 0,
+    "l": 22,
+    "fallback": 0,
+    "cap": 0,
+    "decisions": 514,
+    "selection": {
+      "id": "N055",
+      "w": 14,
+      "d": 0,
+      "l": 2,
+      "fallback": 3,
+      "cap": 0,
+      "decisions": 148,
+      "main": "412",
+      "alt": "416",
+      "screen": {
+        "id": "N055",
+        "w": 5,
+        "d": 0,
+        "l": 3,
+        "fallback": 0,
+        "cap": 0,
+        "decisions": 73
+      }
+    },
+    "main": {
+      "pick": "412",
+      "w": 11,
+      "d": 0,
+      "l": 37,
+      "fallback": 6,
+      "cap": 0,
+      "decisions": 477
+    },
+    "alt": {
+      "pick": "416",
+      "w": 27,
+      "d": 0,
+      "l": 21,
+      "fallback": 0,
+      "cap": 0,
+      "decisions": 453
+    }
+  }
+]

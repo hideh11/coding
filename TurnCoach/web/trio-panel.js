@@ -58,15 +58,16 @@ window.TrioPanel = (() => {
   }
   const member = (i) => h(pn(ctx.team[i].species));
   function trials() {
+    if (!window.LEAGUE?.report) return '<p>시험 기록을 불러오지 못했습니다.</p>';
     const rows = [
-      ['base', '고정 기본'],
-      ['trio', '1순위'],
-      ['second', '대안 1'],
-      ['third', '대안 2'],
+      ['auto', '자동 1순위'],
+      ['main', '기본 고정'],
+      ['alt', '대체 고정'],
     ];
-    const cell = ([w, n]) => `<td>${((w * 100) / n).toFixed(1)}%<small>${w}/${n}</small></td>`;
-    return `<table class="trio-trials"><thead><tr><th>선출 방식</th><th>조건별</th><th>일반</th></tr></thead><tbody>
-      ${rows.map(([key, title]) => `<tr><th>${title}</th>${cell(TRIO_TRIALS.target[key])}${cell(TRIO_TRIALS.general[key])}</tr>`).join('')}
+    const cell = (r) =>
+      `<td>${r.w}승 ${r.d}무 ${r.l}패</td><td>${((100 * r.w) / (r.w + r.d + r.l)).toFixed(1)}%</td>`;
+    return `<table class="trio-trials"><thead><tr><th>선출 방식</th><th>576전 합산</th><th>승률</th></tr></thead><tbody>
+      ${rows.map(([k, name]) => `<tr><th>${name}</th>${cell(LEAGUE.report[k])}</tr>`).join('')}
       </tbody></table>`;
   }
   function show() {
@@ -103,9 +104,9 @@ window.TrioPanel = (() => {
       <details><summary>상대 6마리별 대응</summary><ul>${matchups}</ul></details>
       <details><summary>추천 기준과 모의대전 결과</summary>
         <p>선봉이 여러 상대를 견제할 수 있는지, 후속이 불리한 대면을 보완하는지 살핍니다. 첫 턴의 기술 위력과 명중률, 스피드, 교체기, 날씨·필드 연계를 고려합니다. 메가진화는 한 마리까지 가정합니다.</p>
-        <p>아래는 1.5.0의 기존 추천 12팀으로 측정한 합산 모의 승률입니다. 조건별 상대는 파티당 8팀, 일반 상대는 공통 32팀입니다. 각 칸에 승수와 경기 수를 함께 표시했습니다.</p>
+        <p>새 추천 파티 12팀 각각을 동일한 상대 24팀과 양쪽 진영에서 시험했습니다. 고정 선출은 각 파티 해설에 표시한 선봉과 후속입니다.</p>
         ${trials()}
-        <p>1순위는 현재 대면 점수가 가장 높은 조합입니다. 모의대전에서는 대안이 더 많이 이긴 경우도 있습니다. 표의 수치로 지금 상대에 대한 승률을 추정할 수는 없습니다.</p>
+        <p>1순위는 현재 대면 점수가 가장 높은 조합입니다. 고정 선출은 지금 화면의 대안 1·2와 다를 수 있습니다. 표의 수치로 지금 상대에 대한 승률을 추정할 수는 없습니다.</p>
       </details>
       <small>모두 HP 100%에서 시작합니다. 상대의 기술과 도구는 추정치이며, 대면 점수와 조합을 바탕으로 정한 순위입니다. 상대의 실제 선출이나 승률을 보장하지 않습니다.</small>
       <div class="trio-actions">${btn(ctx.icons ? 'iconReview' : 'back', '상대 수정', 'soft')}${btn('trioApply', '이 선출로 시작', 'primary')}</div>

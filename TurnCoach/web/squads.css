@@ -296,3 +296,10 @@
     flex: 1 0 auto;
   }
 }
+.lg-modes {
+  margin: 9px 0;
+}
+.lg-modes button {
+  padding-inline: 4px;
+  font-size: 13px;
+}

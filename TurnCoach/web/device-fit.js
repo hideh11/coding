@@ -164,9 +164,7 @@
       games = 0,
       skippedGames = 0;
     if (state !== null) {
-      check(
-        state?.version === 1 && state.baseKey === key && count(state.games) && count(state.skippedGames),
-      );
+      check(state?.version === 1 && state.baseKey === key && count(state.games) && count(state.skippedGames));
       train = restore(state.train);
       valid = restore(state.valid);
       games = state.games;
@@ -262,5 +260,52 @@
     }
     return Object.freeze({ addGame, finish });
   }
-  g.DeviceFit = Object.freeze({ create });
+  // Real matches have a one-sided sparse decision trace. Keep it separate
+  // from the resumable two-sided self-play checkpoint. Refit from the bundled
+  // prior each time so rerunning the same selection never multiplies it.
+  function replay(base, games) {
+    const policy = g.TurnRL.validate(base),
+      net = policy.network;
+    check(net.type === 'mlp-tanh' && net.hiddenWeights.length === WIDTH && !policy.training.demo);
+    const prior = [...net.weights, net.bias],
+      train = empty(),
+      valid = empty();
+    let mass = 0,
+      forced = 0;
+    for (const game of games) {
+      check((game.reward === 1 || game.reward === -1) && Array.isArray(game.actions));
+      if (!game.actions.length) continue;
+      const dst = game.validation ? valid : train;
+      dst.games++;
+      for (const event of game.actions) {
+        check(Number.isSafeInteger(event.delay) && event.delay >= 0 && event.delay < 1000);
+        const weight = game.validation ? 1 : game.legacy ? 0.25 : 1;
+        const sample = example(net, event.x, game.reward * DISCOUNT ** event.delay);
+        if (event.x[12] === 1) forced++;
+        add(dst, sample, weight);
+        if (!game.validation) mass += weight;
+      }
+    }
+    const fit = train.n ? solve(train.gram, prior, mass) : prior;
+    return {
+      policy: train.n
+        ? g.TurnRL.validate({
+            ...policy,
+            name: '턴코치 M-D · 실전 복기',
+            training: { algorithm: '실전 승패 · MC48 출력층 회귀', samples: train.n, demo: false },
+            network: { ...net, weights: fit.slice(0, WIDTH), bias: fit[INTERCEPT] },
+          })
+        : null,
+      report: {
+        trained: train.games,
+        held: valid.games,
+        rows: train.n,
+        heldRows: valid.n,
+        forced,
+        baseRMSE: rmse(valid, prior),
+        rmse: rmse(valid, fit),
+      },
+    };
+  }
+  g.DeviceFit = Object.freeze({ create, replay });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -129,36 +129,94 @@
     };
   }
 
-  // Only public item and ability events may affect the opponent observation.
-  // Keep a cursor in the public log and never look at the opponent's held item.
+  // See only protocol announcements. In a |split| pair, skip the private
+  // first line. A public item reveal does not itself imply a Choice lock.
+  const itemNames = new Map(CHAMPIONS_DATA.items.map((p) => [toID(p.name), p.name]));
+  const moveNames = new Map(CHAMPIONS_DATA.moves.map((p) => [toID(p.name), p.name]));
+  const publicId = (name) => name.replace(/^(p[12])[a-z]: /, '$1: ');
   function observeEvents(battle, events) {
     while (events.cursor < battle.log.length) {
       const [, tag, who, id, ...sources] = battle.log[events.cursor++].split('|');
-      if (tag === '-enditem')
-        events.lost.set(who, sources.some((s) => s.includes('Knock Off')) ? 'removed' : 'used');
-      else if (tag === '-item') events.lost.delete(who);
-      if (tag === '-endability' || (tag === '-start' && id === 'Gastro Acid')) events.suppressed.add(who);
-      else if (
-        tag === 'switch' ||
-        tag === 'drag' ||
-        tag === '-ability' ||
-        (tag === '-end' && id === 'Gastro Acid')
-      )
-        events.suppressed.delete(who);
+      if (tag === 'split') {
+        events.cursor++;
+        continue;
+      }
+      if (tag === '-fieldstart' || tag === '-fieldend') {
+        if (who === 'move: Magic Room') events.magicRoom = tag === '-fieldstart';
+        continue;
+      }
+      if (!/^p[12][a-z]?: /.test(who || '')) continue;
+      // A helmet belongs to the holder in [of], not the recipient of
+      // recoil. Ignore consumed items even if an effect appears later.
+      const activation = ['-activate', '-block', 'cant'].includes(tag) && id?.startsWith('item: ');
+      const passive =
+        ['-heal', '-damage'].includes(tag) && sources.find((s) => s.startsWith('[from] item: '));
+      if (activation || passive) {
+        const item = itemNames.get(
+          toID(activation ? id.slice('item: '.length) : passive.slice('[from] item: '.length)),
+        );
+        const holder = publicId((passive && sources.find((s) => s.startsWith('[of] '))?.slice(5)) || who);
+        const state = events.known.get(holder) || { item: '' };
+        if (item && !state.itemConsumed && !sources.includes('[consumed]')) {
+          const changed = state.item && state.item !== item;
+          state.item = item;
+          Coach.observeItem(state, changed ? 'acquired' : 'revealed');
+          events.known.set(holder, state);
+        }
+        continue;
+      }
+      const identity = publicId(who);
+      const p = events.known.get(identity) || { item: '' };
+      events.known.set(identity, p);
+      if (tag === 'switch' || tag === 'drag' || tag === 'replace' || tag === 'faint') {
+        delete p.choiceMove;
+        delete p.choiceHint;
+        delete p.abilityState;
+        p.species = id?.split(',')[0];
+      } else if (tag === 'detailschange') {
+        p.species = id?.split(',')[0];
+      } else if (tag === '-enditem') {
+        p.item = 'none';
+        p.itemState = sources.some((s) => s.includes('Knock Off')) ? 'removed' : 'used';
+        p.itemConsumed = true;
+        Coach.observeItem(p, p.itemState);
+      } else if (tag === '-item') {
+        // Frisk reveals a previously held item. Trick or other acquisitions
+        // must not pin a move used before the item came into play.
+        const item = itemNames.get(toID(id));
+        if (!item) continue;
+        const reveal =
+          !p.itemConsumed &&
+          (!p.item || p.item === item) &&
+          (!sources.length || sources.some((s) => s.includes('Frisk')));
+        p.item = item;
+        delete p.itemConsumed;
+        delete p.itemState;
+        Coach.observeItem(p, reveal ? 'revealed' : 'acquired');
+      } else if (tag === 'move' && !sources.some((s) => s.startsWith('[from]'))) {
+        const move = moveNames.get(toID(id));
+        if (move && move !== 'Struggle') Coach.observeMove(p, move, { isMagicRoom: events.magicRoom });
+      } else if (tag === '-endability' || (tag === '-start' && id === 'Gastro Acid')) {
+        p.abilityState = 'suppressed';
+      } else if (tag === '-ability' || (tag === '-end' && id === 'Gastro Acid')) {
+        delete p.abilityState;
+      }
     }
   }
 
   function decide(side, actor, epsilon, events) {
     const other = side.foe.active[0],
       foe = mon(other, false);
-    const id = other.toString();
-    if (events.lost.has(id))
-      Object.assign(foe, { item: 'none', itemConsumed: true, itemState: events.lost.get(id) });
-    if (events.suppressed.has(id)) foe.abilityState = 'suppressed';
+    const known = events.known.get(publicId(other.toString()));
+    if (known) {
+      for (const k of ['item', 'itemState', 'itemConsumed', 'abilityState', 'choiceMove'])
+        if (known[k]) foe[k] = known[k];
+    }
     for (const k of Object.keys(actor.seen)) if (F.num(k) === F.num(foe.species)) delete actor.seen[k];
     const seen = { ...actor.seen };
     actor.seen[foe.species] = { ...foe, boosts: {} };
     delete actor.seen[foe.species].abilityState;
+    delete actor.seen[foe.species].choiceMove;
     if (!side.requestState) return {};
     const ctx = { ...observation(side), foe, seen, preview: actor.preview };
     ctx.team.forEach((p, j) => {
@@ -168,12 +226,20 @@
       if (actual.volatiles.unburden) p.abilityOn = true;
       if (actual.volatiles.flashfire) p.fireBoost = true;
       if (!actual.hp || actual.fainted) p.fainted = true;
+      const lock = actual.volatiles.choicelock?.move;
+      if (lock && Coach.choiceItem(p) && !p.fainted) {
+        const move = p.moves.find((m) => toID(m) === lock);
+        if (move) p.choiceMove = move;
+      }
     });
-    const ranked = Coach.rank(ctx);
-    const base = TurnRL.apply(ranked, ctx, actor.policy, 100);
+    const forced = Coach.fainted(ctx.team[ctx.active]);
+    const ranked = forced ? null : Coach.rank(ctx);
+    const base = forced
+      ? Replacement.rank(ctx, (match) => TurnRL.apply(Coach.rank(match), match, actor.policy, 100))
+      : TurnRL.apply(ranked, ctx, actor.policy, 100);
     let actions = base.actions,
       prediction;
-    if (side.requestState === 'move' && side.foe.requestState === 'move') {
+    if (!forced && side.requestState === 'move' && side.foe.requestState === 'move') {
       const f = F.extract(ranked, ctx);
       if (f && actor.forecast) {
         const updated = F.adjust(base, F.prepare(base, ctx, f, actor.forecast), actor.forecast.theta);
@@ -206,8 +272,11 @@
 
   function submit(side, actor, choice) {
     if (!side.requestState) return;
-    if (choice && side.choose(choice.command)) actor.history.push({ x: choice.x });
-    else {
+    if (choice && side.choose(choice.command)) {
+      // A double knockout can be resolved by the preview score. The
+      // hypothetical foe is not an observation and cannot become a target.
+      if (choice.x) actor.history.push({ x: choice.x });
+    } else {
       // An action forced by the engine (e.g. Struggle) has no policy target.
       actor.fallback++;
       side.clearChoice();
@@ -251,7 +320,7 @@
       player(o, t, salt, 'B', otherPolicy, otherForecast, baseline),
     ];
     const predictions = [],
-      events = { cursor: 0, lost: new Map(), suppressed: new Set() };
+      events = { cursor: 0, known: new Map(), magicRoom: false };
     const b = new Battle({
       formatid,
       seed: Array.from({ length: 4 }, () => Math.floor(rng() * 65536)),

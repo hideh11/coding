@@ -122,6 +122,7 @@ window.MatchBook = (() => {
       field,
       preview: [...S.preview],
       advice: advice(),
+      learning: ReplayFit.capture(rank()),
     };
   }
   function prepare(options = {}) {
@@ -201,6 +202,8 @@ window.MatchBook = (() => {
             done(false);
             return;
           }
+          if (!row.count) row.journalVersion = 2;
+          if (after.learning?.example || before?.learning?.example) row.example = true;
           const events = log.filter((e) => (e.seq ? e.seq > row.seq : !row.count)).reverse();
           if (undo) events.push({ text: '직전 변경 취소', via: '직접', turn: after.turn });
           if (reopen) events.push({ text: '대전 기록 재개', via: '직접', turn: after.turn });
@@ -216,7 +219,10 @@ window.MatchBook = (() => {
             steps.put({ id: row.id, i: row.count++, at, events: [], ...before });
           const selected = events.some((e) => e.action);
           const step = { id: row.id, i: row.count++, at, events, ...after };
-          if (selected && before) step.prior = before.advice;
+          if (selected && before) {
+            step.prior = before.advice;
+            step.learningPrior = before.learning;
+          }
           steps.put(step);
           Object.assign(row, {
             updated: at,

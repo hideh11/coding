@@ -22,6 +22,7 @@
     const { p, y, probs, index } = row;
     check(Array.isArray(probs) && probs.length <= 5, error);
     check(y ? Number.isInteger(index) && index >= -1 && index < probs.length : index === -1, error);
+    if (row.partial === true) return check(!probs.length && index === -1 && p > 0 && p < 1, error);
     if (!probs.length) return check(!p && !y, error);
     let total = 0;
     for (const q of probs) {
@@ -72,9 +73,9 @@
       const training = split === 'train';
       check(validCount((training ? trainRows : validRows) + predictions.length));
       for (const row of predictions) checkRow(row);
-      for (const { p, y, probs, index } of predictions) {
+      for (const { p, y, probs, index, partial } of predictions) {
         // With no available switch, forecast.js sets p=0 deterministically.
-        if (!probs.length) continue;
+        if (!probs.length && !partial) continue;
         const logit = Math.log(p) - Math.log1p(-p);
         if (training) trainRows++;
         else validRows++;
@@ -125,7 +126,7 @@
     return Object.freeze({ addGame, finish });
   }
 
-  function model(builtin, calibration) {
+  function model(builtin, calibration, partialCalibration = null) {
     check(
       builtin?.format === 'turncoach.forecast' &&
         builtin.version === 1 &&
@@ -136,12 +137,19 @@
     // Regenerate the report from validated statistics, ignoring untrusted UI fields.
     const { slope, shift, temperature } = create(calibration).finish().report;
     const m = JSON.parse(JSON.stringify(builtin));
-    function transform(node) {
-      if (!Array.isArray(node)) return node * slope;
-      return [node[0], node[1], transform(node[2]), transform(node[3])];
+    function adjust(net, slope, shift) {
+      function transform(node) {
+        if (!Array.isArray(node)) return node * slope;
+        return [node[0], node[1], transform(node[2]), transform(node[3])];
+      }
+      net.trees = net.trees.map(transform);
+      net.bias = slope * net.bias + shift;
     }
-    m.switch.trees = m.switch.trees.map(transform);
-    m.switch.bias = slope * m.switch.bias + shift;
+    adjust(m.switch, slope, shift);
+    if (partialCalibration) {
+      const partial = create(partialCalibration).finish().report;
+      adjust(m.partial.switch, partial.slope, partial.shift);
+    }
     m.target = m.target.map((v) => v * temperature);
     m.profile = ('device_' + builtin.profile).slice(0, 24);
     return m;

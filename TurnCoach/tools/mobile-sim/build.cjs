@@ -41,10 +41,7 @@ function patch(file) {
   switch (path.basename(file)) {
     case 'dex.ts':
       replace(/import \* as fs .*\nimport \* as path .*\n/, '');
-      replace(
-        /const DATA_DIR = .*\nconst MODS_DIR = .*\n/,
-        "const DATA_DIR='data', MODS_DIR='data/mods';\n",
-      );
+      replace(/const DATA_DIR = .*\nconst MODS_DIR = .*\n/, "const DATA_DIR='data', MODS_DIR='data/mods';\n");
       replace('fs.readdirSync(MODS_DIR)', "['champions']");
       replace("require(path.resolve(DATA_DIR, 'aliases'))", "require('../data/aliases')");
       replace(
@@ -64,10 +61,7 @@ function patch(file) {
       replace(/const filePath = [\s\S]*?return require\(filePath\)\[exportName\];/, 'return {};');
       break;
     case 'dex-formats.ts':
-      replace(
-        /\/\/ Load formats[\s\S]*?let section = '';/,
-        'let Formats=[' + format + "];let section='';",
-      );
+      replace(/\/\/ Load formats[\s\S]*?let section = '';/, 'let Formats=[' + format + "];let section='';");
       break;
     case 'teams.ts':
       replace(
@@ -86,6 +80,8 @@ function patch(file) {
 }
 // Reuse the CLI's seeded previews, set conversion and scoped observations. Only
 // the cache size and visible identity under Illusion/Transform differ on device.
+// play-local.js supplies the explicit item, suppression and replacement
+// adapter, so disable the CLI-only itemRules branch in the inlined driver.
 function inputs() {
   const script = fs.readFileSync(path.join(app, 'selfplay/sim.cjs'), 'utf8');
   const source = script.slice(
@@ -102,6 +98,8 @@ function inputs() {
       "import {toID} from './sim/dex'; const exact=false, tracked=true;\n" +
       source
         .replace('B.setData(data);', '')
+        .replace(/if\s*\(itemRules\)\s*require\(['"]\.\.\/web\/replacement\.js['"]\);/, '')
+        .replace(/\s*\.\.\.\(itemRules\s*\?\s*\{[^}]*\}\s*:\s*\{\}\s*\),/, '')
         .replace('p.ability,', 'p.ability, p.abilityState, p.abilityOn, p.fireBoost,')
         .replace('cache.size > 35000', 'cache.size >= 1024')
         .replace(
@@ -157,7 +155,7 @@ async function build() {
     ],
   });
   const js = result.outputFiles[0].text;
-  if (/Dynamic require|\brequire\(|\bfetch\(|\beval\(|__dirname/.test(js))
+  if (/itemRules|Dynamic require|\brequire\(|\bfetch\(|\beval\(|__dirname/.test(js))
     throw Error('Unexpected dynamic dependency');
   fs.writeFileSync(path.join(out, 'sim-runtime.js'), js);
   console.log('M-D worker engine', Buffer.byteLength(js), 'bytes');

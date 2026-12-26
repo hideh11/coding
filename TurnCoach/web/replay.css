@@ -239,3 +239,48 @@
 .live .rp-body .rp-pair {
   gap: 6px;
 }
+.rp-launch .wide {
+  margin-top: 10px;
+}
+.rp-fit .rp-select {
+  max-height: 45vh;
+  overflow-y: auto;
+  display: grid;
+  gap: 8px;
+  overscroll-behavior: contain;
+}
+.rp-fit .rp-check {
+  display: flex;
+  align-items: center;
+  padding: 12px;
+  gap: 12px;
+  background: #f3f6fb;
+  border-radius: 12px;
+}
+.rp-fit .rp-check > span {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+.rp-fit .rp-check input {
+  flex: 0 0 20px;
+  height: 20px;
+  accent-color: var(--violet);
+}
+.rp-fit .rp-check:has(input:disabled) {
+  opacity: 0.55;
+}
+.rp-fit .rp-check:has(input:checked) {
+  background: #e8e7ff;
+}
+.rp-fit .rp-unit {
+  margin-top: 0;
+  display: grid;
+  gap: 6px;
+}
+.rp-fit .toggle {
+  padding: 6px 0;
+}
+.rp-fit p {
+  line-height: 1.6;
+}

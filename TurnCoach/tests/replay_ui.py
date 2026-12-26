@@ -175,7 +175,7 @@ with sync_playwright() as pw:
     assert js("MatchBook.list().then(xs=>xs.length)") == 1
     assert js("(id)=>MatchBook.get(id)",archived["id"]) is None
     print("50 turns, manual end, incomplete match preservation, filter, cancellation and deletion passed")
-    js("""async()=>{S.source='직접 입력';recall('Lucario',80);await save();actions.spApply('C01');go(0)}""")
+    js("""async()=>{S.source='직접 입력';recall('Lucario',80);await save();actions.spApply(LEAGUE.teams[0].id);go(0)}""")
     assert js("S.spParties.base.tracker.book.id")
     click("bookList")
     click("bookDetail",js("S.spParties.base.tracker.book.id"))

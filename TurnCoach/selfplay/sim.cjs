@@ -6,8 +6,9 @@ const { Battle, Dex, toID } = require(process.env.PS_ROOT || 'pokemon-showdown')
 const fmt = 'gen9championsbssregmd';
 const teams = Object.fromEntries(require('./teams.json').map((t) => [t.id, t]));
 const exact = !!process.env.FULL_CALC;
-// Restrict the enriched state adapter to the 1.8 training run.
-const tracked = process.env.TURNCOACH_TRACKING === '1';
+// Opt in without changing the historical training adapter.
+const itemRules=process.env.TURNCOACH_ITEMS==='1';
+const tracked = itemRules || process.env.TURNCOACH_TRACKING === '1';
 global.window = global;
 for (const n of ['data', 'engine.bundle', 'prior', 'coach', 'rl']) {
   let code = fs.readFileSync(path.join(__dirname, '../web/' + n + '.js'), 'utf8');
@@ -27,6 +28,7 @@ for (const n of ['data', 'engine.bundle', 'prior', 'coach', 'rl']) {
 const B = BattleEngine,
   data = CHAMPIONS_DATA;
 B.setData(data);
+if(itemRules)require('../web/replacement.js');
 const lookup = (list) => new Map(list.map((x) => [toID(x.name), x]));
 const species = lookup(data.species),
   mons = lookup(data.moves),
@@ -196,6 +198,11 @@ function mon(p, own) {
     points: p.set.evs,
     firstTurn: p.activeMoveActions === 0,
     taunted: !!p.volatiles.taunt,
+    ...(itemRules ? {
+       choiceMove: p.getItem().isChoice ? mons.get(p.volatiles.choicelock?.move)?.name || '' : '',
+       itemConsumed: !p.item && !!p.set.item,
+       abilityState: p.volatiles.gastroacid ? 'suppressed' : '',
+    }:{}),
   };
 }
 function observation(side) {
@@ -223,13 +230,13 @@ function observation(side) {
   };
 }
 const scoresCache = new Map();
-function actions(side) {
-  const ctx = observation(side),
+function actions(side, control) {
+  const ctx = control?.ctx || observation(side),
     switchOnly = side.requestState === 'switch',
     req = side.activeRequest.active?.[0];
   const k = JSON.stringify([ctx, switchOnly, req?.moves.map((m) => m.id)]);
   if (!exact && scoresCache.has(k)) return scoresCache.get(k);
-  const ranked = Coach.rank(ctx);
+  const ranked = control?.ranked || (itemRules ? Replacement.rank(ctx) : Coach.rank(ctx));
   const rows = [];
   for (const act of ranked.actions) {
     const sw = act.kind === 'switch';
@@ -239,7 +246,10 @@ function actions(side) {
       ? act.index
       : req?.moves.findIndex((m) => m.id === toID(act.name) && !m.disabled && m.pp !== 0);
     if (slot === undefined || slot < 0) continue;
-    const x = TurnRL.features(act, ctx);
+    // A simultaneous KO may lack a known matchup. Rank likely entries
+    // but never train on features made up for an unknown next opponent.
+    const x = act.features ? TurnRL.features(act, ctx) : null;
+    if (ctx.team[0].choiceMove && !sw && !Coach.canUseMove(ctx.team[0],act.name,ctx.field)) throw Error('Choice violation');
     rows.push({ score: act.score, x, command: (sw ? 'switch ' : 'move ') + (slot + 1) });
   }
   if (scoresCache.size > 18000) scoresCache.clear();
@@ -248,12 +258,14 @@ function actions(side) {
 }
 function choice(side, player, record, override) {
   if (!side.requestState) return;
-  const rows = actions(side),
+  const control=typeof override==='object' && override ? override : null;
+  const rows = actions(side,control),
     req = side.activeRequest.active?.[0];
   let best = -Infinity,
     chosen = null;
   for (const a of rows) {
     let score = a.score;
+    if (!a.x){if(score>best){chosen=a;best=score}continue}
     if (player.model && player.strength > 0)
       score =
         Math.round(
@@ -274,7 +286,7 @@ function choice(side, player, record, override) {
     const options = player.rng() < 0.2 ? rows : pool;
     chosen = options[Math.floor(player.rng() * options.length)];
   }
-  if (override) chosen = rows.find((r) => r.command === override) || chosen;
+  if (override) chosen = rows.find((r) => r.command === (control?.override||override)) || chosen;
   let command = chosen?.command;
   if (command?.startsWith('move ') && req?.canMegaEvo) command += ' mega';
   if (!command || !side.choose(command)) {
@@ -285,7 +297,11 @@ function choice(side, player, record, override) {
     if (!side.isChoiceDone()) throw Error('Invalid default action');
     return;
   }
-  if (record) player.history.push({ x: chosen.x, options: rows.map((a) => a.x) });
+  if (record && chosen.x) {
+    const me=control?.ctx?.team[0];
+    const tags= itemRules ? {item:me?.item || '', lock:!!(me?.choiceMove && Coach.itemActive(me,control.ctx.field)), forced:!!chosen.x[12]}:{};
+    player.history.push({ x: chosen.x, options: rows.map((a) => a.x), ...tags });
+  }
 }
 function simulate(config) {
   const {

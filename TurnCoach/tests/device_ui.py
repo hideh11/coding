@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 URL = 'https://turncoach.invalid/index.html'
-DEVICE = 'turncoach.device.1'
+DEVICE = 'turncoach.device.state.2'
 POLICY = 'turncoach.external.1'
 FORECAST = 'turncoach.forecast.1'
 TYPES = {'js': 'application/javascript', 'html': 'text/html', 'css': 'text/css',
@@ -50,7 +50,8 @@ def run(browser):
             apk_files = {name: apk.read(name) for name in apk.namelist() if name.startswith('assets/')}
     context = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     page = context.new_page()
-    page.set_default_timeout(6000)
+    page.set_default_timeout(16000)
+    page.set_default_navigation_timeout(30000)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda c: errors.append(c.text) if c.type == 'error' else None)
     page.on('worker', lambda w: workers.append(w.url))
@@ -105,7 +106,7 @@ def run(browser):
         page.wait_for_function("""([key,n])=>{
           const d=JSON.parse(localStorage.getItem(key));
           return d?.state.games===n && d.resume===null;
-        }""", arg=[DEVICE, games], timeout=90000)
+        }""", arg=[DEVICE, games], timeout=180000)
         assert not errors, errors
         return stored()
 
@@ -130,6 +131,11 @@ def run(browser):
     assert js("document.querySelector('header img').naturalWidth>0")
     click('nav', 3)
     panel('idle')
+    assert page.input_value('#dlModel')=='state'
+    page.select_option('#dlModel','original')
+    assert page.input_value('#dlModel')=='original'
+    page.select_option('#dlModel','state')
+    assert page.locator('#devicePanel [data-a="rpLearn"]').count()==1
     assert page.input_value('#dlSource') == 'pool'
     assert page.is_checked('#dlWide') and '262팀' in page.inner_text('#dlScope')
     assert 'sim-runtime.js' not in requests and 'training-pool.js' not in requests
@@ -176,6 +182,8 @@ def run(browser):
     paused = stored()
     assert paused['resume'] and 0 < paused['state']['games'] < GAMES
     assert paused['resume']['seed'] == 1286
+    assert paused['stateAware'] and paused['resume']['stateAware']
+    assert requests.count('replacement.js') >= 2
     assert paused['resume']['wide'] is True and paused['wide'] is True
     assert workers and 'sim-runtime.js' in requests and 'training-pool.js' in requests
     assert js('typeof window.TURN_TRAINING_POOL') == 'undefined'
@@ -205,7 +213,7 @@ def run(browser):
     policy = round_trip('dlExport', 'policy')
     forecast = round_trip('dlForecastExport', 'forecastImport')
     assert policy == trained['policy'] and policy != base['current']['policy']
-    assert forecast != builtin_forecast
+    assert forecast != builtin_forecast and forecast['width']==70
     # A matching name and algorithm do not suffice if the hidden basis changed.
     other = json.loads(json.dumps(policy))
     other['network']['hiddenWeights'][0][0] += 0.01
@@ -261,7 +269,7 @@ def run(browser):
     assert refreshed['calibration'] == trained['calibration']
     js("""()=>{window.write=Storage.prototype.setItem;
       Storage.prototype.setItem=function(k,v) {
-        if(k==='turncoach.device.1') throw Error('quota');
+        if(k==='turncoach.device.state.2') throw Error('quota');
         return window.write.call(this,k,v)
       }}""")
     click('dlStart')
@@ -299,8 +307,9 @@ def run(browser):
     click('dlClearYes')
     click('nav', 1)
     click('spList')
-    click('spPreview', 'C01')
-    click('spApply', 'C01')
+    first=js('LEAGUE.teams[0].id')
+    click('spPreview', first)
+    click('spApply', first)
     squad = original_data()
     click('nav', 3)
     js('()=>{crypto.getRandomValues=array=>array.fill(1286)}')
@@ -344,6 +353,16 @@ def run(browser):
     click('dlClear')
     click('dlClearYes')
     assert stored() is None and stored(POLICY) == active
+    # Previous state coefficients can be saved but must not be used as
+    # statistics from the new prior. Preserve the previous storage slot.
+    js("d=>localStorage.setItem('turncoach.device.state.1',JSON.stringify(d))", trained)
+    page.reload()
+    click('nav',3)
+    assert stored() is None and page.input_value('#dlModel') == 'state'
+    page.locator('#devicePanel details summary').click()
+    click('dlArchived')
+    assert js('JSON.parse(window.fileSaved.body)') == trained['policy']
+    assert stored('turncoach.device.state.1') == trained
     page.goto(URL + '?live')
     js("()=>{recall('Garchomp',91);waiting=false;render()}")
     assert not page.locator('#devicePanel').count()

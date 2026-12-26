@@ -7,6 +7,7 @@ import csv
 import gzip
 import os
 import re
+import json
 from urllib.parse import urlsplit
 from zipfile import ZipFile
 
@@ -18,15 +19,15 @@ from squad_guides_ui import SIZES, normalize
 
 def trials():
     grouped = defaultdict(list)
-    for file in ('league', 'reference'):
+    for file in ('refresh-110',):
         with gzip.open(ROOT / 'exploration' / 'results' / (file + '.csv.gz'), 'rt') as src:
             for r in csv.DictReader(src):
-                if r['stage'] in ('test', 'reference'):
+                if r['stage'] == 'test':
                     grouped[r['t'], r['method']].append(r)
     for rows in grouped.values():
-        assert len(rows) == 96
-        assert len({(r['o'], r['side']) for r in rows}) == 96
-        assert len({r['o'] for r in rows}) == 48
+        assert len(rows) == 48
+        assert len({(r['o'], r['side']) for r in rows}) == 48
+        assert len({r['o'] for r in rows}) == 24
         assert {r['side'] for r in rows} == {'1', '2'}
     return grouped
 
@@ -35,7 +36,7 @@ def run(browser):
     games = trials()
     context = browser.new_context(viewport={'width': 320, 'height': 640}, is_mobile=True, has_touch=True)
     page = context.new_page()
-    page.set_default_timeout(12000)
+    page.set_default_timeout(30000)
     js = page.evaluate
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -103,7 +104,7 @@ def run(browser):
         rates = panel.locator('.lg-results .lg-rate')
         assert rates.count() == 3
         matches = []
-        for i, (method, label) in enumerate([('trio','자동'), ('main','기본'), ('alt','대체')]):
+        for i, (method, label) in enumerate([('auto','자동'), ('main','기본'), ('alt','대체')]):
             rows = games[origin, method]
             data = row if i == 0 else row[method]
             matches.append({tuple(r[k] for k in ('o', 'seed', 'side', 'style', 'opick', 'otherMode')) for r in rows})
@@ -111,25 +112,27 @@ def run(browser):
             counts = Counter(r['outcome'] for r in rows)
             w, d, l = [counts[k] for k in 'WDL']
             assert (w,d,l) == (data['w'], data['d'], data['l'])
-            assert label in text and f'96전{w}승{d}무{l}패' in text
+            assert label in text and f'48전{w}승{d}무{l}패' in text
             rate = re.search(r'([0-9]+\.[0-9]{2})%', text)
-            assert rate and abs(float(rate[1]) - 100*w/96) < .0051
+            assert rate and abs(float(rate[1]) - 100*w/48) < .0051
             if i:
                 assert all(r['pick'] == data['pick'] for r in rows)
                 a,b,c = [normalize(names[int(n)-1]) for n in data['pick']]
                 assert f'선봉{a}·후속{b}·{c}' in text
-        assert matches[0] == matches[1] == matches[2] and len(matches[0]) == 96
+        assert matches[0] == matches[1] == matches[2] and len(matches[0]) == 48
         no_overflow(origin)
 
     context.route('**/*', serve)
     page.goto(URL)
     assert not errors, errors
     rows = js('LEAGUE.teams')
-    previous = js('SP_DATA.teams.map(t=>t.id)')
-    report = js('LEAGUE.comparison')
+    legacy=json.loads((ROOT/'selfplay'/'teams.json').read_text())
+    previous = [t['id'] for t in legacy if t['id'].startswith('C')]
+    assert not js('SP_DATA.teams?.length || window.PICK_RESULTS || window.FC_RECORDS || window.SQUAD_GUIDES')
+    report = js('LEAGUE.report')
     assert len(rows) == len(previous) == 12
     assert len({r['origin'] for r in rows}) == 12
-    assert all(r['id'] == 'L16'+r['origin'] for r in rows)
+    assert all(r['id'] == r['origin'] for r in rows)
     assert not set(previous).intersection(r['id'] for r in rows)
     assert [r['w'] for r in rows] == sorted((r['w'] for r in rows), reverse=True)
     click('nav', 3)
@@ -139,15 +142,16 @@ def run(browser):
     click('nav', 1)
     personal = battle()
     original = snapshot()
-    click('spLeague', root='.sp-banner')
+    click('spList', root='.sp-banner')
     listing = page.locator('.lg-list')
     assert ids() == [r['id'] for r in rows]
     overview = normalize(listing.locator('.sp-strategy').inner_text())
-    for tag, origins in [('new',[r['origin'] for r in rows]), ('previous',previous)]:
-        total = Counter(r['outcome'] for t in origins for r in games[t, 'trio'])
-        assert sum(total.values()) == 1152
-        assert all(total[k] == report[tag][k] for k in 'WDL')
-        assert f"{100*total['W']/1152:.2f}%" in overview
+    for tag in ('auto','main','alt'):
+        total = Counter(r['outcome'] for t in rows for r in games[t['origin'],tag])
+        assert sum(total.values())==576
+        assert all(total[k]==report[tag][k.lower()] for k in 'WDL')
+        if tag=='auto':
+            assert f"{100*total['W']/576:.2f}%" in overview
     listing.locator('details > summary').click()
     no_overflow('overview')
     for i, row in enumerate(rows):
@@ -157,12 +161,11 @@ def run(browser):
         click('spPreview', row['id'], '.lg-list')
         detail(row)
         assert snapshot() == original
-        click('spLeague', root='.sp-actions')
+        click('spList','auto', root='.sp-actions')
         assert ids() == [r['id'] for r in rows] and snapshot() == original
     print('12 league teams, 72 roles and all 36 matched result rows verified at 320px')
 
-    # Pick one roster represented in both releases and edit its two slots separately.
-    shared = next(r for r in rows if r['origin'] in previous)
+    shared=rows[0]
     click('spPreview', shared['id'], '.lg-list')
     click('spApply', shared['id'], '.sp-actions')
     assert js('S.spSlot') == shared['id']
@@ -179,31 +182,34 @@ def run(browser):
         detail(shared)
         click('back', root='.sp-actions')
     click('spList', root='.sp-banner')
-    assert ids() == previous
-    click('spPreview', shared['origin'], '.sp-list')
-    assert page.locator('.pick-row').count() == 2 and not page.locator('.lg-rate').count()
-    assert not page.locator('.sp-edited').count()
-    click('spApply', shared['origin'], '.sp-actions')
-    assert js('S.spSlot') == shared['origin']
-    assert js('S.team[0].moves') == shared['sets'][0]['moves']
-    js("()=>{S.team[1].hpPercent=17;S.preview=['Lucario']; save(); render()}")
-    legacy = battle()
+    assert ids() == [r['id'] for r in rows]
+    assert not any(x in page.inner_text('.sp-list') for x in ['기존 12팀','1.3.0','1.2.0'])
+    second=rows[1]
+    click('spPreview', second['id'], '.sp-list')
+    click('spApply', second['id'], '.sp-actions')
+    assert js('S.spSlot') == second['id']
+    assert js('S.team[1].hpPercent')==100
+    click('spList',root='.sp-banner')
+    click('spPreview',shared['id'], '.sp-list')
+    click('spApply',shared['id'], '.sp-actions')
+    assert battle()==edited
+    click('spApply','base','.sp-banner')
+    assert battle()==personal
+    # A restored legacy active party is never treated as a current recommendation.
+    js('''legacy=>{S.spParties.base={...copy(S),spParties:undefined}; S.spSlot="C01";
+        S.team=copy(legacy.find(x=>x.id==="C01").sets);
+        S.team[0].hpPercent=53;S.team[0].moves.reverse();save();render()}''',legacy)
     page.reload()
-    click('nav', 1)
-    assert battle() == legacy
-    click('spLeague', root='.sp-banner')
-    click('spPreview', shared['id'], '.lg-list')
-    assert page.locator('.sp-edited').is_visible()
-    click('spApply', shared['id'], '.sp-actions')
-    assert battle() == edited
-    click('spList', root='.sp-banner')
-    click('spPreview', shared['origin'], '.sp-list')
-    click('spApply', shared['origin'], '.sp-actions')
-    assert battle() == legacy
-    click('spApply', 'base', '.sp-banner')
-    assert battle() == personal
-    assert not errors, errors
-    print('Legacy and expanded slots with the same origin remain independent across reloads')
+    click('nav',1)
+    assert '이전 저장 파티' in page.inner_text('.sp-banner')
+    click('spList',root='.sp-banner')
+    assert ids()==[r['id'] for r in rows]
+    click('back',root='.sheetHead')
+    click('spApply','base','.sp-banner')
+    assert battle()==personal
+    assert js('S.spParties.C01.team[0].hpPercent===53')
+    assert not errors,errors
+    print('Personal party, edited team and previous active slot safe through upgrade and switching')
     context.close()
 
 

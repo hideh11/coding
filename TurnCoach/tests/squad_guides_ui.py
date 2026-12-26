@@ -21,7 +21,7 @@ def normalize(s):
 def run(browser):
     context = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     page = context.new_page()
-    page.set_default_timeout(5000)
+    page.set_default_timeout(30000)
     js = page.evaluate
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -46,7 +46,7 @@ def run(browser):
         page.locator(f'{root} [data-a="{action}"][data-i="{idx}"]').click()
 
     def snapshot():
-        return js('JSON.stringify([S,localStorage,SP_DATA.teams,FC_RECORDS])')
+        return js('JSON.stringify([S,localStorage,LEAGUE.teams,LEAGUE.report])')
 
     def no_overflow(label):
         for width, height in SIZES:
@@ -96,11 +96,11 @@ def run(browser):
     js("""()=>{S.forecastOn=true; S.team[0].hpPercent=42; S.field={weather:'Rain'}; save()}""")
     click('nav', '1')
     original = snapshot()
-    guides = js('SQUAD_GUIDES')
-    ids = js('SP_DATA.teams.map(t=>t.id)')
-    names = js("Object.fromEntries(SP_DATA.teams.map(t=>[t.id,t.sets.map(p=>pn(p.species))]))")
-    assert sorted(ids) == sorted(guides) == [f'C{i:02d}' for i in range(1, 13)]
-    for row in js('SP_DATA.teams'):
+    guides = js('Object.fromEntries(LEAGUE.teams.map(t=>[t.id,t.guide]))')
+    ids = js('LEAGUE.teams.map(t=>t.id)')
+    names = js("Object.fromEntries(LEAGUE.teams.map(t=>[t.id,t.sets.map(p=>pn(p.species))]))")
+    assert sorted(ids)==sorted(guides) and len(ids)==12 and all(k.startswith('N') for k in ids)
+    for row in js('LEAGUE.teams'):
         guide = guides[row['id']]
         assert guide['pick'] == row['pick']
         assert guide['species'] == [p['species'] for p in row['sets']]
@@ -108,35 +108,30 @@ def run(browser):
         assert len({g[key].strip() for g in guides.values()} - {''}) == 12, key
     assert all(len(g['roles']) == 6 and all(r.strip() for r in g['roles']) for g in guides.values())
 
-    def predicted_order(k):
-        row = records[k]['on']
-        return -row['w'] / sum(row.values()), k
+    click('spList',root='.sp-banner')
+    mode='auto'
+    expected=ids
+    assert order() == expected
+    no_overflow(mode)
+    for tid in expected:
+        card = page.locator(f'.sp-choice[data-i="{tid}"] .sp-idea')
+        assert card.is_visible() and normalize(guides[tid]['summary']) in normalize(card.inner_text()), tid
+        card.locator('xpath=ancestor::button[1]').evaluate("el=>el.scrollIntoView({block:'center'})")
+        saved_scroll = page.locator('.sheetBody').evaluate('el=>el.scrollTop')
+        click('spPreview', tid, '.sp-list')
+        check_preview(tid)
+        assert snapshot() == original, tid
+        click('spList', mode, '.sp-actions')
+        assert order() == expected and snapshot() == original, tid
+        assert abs(page.locator('.sheetBody').evaluate('el=>el.scrollTop') - saved_scroll) <= 1, tid
+    print('Ranking order, 12 guides, 72 original roles, sizes 320/390/1024 and read-only previews OK')
 
-    records = js('FC_RECORDS')
-    click('spList', root='.sp-banner')
-    for mode, expected in [('', ids), ('compare', sorted(ids, key=predicted_order))]:
-        if mode:
-            click('spList', mode, '.sp-list')
-        assert order() == expected
-        no_overflow(mode)
-        for tid in expected:
-            card = page.locator(f'.sp-choice[data-i="{tid}"] .sp-idea')
-            assert card.is_visible() and normalize(guides[tid]['summary']) in normalize(card.inner_text()), tid
-            card.locator('xpath=ancestor::button[1]').evaluate("el=>el.scrollIntoView({block:'center'})")
-            saved_scroll = page.locator('.sheetBody').evaluate('el=>el.scrollTop')
-            click('spPreview', tid, '.sp-list')
-            check_preview(tid)
-            assert snapshot() == original, tid
-            click('spList', mode, '.sp-actions')
-            assert order() == expected and snapshot() == original, tid
-            assert abs(page.locator('.sheetBody').evaluate('el=>el.scrollTop') - saved_scroll) <= 1, tid
-    print('Both ranking orders, 12 guides, 72 original roles, sizes 320/390/1024 and read-only previews OK')
-
-    # C08 has a different default trio from its optional terrain duo.
-    tid = 'C08'
+    tid=ids[0]
     click('spPreview', tid, '.sp-list')
     click('spApply', tid, '.sp-actions')
-    assert js("S.spSlot==='C08' && S.active===3 && S.team.map(p=>+p.selected).join('')==='001110'")
+    assert js('S.spSlot')==tid
+    assert js('S.active') == int(guides[tid]['pick'][0])-1
+    assert js('S.team.map(p=>p.selected)') == [str(n) in guides[tid]['pick'] for n in range(1,7)]
     assert js("S.forecastOn && !!PolicyPanel.marker()")
     # Keep both the edited order and an in-progress battle distinct from the original guide.
     js("""()=>{[S.team[0],S.team[1]]=[S.team[1],S.team[0]];

@@ -5,10 +5,15 @@ window.DevicePanel = (() => {
   // Keep the two prior distributions and their calibration totals independent.
   const priorKey = 'turncoach.device.source.1';
   const trackedAvailable = !!window.STATE_MODELS?.policy && window.STATE_MODELS?.forecast?.width === 70;
-  const recordKey = (tracked) => (tracked ? 'turncoach.device.state.1' : 'turncoach.device.1');
-  let tracked = false;
+  // 1.10 changed the prior and the calibration targets. Keep old results
+  // accessible without mixing them into new, incompatible statistics.
+  const recordKey = (tracked) => (tracked ? 'turncoach.device.state.2' : 'turncoach.device.1');
+  let tracked = trackedAvailable,
+    archivedPolicy = null;
   try {
-    tracked = trackedAvailable && localStorage.getItem(priorKey) === 'state';
+    tracked = trackedAvailable && localStorage.getItem(priorKey) !== 'original';
+    const previous = JSON.parse(localStorage.getItem('turncoach.device.state.1'));
+    if (previous?.policy) archivedPolicy = TurnRL.validate(previous.policy);
   } catch {}
   let key = recordKey(tracked);
   const sources = {
@@ -299,18 +304,26 @@ window.DevicePanel = (() => {
     const selector = !trackedAvailable
       ? ''
       : worker
-        ? '<small>기준 모델 · ' + (tracked ? '상태 추적 70특성' : '기존 45특성') + '</small>'
+        ? '<small>기준 모델 · ' + (tracked ? '도구·후속 교체 70특성' : '기존 45특성') + '</small>'
         : label(
             '학습 기준 모델',
             select(
               'dlModel',
-              { original: '기존 · 교체 예측 45특성', state: '상태 추적 · 교체 예측 70특성' },
+              { original: '기존 · 교체 예측 45특성', state: '도구·기절 후 교체 · 예측 70특성' },
               tracked ? 'state' : 'original',
             ),
           ) + '<small>모델별로 학습 기록을 따로 저장합니다. 기준을 바꿔도 추천 설정은 유지됩니다.</small>';
     return `<section class="card" id="devicePanel">
       <div class="row dl-title"><h2 class="inline">${icon('brain', 21)}기기에서 학습</h2><span>${state}</span></div>
+      ${!worker ? btn('rpLearn', '저장한 실전 기록으로 학습', 'sub wide') : ''}
       ${selector}
+      ${
+        tracked && archivedPolicy && !worker
+          ? `<details><summary>이전 기기 학습 기록</summary>
+      <small>1.8·1.9의 행동 모델을 보관했습니다. 새 기준 모델의 학습 통계와 교체 확률 보정은 따로 시작합니다.</small>
+      ${btn('dlArchived', '이전 행동 모델 JSON 저장', 'soft wide')}</details>`
+          : ''
+      }
       ${error ? `<p class="dl-caution" role="alert">${h(error)}</p>` : ''}
       ${box}
       ${saved && !worker ? summary() : ''}
@@ -331,6 +344,9 @@ window.DevicePanel = (() => {
     }
   }
   const commands = {
+    dlArchived: () => {
+      if (archivedPolicy && !worker) PolicyPanel.send('policy', JSON.stringify(archivedPolicy) + '\n');
+    },
     dlStart: start,
     dlPause: pause,
     dlResume: () => run(saved?.resume),

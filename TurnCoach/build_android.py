@@ -33,7 +33,10 @@ def stage_ocr(tools, source, assets):
                     "52839d8632e336952ce1131145d169518e978cd144c642e41e4f03e2b4d2f77e")
     korean = verified("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/kor.traineddata",
                       "6b85e11d9bbf07863b97b3523b1b112844c43e713df8b66418a081fd1060b3b2")
-    shutil.copytree(source, assets)
+    # Historical team catalogs remain reproducible in the source tree only.
+    legacy = ('forecast-records.js', 'squad-guides.js', 'pick-results.js', 'selfplay-data.js')
+    shutil.copytree(source, assets, ignore=shutil.ignore_patterns(*legacy))
+    assert all(name not in (assets/'index.html').read_text() for name in legacy)
     with tarfile.open(core) as archive:
         path = "package/tesseract-core-lstm.wasm.js"
         (assets/"tc-ocr-core.js").write_bytes(archive.extractfile(path).read())
@@ -43,7 +46,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--tools", type=Path, default=ROOT.parent / "android-build-tools")
     parser.add_argument("--assets", type=Path, default=ROOT / "web")
-    parser.add_argument("--output", type=Path, default=ROOT / "dist" / "TurnCoach-1.9.0.apk")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist" / "TurnCoach-1.10.0.apk")
     args = parser.parse_args()
     if platform.system() != "Linux":
         raise SystemExit("This script builds on Linux. On Windows use WSL2 Ubuntu with JDK 17+ and Python 3.")

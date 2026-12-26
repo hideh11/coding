@@ -80,13 +80,17 @@ const PolicyPanel = (() => {
     on()
       ? (current.policy.training.demo
           ? '예제'
-          : current.policy.name === '턴코치 M-D · 기기 학습'
-            ? '기기'
-            : current.policy.name === '턴코치 M-D · 상태 추적 262팀'
-              ? '상태'
-              : current.policy.name === '턴코치 M-D · 확장 240팀'
-                ? '확장'
-                : '외부') +
+          : current.policy.name === '턴코치 M-D · 실전 복기'
+            ? '실전'
+            : current.policy.name === '턴코치 M-D · 기기 학습'
+              ? '기기'
+              : current.policy.name === '턴코치 M-D · 도구와 후속 262팀'
+                ? '도구·후속'
+                : current.policy.name === '턴코치 M-D · 상태 추적 262팀'
+                  ? '상태'
+                  : current.policy.name === '턴코치 M-D · 확장 240팀'
+                    ? '확장'
+                    : '외부') +
         ' ' +
         current.strength +
         '%'
@@ -148,10 +152,12 @@ const PolicyPanel = (() => {
    <div class="policy-meta">${badge('M-D', 'violet')}${badge(n.type === 'linear' ? '선형' : 'MLP · ' + n.weights.length + '개')}${badge(t.samples.toLocaleString('ko-KR') + '표본')}${t.demo ? badge('합성 예제', 'warm') : ''}</div>
    <small>학습 방식 · ${h(t.algorithm)}</small>`;
   }
-  const pairBackup = 'turncoach.state-models.undo.1';
+  const pairBackup = 'turncoach.state-models.undo.2';
   function statePanel() {
     if (!window.STATE_MODELS) return '';
-    const { policy, forecast } = STATE_MODELS;
+    const { policy, forecast, report, comparison } = STATE_MODELS;
+    const events = report?.events;
+    const count = (n) => n.toLocaleString('ko-KR');
     const active =
       on() &&
       current.policy.name === policy.name &&
@@ -163,9 +169,10 @@ const PolicyPanel = (() => {
     try {
       backup = !!localStorage.getItem(pairBackup);
     } catch {}
-    return `<section class="card tc-model"><div class="row"><h2>상태 추적 모델</h2>${badge(active ? '적용 중' : '262팀 · 재학습', active ? 'green' : 'violet')}</div>
-      <p>기술·교체 평가 ${policy.training.samples.toLocaleString('ko-KR')}건과 상대 행동 ${forecast.samples.toLocaleString('ko-KR')}건을 학습했습니다. 기절과 소모된 도구는 모델 선택과 관계없이 반영됩니다.</p>
-      <small>미학습 상대 96팀과 각 384전 · 기존 188승, 새 모델 199승. 모의대전에서 관측한 차이로 우위가 확정되지는 않았습니다.</small>
+    return `<section class="card tc-model"><div class="row"><h2>도구·기절 후 교체 모델</h2>${badge(active ? '적용 중' : '262팀 · 재학습', active ? 'green' : 'violet')}</div>
+      <p>기술·교체 평가 ${policy.training.samples.toLocaleString('ko-KR')}건과 상대 행동 ${forecast.samples.toLocaleString('ko-KR')}건을 학습했습니다. 구애 고정과 도구 효과, 기절 후 교체를 반영합니다.</p>
+      ${events ? `<small>행동 표본 중 구애 고정 ${count(events.locked)}건 · 기절 후 교체 ${count(events.forced)}건</small>` : ''}
+      ${comparison ? `<small>별도 상대 96팀과 각 ${comparison.all.pairs}전 · 이전 ${comparison.all.old.w}승, 새 모델 ${comparison.all.fresh.w}승. 모의대전 결과입니다.</small>` : ''}
       ${active ? '<small>상대 6마리 또는 출전 3마리가 확인되면 교체 예측을 순위에 반영합니다.</small>' : btn('pairAsk', '재학습 모델 두 개 적용', 'primary wide')}
       ${backup ? btn('pairRestore', '적용 전 두 모델로 복원', 'plain wide') : ''}</section>`;
   }
@@ -209,7 +216,7 @@ const PolicyPanel = (() => {
     load();
     closeSheet();
     render();
-    tip(restore ? '이전 설정을 복원했습니다.' : '상태 추적과 교체 예측을 적용했습니다.');
+    tip(restore ? '이전 설정을 복원했습니다.' : '도구·기절 후 교체 모델과 상대 교체 예측을 적용했습니다.');
   }
   function sectionHTML() {
     const count = feedback().length;
@@ -269,12 +276,20 @@ const PolicyPanel = (() => {
       JSON.stringify(net.hiddenBias) === JSON.stringify(base.hiddenBias)
     );
   }
-  function preview(policy, editing = false, device = matchesDeviceFit(policy)) {
+  function preview(policy, editing = false, device = matchesDeviceFit(policy), initialStrength = null) {
     const tested = JSON.stringify(policy) === JSON.stringify(TurnRL.validate(window.SP_DATA.model));
     draft = {
       policy,
       enabled: editing ? current.enabled : true,
-      strength: editing ? current.strength : device ? 100 : tested ? window.SP_DATA.strength : 50,
+      strength: editing
+        ? current.strength
+        : Number.isInteger(initialStrength)
+          ? Math.min(100, Math.max(0, initialStrength))
+          : device
+            ? 100
+            : tested
+              ? window.SP_DATA.strength
+              : 50,
       personal: editing ? current.personal : !device && !tested,
       editing,
     };
@@ -381,7 +396,7 @@ const PolicyPanel = (() => {
     policyOpen: () => (native?.choosePolicy ? native.choosePolicy() : el('policyFile').click()),
     pairAsk: () =>
       ask(
-        '상태 추적 모델 적용',
+        '도구·기절 후 교체 모델 적용',
         '새 행동 평가 모델을 강도 100%로 적용하고 교체 예측을 켭니다. 기존 두 모델과 설정은 따로 보관합니다. 개인 평가 기록은 삭제하지 않습니다.',
         'pairInstall',
         '두 모델 적용',
@@ -390,7 +405,7 @@ const PolicyPanel = (() => {
     pairRestore: () =>
       ask(
         '두 모델 복원',
-        '상태 추적 모델을 처음 적용하기 전의 행동 모델과 교체 예측 설정으로 돌아갑니다. 이후 선택한 모델은 교체됩니다.',
+        '이번 모델을 적용하기 전의 행동 모델과 교체 예측 설정으로 돌아갑니다. 이후 선택한 모델은 교체됩니다.',
         'pairRevert',
         '복원',
       ),

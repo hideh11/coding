@@ -107,8 +107,8 @@ window.ForecastFile = (() => {
       'forecastImport',
       '상대 행동 예측 모델',
       '<p class="desc">M-D · ' +
-        h(pending.profile) +
-        (pending.profile.startsWith('device_') ? ' · 내장 원본' : '') +
+        (pending.profile === 'device_replay' ? '실전 복기' : h(pending.profile)) +
+        (pending.profile.startsWith('device_') ? ' · 기준 모델' : '') +
         ' · ' +
         pending.samples.toLocaleString('ko-KR') +
         '개 관측</p>' +
@@ -140,12 +140,18 @@ window.ForecastFile = (() => {
     return model
       ? '<div class="sp-fit"><div class="row"><b>상대 행동 예측</b>' +
           badge(
-            external ? (model.profile.startsWith('device_') ? '기기 학습' : '가져온 모델') : '내장',
+            external
+              ? model.profile === 'device_replay'
+                ? '실전 학습'
+                : model.profile.startsWith('device_')
+                  ? '기기 학습'
+                  : '가져온 모델'
+              : '내장',
             'violet',
           ) +
           '</div><p>' +
-          h(model.profile) +
-          (model.profile.startsWith('device_') ? ' · 내장 원본' : '') +
+          (model.profile === 'device_replay' ? '실전 복기' : h(model.profile)) +
+          (model.profile.startsWith('device_') ? ' · 기준 모델' : '') +
           ' · ' +
           model.samples.toLocaleString('ko-KR') +
           '개 관측</p>' +

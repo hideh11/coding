@@ -1,0 +1,21 @@
+{
+  "ownFainted": 11945,
+  "enemyFainted": 11945,
+  "boosted": 12594,
+  "status": 3074,
+  "ownItemSpent": 3499,
+  "foeItemSpent": 3499,
+  "sun": 848,
+  "rain": 1372,
+  "snow": 2168,
+  "sand": 1852,
+  "grassy": 1022,
+  "electric": 134,
+  "psychic": 440,
+  "misty": 166,
+  "trickRoom": 276,
+  "tailwind": 176,
+  "screen": 470,
+  "rocks": 4068,
+  "spikes": 32
+}

@@ -2,7 +2,7 @@
  * acknowledges a step after its checkpoint was saved successfully. */
 'use strict';
 self.window = self;
-importScripts('rl.js', 'selfplay-data.js', 'device-fit.js', 'device-calibration.js');
+importScripts('rl.js', 'base-policy.js', 'device-fit.js', 'device-calibration.js');
 let job, trainer, calibration, policy, baseline;
 function init({ spec, state, cal }) {
   job = spec;
@@ -19,6 +19,7 @@ function init({ spec, state, cal }) {
       'engine.bundle.js',
       'prior.js',
       'coach.js',
+      'replacement.js',
       'forecast-data.js',
       'state-features.js',
       'forecast.js',

@@ -6,7 +6,7 @@ from zipfile import ZipFile
 from playwright.sync_api import sync_playwright
 from device_ui import ROOT, URL, TYPES
 
-with ZipFile(os.getenv("QA_APK", ROOT / "dist/TurnCoach-1.9.0.apk")) as z:
+with ZipFile(os.getenv("QA_APK", ROOT / "dist/TurnCoach-1.10.0.apk")) as z:
     assets = {k[7:]: z.read(k) for k in z.namelist() if k.startswith('assets/')}
 errors = []
 
@@ -44,7 +44,7 @@ with sync_playwright() as pw:
     click('nav',3)
     click('pairAsk')
     click('pairInstall')
-    assert js('TURN_FORECAST.width===70 && S.forecastOn && PolicyPanel.marker()==="상태 100%"')
+    assert js('TURN_FORECAST.width===70 && S.forecastOn && PolicyPanel.marker()==="도구·후속 100%" && TURN_FORECAST.profile==="item_replacement"')
     page.reload()
     assert js('rank().actions.every(a=>Number.isFinite(a.q)) && TURN_FORECAST.width===70')
     click('nav',3)

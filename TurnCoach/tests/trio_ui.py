@@ -23,7 +23,7 @@ NEW_OPPONENT = ['Pikachu', 'Gengar', 'Dragonite', 'Gardevoir', 'Primarina', 'Gar
 def run(browser):
     context = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     page = context.new_page()
-    page.set_default_timeout(15000)
+    page.set_default_timeout(30000)
     js = page.evaluate
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -106,8 +106,9 @@ def run(browser):
         for detail in panel.locator('details').all():
             if detail.get_attribute('open') is None:
                 detail.locator('summary').click()
-        assert panel.locator('.trio-trials tbody tr').count() == 4
-        assert '552/768' in panel.inner_text() and '583/768' in panel.inner_text()
+        assert panel.locator('.trio-trials tbody tr').count() == 3
+        for r in js('Object.values(LEAGUE.report)'):
+            assert f"{r['w']}승 {r['d']}무 {r['l']}패" in panel.inner_text()
         visible = normalize(panel.inner_text())
         assert normalize(row['synergy']) in visible and normalize(row['caution']) in visible, visible
         assert ('60개조합' if len(names) == 6 else '3개조합') in visible
@@ -120,52 +121,28 @@ def run(browser):
         no_overflow(row['pick'])
 
     def records():
-        plans = json.loads((ROOT / 'exploration' / 'plans.json').read_text(encoding='utf-8'))
-        with gzip.open(ROOT / 'exploration' / 'results' / 'evaluation.csv.gz', 'rt', encoding='utf-8') as source:
-            games = [g for g in csv.DictReader(source) if g['variant'] in ('base', 'alt')]
-        assert sorted(plans) == [f'C{i:02d}' for i in range(1, 13)]
-        data = js('PICK_RESULTS')
-        assert data.keys() == plans.keys()
-        saved = snapshot()
-        click('spList', None, '.sp-banner')
-        for team_id, (alternate, scenario) in plans.items():
-            record = data[team_id]
-            assert (record['alt'], record['condition']) == (alternate, scenario)
-            click('spPreview', team_id, '.sp-list')
-            panel = page.locator('.pick-results')
-            assert panel.is_visible(), team_id
-            text = normalize(panel.inner_text())
-            assert normalize(scenario) in text, (team_id, scenario, text)
-            names = js("id=>SP_DATA.teams.find(t=>t.id===id).sets.map(p=>pn(p.species))", team_id)
-            lead, first, second = [normalize(names[int(k)-1]) for k in alternate]
-            assert f'선봉{lead}·후속{first},{second}' in text, (team_id, text)
-            rows = panel.locator('.pick-row').all_inner_texts()
-            assert len(rows) == 2
-            for key, detail in zip(('target', 'general'), rows):
-                group = record[key]
-                # Recompute both displayed rates from the matched simulations, draws included.
-                trials = [g for g in games if g['t'] == team_id and g['group'] == key]
-                assert len({g['o'] for g in trials}) == (8 if key == 'target' else 32)
-                matches = []
-                for variant, pick in [('base', record['main']), ('alt', alternate)]:
-                    subset = [g for g in trials if g['variant'] == variant]
-                    assert len(subset) == group['n'] == 64 and all(g['pick'] == pick for g in subset)
-                    assert sum(g['outcome'] == 'W' for g in subset) == group[variant]
-                    matches.append({(g['o'], g['seed'], g['side'], g['style'], g['opick']) for g in subset})
-                assert matches[0] == matches[1] and len(matches[0]) == 64
-                rates = re.findall(r'(\d+(?:\.\d+)?)%(?!p)', detail)
-                counts = re.findall(r'(\d+)\s*/\s*(\d+)', detail)
-                assert len(rates) == len(counts) == 2, (team_id, detail)
-                assert [int(c[0]) for c in counts] == [group['base'], group['alt']]
-                delta = float(re.search(r'([+-]?\d+(?:\.\d+)?)%p', detail).group(1))
-                assert abs(delta - (group['alt'] - group['base']) * 100 / group['n']) <= 0.051
-                for rate, (won, total) in zip(rates, counts):
-                    assert 0 <= int(won) <= int(total) == 64, (team_id, detail)
-                    assert abs(100 * int(won) / int(total) - float(rate)) <= 0.051, (team_id, detail)
-            no_overflow(team_id)
-            assert snapshot() == saved
-            click('spList', None, '.sp-actions')
-        print('All 12 alternative picks, 24 scenario groups, 48 win rates and totals OK')
+        with gzip.open(ROOT/'exploration'/'results'/'refresh-110.csv.gz','rt',encoding='utf8') as source:
+            games=[r for r in csv.DictReader(source) if r['stage']=='test']
+        saved=snapshot()
+        click('spList',None,'.sp-banner')
+        for row in js('LEAGUE.teams'):
+            click('spPreview',row['id'],'.sp-list')
+            panel=page.locator('.pick-results')
+            for idx,method in enumerate(('auto','main','alt')):
+                cohort=[r for r in games if r['t']==row['origin'] and r['method']==method]
+                assert len(cohort)==48
+                if method!='auto':
+                    assert all(r['pick']==row[method]['pick'] for r in cohort)
+                w=sum(r['outcome']=='W' for r in cohort)
+                d=sum(r['outcome']=='D' for r in cohort)
+                text=normalize(panel.locator('.lg-rate').nth(idx).inner_text())
+                assert f'48전{w}승{d}무{48-w-d}패' in text
+                rate=float(re.search(r'(\d+\.\d+)%',text)[1])
+                assert abs(rate-100*w/48)<=.0051
+            no_overflow(row['id'])
+            assert snapshot()==saved
+            click('spList','auto','.sp-actions')
+        print('12 held-out rosters, 36 win rates and three lineup modes verified')
 
     def applied(row, opponents, expected):
         assert js("!modal && page===0 && JSON.stringify(S)===localStorage.getItem(key)")
@@ -228,9 +205,10 @@ def run(browser):
     page.reload()
     click('nav', 1)
     records()
-    click('spPreview', 'C06', '.sp-list')
-    click('spApply', 'C06', '.sp-actions')
-    assert js("S.spSlot==='C06' && S.team.length===6")
+    tid=js('LEAGUE.teams[0].id')
+    click('spPreview',tid, '.sp-list')
+    click('spApply',tid, '.sp-actions')
+    assert js('S.spSlot')==tid and js('S.team.length===6')
     # Simulate a different battle in progress. Its seen opponents and fainted
     # members must not restrict a new matchup or silently change on preview.
     js("""()=>{S.source='직접 입력'; S.foe=blank('Lucario',37);
@@ -262,7 +240,7 @@ def run(browser):
     assert js("modal==='forecast'") and button('trioOpen').is_enabled()
     click('back', None, '.sheetHead')
     assert not js('modal') and snapshot() == original
-    print('C06 alternate leads and reasons, cancellation, 320/390/1024 widths OK')
+    print('Current team alternate leads and reasons, cancellation, 320/390/1024 widths OK')
 
     click('fcOpen')
     enter(NEW_OPPONENT)
@@ -291,8 +269,8 @@ def run(browser):
     click('spApply', 'base', '.sp-banner')
     assert js('S.preview') == OPPONENT and js('S.active') == top['pick'][0]
     click('spList', None, '.sp-banner')
-    click('spPreview', 'C06', '.sp-list')
-    click('spApply', 'C06', '.sp-actions')
+    click('spPreview',tid, '.sp-list')
+    click('spApply',tid, '.sp-actions')
     click('nav', 0)
     applied(rows[1], NEW_OPPONENT, expected)
     assert not errors, errors

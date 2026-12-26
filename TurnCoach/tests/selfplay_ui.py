@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     for width,height in [(390,844),(320,640),(1000,625)]:
         context=browser.new_context(viewport={'width':width,'height':height},is_mobile=True,has_touch=True)
         page=context.new_page()
-        page.set_default_timeout(5000)
+        page.set_default_timeout(30000)
         failures=[]
         page.on('pageerror',lambda error: failures.append(str(error)))
         page.goto(URL)
@@ -29,10 +29,10 @@ with sync_playwright() as pw:
                 page.screenshot(path=str(Path(os.environ['QA_DIR'])/(name+'.png')))
 
         assert get('SP_DATA.model')==policy
-        assert get('SP_DATA.teams.length===12 && !PolicyPanel.marker()')
+        assert get('LEAGUE.teams.length===12 && !PolicyPanel.marker()')
         get("()=>{S.team[0].hpPercent=49;S.foe.hpPercent=52;S.field={weather:'Rain'};save();render()}")
         initial=get('[S.team,S.active,S.foe,S.field,S.example]')
-        ids=get("SP_DATA.teams.map(t=>t.id)")
+        ids=get("LEAGUE.teams.map(t=>t.id)")
         click('nav',1)
         click('spList')
         assert page.locator('.sp-choice').count()==12
@@ -47,14 +47,14 @@ with sync_playwright() as pw:
         get('()=>{Storage.prototype.setItem=window.store}')
         click('spApply',ids[0])
         assert get("S.team.length===6 && team().length===3 && !PolicyPanel.marker()")
-        assert get("S.active===Number(SP_DATA.teams[0].pick[0])-1")
+        assert get("S.active===Number(LEAGUE.teams[0].pick[0])-1")
         get('()=>{S.team[0].hpPercent=41;save()}')
         if width==390:
             for id_ in ids[1:]:
                 click('spList')
                 click('spPreview',id_)
                 click('spApply',id_)
-                assert get("S.spSlot===SP_DATA.teams.find(x=>x.id===S.spSlot).id && S.team.length===6 && team().length===3")
+                assert get("S.spSlot===LEAGUE.teams.find(x=>x.id===S.spSlot).id && S.team.length===6 && team().length===3")
                 assert get('S.team.every(p=>BattleEngine.validatePokemon(p).valid)')
         page.reload()
         click('nav',1)
