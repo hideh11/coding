@@ -2,7 +2,15 @@
  * until the user reviews it in the existing preview and applies it. */
 'use strict';
 window.DevicePanel = (() => {
-  const key = 'turncoach.device.1';
+  // Keep the two prior distributions and their calibration totals independent.
+  const priorKey = 'turncoach.device.source.1';
+  const trackedAvailable = !!window.STATE_MODELS?.policy && window.STATE_MODELS?.forecast?.width === 70;
+  const recordKey = (tracked) => (tracked ? 'turncoach.device.state.1' : 'turncoach.device.1');
+  let tracked = false;
+  try {
+    tracked = trackedAvailable && localStorage.getItem(priorKey) === 'state';
+  } catch {}
+  let key = recordKey(tracked);
   const sources = {
     pool: '내장 파티 자가대전',
     party: '내 파티 모의대전',
@@ -19,6 +27,8 @@ window.DevicePanel = (() => {
     j &&
     Object.prototype.hasOwnProperty.call(sources, j.source) &&
     (j.wide === undefined || typeof j.wide === 'boolean') &&
+    (j.stateAware === undefined || typeof j.stateAware === 'boolean') &&
+    (j.stateAware === true) === tracked &&
     Number.isSafeInteger(j.seed) &&
     Number.isInteger(j.total) &&
     j.total >= 0 &&
@@ -28,9 +38,7 @@ window.DevicePanel = (() => {
     (j.source === 'feedback' ? j.done === 0 && j.total === 0 : j.done < j.total) &&
     Array.isArray(j.feedback) &&
     j.feedback.length <= 50 &&
-    (j.source === 'party'
-      ? Array.isArray(j.party) && [3, 6].includes(j.party.length)
-      : j.party === null);
+    (j.source === 'party' ? Array.isArray(j.party) && [3, 6].includes(j.party.length) : j.party === null);
   function restore() {
     if (location.search.includes('live')) return;
     try {
@@ -40,6 +48,7 @@ window.DevicePanel = (() => {
         r = d.report;
       if (
         !d.state ||
+        (d.stateAware === true) !== tracked ||
         d.state.version !== 1 ||
         r.games !== d.state.games ||
         !Number.isSafeInteger(r.games) ||
@@ -64,8 +73,7 @@ window.DevicePanel = (() => {
       saved = d;
     } catch {
       corrupt = true;
-      error =
-        '기기 학습 기록을 열지 못했습니다. 저장 공간을 확인하거나 아래에서 학습 결과를 지워 주세요.';
+      error = '기기 학습 기록을 열지 못했습니다. 저장 공간을 확인하거나 아래에서 학습 결과를 지워 주세요.';
     }
   }
   restore();
@@ -114,9 +122,7 @@ window.DevicePanel = (() => {
         if (!r.resume || pausing) {
           stop();
           if (!r.resume)
-            tip(
-              r.policy ? '학습 완료 · 결과를 비교한 뒤 적용하세요.' : '유효한 경기 없이 종료했습니다.',
-            );
+            tip(r.policy ? '학습 완료 · 결과를 비교한 뒤 적용하세요.' : '유효한 경기 없이 종료했습니다.');
           refresh();
           return;
         }
@@ -151,18 +157,18 @@ window.DevicePanel = (() => {
     if (only && !feedback.length) return tip('대전 분석에서 행동을 기록하고 먼저 평가하세요.');
     const party =
       source === 'party'
-        ? S.team.map(({ species, moves, ability, item, nature, points }) => ({
+        ? S.team.map(({ species, moves, ability, item, baseAbility, baseItem, nature, points }) => ({
             species,
             moves: moves.filter(Boolean),
-            ability,
-            item,
+            ability: baseAbility ?? ability,
+            item: baseItem ?? item,
             nature,
             points,
           }))
         : null;
     Object.assign(config, { source, games: total || config.games, rated });
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-    run({ source, total, done: 0, seed, feedback, party, wide });
+    run({ source, total, done: 0, seed, feedback, party, wide, stateAware: tracked });
   }
   function pause() {
     if (worker && !pausing) {
@@ -180,6 +186,20 @@ window.DevicePanel = (() => {
     if (document.hidden) pause();
   });
   document.addEventListener('change', ({ target: t }) => {
+    if (t.id === 'dlModel' && trackedAvailable && !worker) {
+      tracked = t.value === 'state';
+      key = recordKey(tracked);
+      saved = null;
+      error = '';
+      corrupt = false;
+      config.rated = false;
+      try {
+        localStorage.setItem(priorKey, t.value);
+      } catch {}
+      restore();
+      refresh();
+      return;
+    }
     if (t.id === 'dlSource') {
       config.source = t.value;
       refresh();
@@ -240,7 +260,7 @@ window.DevicePanel = (() => {
        <p>훈련 행동 ${r.trainRows.toLocaleString('ko-KR')}건 · 평가 ${h(String(r.feedbackRows))}건</p>
        ${
          r.validGames
-           ? `<small>내장 모델 → 학습 모델 · 오차가 작을수록 좋습니다.</small>
+           ? `<small>기준 모델 → 학습 모델 · 오차가 작을수록 좋습니다.</small>
          ${metric('행동 가치 RMSE', r.baseRMSE, r.rmse)}
          ${metric('교체 확률 Brier', c.baseBrier, c.brier)}
          <small>검증 행동 ${r.validRows.toLocaleString('ko-KR')}건 · 교체 예측 ${h(String(c.validRows))}건</small>`
@@ -252,7 +272,7 @@ window.DevicePanel = (() => {
        ${
          c.trainRows
            ? `<div class="dl-actions">${btn('dlForecast', '교체 예측 검토', 'sub') + btn('dlForecastExport', 'JSON 저장', 'outline')}</div>
-       <small>${c.changed ? '교체 여부와 교체 대상 중 학습으로 달라진 확률만 보정했습니다.' : '이번 학습에서는 내장 교체 확률을 유지했습니다.'}</small>`
+       <small>${c.changed ? '교체 여부와 교체 대상 중 학습으로 달라진 확률만 보정했습니다.' : '이번 학습에서는 기준 모델의 교체 확률을 유지했습니다.'}</small>`
            : ''
        }
        <small>학습 결과는 직접 적용할 때만 추천에 반영됩니다. 검증 오차는 실전 승률과 다릅니다.</small></div>`;
@@ -276,8 +296,21 @@ window.DevicePanel = (() => {
       : corrupt
         ? ''
         : inputForm(PolicyPanel.feedback().length);
+    const selector = !trackedAvailable
+      ? ''
+      : worker
+        ? '<small>기준 모델 · ' + (tracked ? '상태 추적 70특성' : '기존 45특성') + '</small>'
+        : label(
+            '학습 기준 모델',
+            select(
+              'dlModel',
+              { original: '기존 · 교체 예측 45특성', state: '상태 추적 · 교체 예측 70특성' },
+              tracked ? 'state' : 'original',
+            ),
+          ) + '<small>모델별로 학습 기록을 따로 저장합니다. 기준을 바꿔도 추천 설정은 유지됩니다.</small>';
     return `<section class="card" id="devicePanel">
       <div class="row dl-title"><h2 class="inline">${icon('brain', 21)}기기에서 학습</h2><span>${state}</span></div>
+      ${selector}
       ${error ? `<p class="dl-caution" role="alert">${h(error)}</p>` : ''}
       ${box}
       ${saved && !worker ? summary() : ''}
@@ -287,7 +320,8 @@ window.DevicePanel = (() => {
   function forecast(save) {
     if (!saved || worker) return;
     try {
-      const text = JSON.stringify(DeviceCalibration.model(ForecastFile.builtin, saved.calibration));
+      const original = saved.stateAware ? window.STATE_MODELS.forecast : ForecastFile.builtin;
+      const text = JSON.stringify(DeviceCalibration.model(original, saved.calibration));
       if (save) {
         ForecastFile.parse(text);
         PolicyPanel.send('forecast', text);
@@ -327,7 +361,7 @@ window.DevicePanel = (() => {
     dlClear: () =>
       ask(
         '기기 학습 결과 삭제',
-        '자가대전 통계, 진행 중인 회차와 학습 결과를 지웁니다. 이미 적용한 모델, 파티와 행동 기록은 유지됩니다.',
+        '선택한 기준 모델의 자가대전 통계, 진행 중인 회차와 학습 결과를 지웁니다. 이미 적용한 모델, 파티와 행동 기록은 유지됩니다.',
         'dlClearYes',
         '결과 삭제',
       ),

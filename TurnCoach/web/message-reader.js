@@ -1,0 +1,238 @@
+/* Single-battle message OCR. No frame or recognized text is persisted.
+ * read(canvas[,manual]) resolves to {text,conf} or null. reset() invalidates
+ * outstanding reads too, so a late result cannot cross a match boundary. */
+(function (env) {
+  'use strict';
+  const INTERVAL = 420,
+    TIMEOUT = 15000,
+    BACKOFF = 30000;
+  let worker = null,
+    pending = null,
+    previous = null,
+    next = 0,
+    retry = 0;
+  const names = [...new Set((env.CHAMPIONS_DATA?.species || []).map((p) => p.ko.split(' (')[0]))];
+
+  // Suggest a spelling repair only when a single name in the entire dex
+  // differs by one syllable and at most one jamo. Never use these results
+  // for automatic updates, including when OCR assigns a high mean score.
+  function closeName(a, b) {
+    if (a.length !== b.length || a.length < 2) return false;
+    let errors = 0;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] === b[i]) continue;
+      if (++errors > 1) return false;
+      const x = a[i].normalize('NFD'),
+        y = b[i].normalize('NFD');
+      let count = 0;
+      for (let j = 0; j < Math.max(x.length, y.length); j++) if (x[j] !== y[j]) count++;
+      if (count !== 1) return false;
+    }
+    return errors === 1;
+  }
+  function review(text, conf, history) {
+    if (/HP\s*\d{1,3}\s*%\s*→/i.test(text)) conf = Math.min(conf, 79);
+    if (history) {
+      // The scrollback can show a past turn. Its HP row has no side prefix.
+      // Convert only a strictly positive percentage followed by exactly 0%.
+      text = text
+        .replace(
+          /^([가-힣]{2,10})\s*\n[^\n\d%]{0,5}(100|[1-9]\d?)\s*%\s*(?:→|[-–—]>?)\s*0\s*%\s*$/gm,
+          '$1 HP $2% → 0%',
+        )
+        .replace(/^(?:가몸|가붐)$/gm, '가뭄');
+      conf = Math.min(conf, 79);
+    }
+    const match = text.match(/^((?:상대\s*)?)([가-힣]{2,8}?)(?=[의은는이가](?:\s|$)|\s+쓰러졌다)/);
+    let corrected = text;
+    if (match && !names.includes(match[2])) {
+      const candidates = names.filter((name) => closeName(name, match[2]));
+      if (candidates.length === 1) corrected = match[1] + candidates[0] + text.slice(match[0].length);
+    }
+    corrected = corrected.replace(/(기합의(?:머리)?띠로\s*)버렸다/g, '$1버텼다');
+    return { text: corrected, conf: Math.max(0, Math.min(corrected === text ? 100 : 79, conf)) };
+  }
+
+  function historyStrip(canvas, manual) {
+    // The Korean turn log has a purple header and a continuous blue body.
+    // Identify it before the dialogue crop, or an old message near the
+    // bottom of the log could be mistaken for the latest battle action.
+    const tmp = env.document.createElement('canvas');
+    tmp.width = tmp.height = 100;
+    const c = tmp.getContext('2d', { willReadFrequently: true });
+    c.drawImage(canvas, 0, 0, 100, 100);
+    const data = c.getImageData(0, 0, 100, 100).data;
+    function blue(x, y, w, h) {
+      let count = 0;
+      for (let j = y; j < y + h; j++)
+        for (let i = x; i < x + w; i++) {
+          const k = (j * 100 + i) * 4;
+          if (data[k + 2] > data[k] + 25 && data[k + 2] > data[k + 1] + 22) count++;
+        }
+      return count / (w * h);
+    }
+    if (
+      data[(6 * 100 + 25) * 4 + 2] < 130 ||
+      blue(12, 5, 76, 4) < 0.8 ||
+      blue(70, 13, 15, 73) < 0.84 ||
+      blue(37, 13, 28, 73) < 0.84
+    )
+      return undefined;
+    if (!manual) return null;
+    const w = canvas.width,
+      h = canvas.height;
+    const width = 800,
+      height = Math.min(1400, Math.round((width * h * 0.763) / (w * 0.471)));
+    tmp.width = width;
+    tmp.height = height;
+    c.drawImage(canvas, 0.355 * w, 0.116 * h, 0.471 * w, 0.763 * h, 0, 0, width, height);
+    const rgb = c.getImageData(0, 0, width, height).data;
+    const pixels = new Uint8Array(width * height);
+    let ink = 0;
+    for (let i = 0, k = 0; i < pixels.length; i++, k += 4) {
+      pixels[i] = Math.min(255, Math.max(0, (165 - Math.min(rgb[k], rgb[k + 1], rgb[k + 2])) * 2.5));
+      if (pixels[i] < 128) ink++;
+    }
+    if (ink < 160 || ink > pixels.length * 0.25) return null;
+    return { width, height, pixels, history: true };
+  }
+
+  function strip(canvas, manual) {
+    const w = canvas?.width,
+      h = canvas?.height;
+    if (!(w >= 240 && h >= 28)) return null;
+    // The battle notice is above the lower-left HP panel. A manually
+    // pre-cropped horizontal strip can also be checked in isolation.
+    const cropped = manual && w / h >= 3.5;
+    if (!cropped) {
+      const history = historyStrip(canvas, manual);
+      if (history !== undefined) return history;
+    }
+    const gameHeight = Math.min(h, (w * 9) / 16);
+    const x = cropped ? 0 : w * 0.142;
+    const y = cropped ? 0 : (h - gameHeight) / 2 + gameHeight * 0.715;
+    const sw = cropped ? w : w * 0.716,
+      sh = cropped ? h : gameHeight * 0.132;
+    const width = cropped ? Math.min(1580, w) : Math.min(1580, Math.round((sw * 1000) / gameHeight));
+    const height = Math.round((width * sh) / sw);
+    if (height < 25 || height > 500) return null;
+    const tmp = env.document.createElement('canvas');
+    tmp.width = width;
+    tmp.height = height;
+    const c = tmp.getContext('2d', { willReadFrequently: true });
+    c.drawImage(canvas, x, y, sw, sh, 0, 0, width, height);
+    const rgb = c.getImageData(0, 0, width, height).data;
+    const pixels = new Uint8Array(width * height);
+    const darkText = cropped && rgb[0] + rgb[1] + rgb[2] > 460;
+    const columns = new Uint16Array(width),
+      rows = new Uint16Array(height);
+    let ink = 0;
+    for (let i = 0, k = 0; i < pixels.length; i++, k += 4) {
+      // White and yellow letters on a translucent dark panel. Keep edge
+      // gradients for antialiasing and suppress colorful scenery behind it.
+      const light = Math.min(rgb[k], rgb[k + 1], rgb[k + 2] + 80);
+      const gray = darkText ? light : Math.max(0, Math.min(255, (238 - light) * 1.95));
+      pixels[i] = gray;
+      if (gray < 128) {
+        columns[i % width]++;
+        rows[Math.floor(i / width)]++;
+        ink++;
+      }
+    }
+    if (ink < 180 || ink > pixels.length * 0.32) return null;
+    const first = columns.findIndex((v) => v >= 3);
+    if (first < 0 || (!manual && first > width * 0.29)) return null;
+    let last = first;
+    for (let i = first + 1; i < width; i++) {
+      if (columns[i] >= 2) last = i;
+      if (i - last > width * 0.08) break;
+    }
+    if (last - first < 48) return null;
+    let lines = 0;
+    for (let row = 0; row < height; row++) if (rows[row] > 6) lines++;
+    if (lines < 12 || (!manual && lines > height * 0.84)) return null;
+    // Trim the unused right half and isolate the message from any HUD.
+    const right = Math.min(last + 17, width);
+    const image = new Uint8Array(right * height);
+    for (let row = 0; row < height; row++)
+      image.set(pixels.subarray(row * width, row * width + right), row * right);
+    return { width: right, height, pixels: image };
+  }
+
+  function same(a, b) {
+    if (!b || b.width !== a.width || b.height !== a.height) return false;
+    let ink = 0,
+      diff = 0;
+    for (let i = 0; i < a.pixels.length; i++) {
+      const x = a.pixels[i] < 128,
+        y = b.pixels[i] < 128;
+      if (x || y) ink++;
+      if (x !== y) diff++;
+    }
+    return diff <= ink * 0.045;
+  }
+  function resolve(value) {
+    if (!pending) return;
+    const task = pending;
+    pending = null;
+    env.clearTimeout(task.timeout);
+    task.finish(value);
+  }
+  function reset() {
+    if (worker) worker.terminate();
+    worker = null;
+    previous = null;
+    next = retry = 0;
+    resolve(null);
+  }
+  function failed() {
+    reset();
+    retry = Date.now() + BACKOFF;
+  }
+  function createWorker() {
+    const instance = new env.Worker('message-worker.js');
+    instance.onerror = instance.onmessageerror = (e) => {
+      e.preventDefault?.();
+      if (worker === instance) failed();
+    };
+    instance.onmessage = ({ data }) => {
+      if (worker !== instance || !pending) return;
+      if (typeof data?.text !== 'string' || !Number.isFinite(data.conf)) {
+        failed();
+        return;
+      }
+      const text = data.text.trim();
+      resolve(text ? review(text, data.conf, pending.history) : null);
+    };
+    return instance;
+  }
+  async function read(canvas, manual = false) {
+    const now = Date.now();
+    if (!env.HAS_MESSAGE_OCR || !env.Worker || pending || (!manual && (now < next || now < retry)))
+      return null;
+    next = now + INTERVAL;
+    try {
+      const sample = strip(canvas, manual);
+      if (!sample) {
+        previous = null;
+        return null;
+      }
+      if (!manual && same(sample, previous)) return null;
+      if (!worker) worker = createWorker();
+      previous = sample;
+      return new Promise((finish) => {
+        pending = { finish, history: sample.history, timeout: env.setTimeout(failed, TIMEOUT) };
+        // Structured clone leaves the small comparison strip in this worker's caller.
+        try {
+          worker.postMessage(sample);
+        } catch {
+          failed();
+        }
+      });
+    } catch {
+      failed();
+      return null;
+    }
+  }
+  env.MessageReader = { read, reset };
+})(window);

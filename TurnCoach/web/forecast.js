@@ -15,7 +15,8 @@
     'Shed Tail',
   ]);
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-  const health = (p) => (p.fainted ? 0 : Number.isFinite(p.hpPercent) ? clamp(p.hpPercent, 0, 100) : 100);
+  const health = (p) =>
+    Coach.fainted(p) ? 0 : Number.isFinite(p.hpPercent) ? clamp(p.hpPercent, 0, 100) : 100;
   function roster(ctx) {
     const current = num(ctx.foe?.species),
       lineup = new Map(),
@@ -24,8 +25,17 @@
       if (num(species)) lineup.set(num(species), { species, hpPercent: 100, seen: false });
     for (const p of Object.values(ctx.seen || {})) {
       const k = num(p?.species);
-      if (k && k !== current)
-        past.set(k, { species: p.species, seen: true, hpPercent: health(p), status: p.status || '' });
+      if (k && k !== current && past.get(k)?.hpPercent !== 0)
+        past.set(k, {
+          species: p.species,
+          seen: true,
+          hpPercent: health(p),
+          status: p.status || '',
+          ...(p.itemState ? { itemState: p.itemState } : {}),
+          ...(p.itemConsumed ? { itemConsumed: true } : {}),
+          ...(p.item === 'none' ? { item: 'none' } : {}),
+          ...(p.abilityState ? { abilityState: p.abilityState } : {}),
+        });
     }
     const consistent =
       (!lineup.size ||
@@ -63,6 +73,13 @@
       hpPercent: health(p),
       status: p.status || '',
       boosts: p.boosts || {},
+      ...(p.itemState ? { itemState: p.itemState } : {}),
+      ...(p.itemConsumed ? { itemConsumed: true } : {}),
+      ...(p.abilityState ? { abilityState: p.abilityState } : {}),
+      ...(p === foe
+        ? { item: p.item, ability: p.ability, moves: p.moves, trapped: p.trapped, firstTurn: p.firstTurn }
+        : {}),
+      ...(p.item === 'none' ? { item: 'none' } : {}),
     });
     const asSet = (p) => ({ ...Coach.opponent(publicly(p)).foe, selected: true });
     const field = ctx.field || {};
@@ -165,10 +182,18 @@
       +(field.weather === 'Sun'),
       +!!field.defenderSide?.isTailwind,
       +(me.ability === 'Shadow Tag' || (me.ability === 'Magnet Pull' && enemy.types.includes('Steel'))),
+      ...(g.StateFeatures?.extra(ctx) || []),
     ];
     if (!x.every(Number.isFinite) || !z.every((v) => v.every(Number.isFinite)))
       throw Error('Nonfinite predictors');
-    return { x, z, targets, complete };
+    // Keep training rows aligned with the public preview. Mask untenable destinations
+    // only during inference so target labels are identical across model versions.
+    const blocked = Coach.trapped(foe, me, field);
+    const invalidTargets = targets.map((t) => {
+      if (!field.defenderSide?.isSR && !field.defenderSide?.spikes) return false;
+      return !Coach.entry(Coach.opponent(t).foe, field, field.defenderSide || {});
+    });
+    return { x, z, targets, complete, blocked, invalidTargets };
   }
   function predict(net, x) {
     let logit = net.bias;
@@ -180,44 +205,27 @@
   }
   function probabilities(f, model) {
     const { complete, x, z } = f;
-    const scores = z.map((row) => row.reduce((v, a, i) => v + model.target[i] * a, 0));
+    const scores = z.map((row, j) =>
+      f.invalidTargets?.[j] ? -Infinity : row.reduce((v, a, i) => v + model.target[i] * a, 0),
+    );
     const highest = max(scores);
-    const denom = scores.reduce((s, v) => s + Math.exp(v - highest), 0);
-    const targets = complete
-      ? f.targets
-          .map((c, i) => ({ ...c, prob: Math.exp(scores[i] - highest) / denom }))
-          .sort((a, b) => b.prob - a.prob)
-      : [];
+    const denom = Number.isFinite(highest) ? scores.reduce((s, v) => s + Math.exp(v - highest), 0) : 0;
+    const targets =
+      complete && Number.isFinite(highest) && !f.blocked
+        ? f.targets
+            .map((c, i) => ({ ...c, prob: Math.exp(scores[i] - highest) / denom }))
+            .filter((_, i) => Number.isFinite(scores[i]))
+            .sort((a, b) => b.prob - a.prob)
+        : [];
     if (!complete) model = model.partial;
-    const p = complete && !targets.length ? 0 : predict(model.switch, x);
-    const pivot = (1 - p) * predict(model.pivot, x);
+    const noReserve = complete && !scores.some(Number.isFinite);
+    const p = noReserve || f.blocked ? 0 : predict(model.switch, x);
+    const pivot = noReserve ? 0 : (1 - p) * predict(model.pivot, x);
     const status = (1 - p - pivot) * predict(model.status, x);
     return { p, attack: Math.max(0, 1 - p - pivot - status), pivot, status, targets, complete };
   }
   function switchTarget(t, field) {
-    const p = Coach.opponent(t).foe;
-    const def = field.defenderSide || {};
-    if (
-      (def.isSR || def.spikes) &&
-      p.ability !== 'Magic Guard' &&
-      (p.item !== 'Heavy-Duty Boots' || field.isMagicRoom)
-    ) {
-      const st = BattleEngine.priorityContext(p, field);
-      let h = 0;
-      if (def.isSR)
-        h += Math.max(
-          1,
-          Math.floor(
-            (st.maxHP * BattleEngine.effectiveness('Rock', BattleEngine.getDefensiveTypes(p))) / 8,
-          ),
-        );
-      if (st.grounded && [1, 2, 3].includes(def.spikes))
-        h += Math.max(1, Math.floor(st.maxHP / [0, 8, 6, 4][def.spikes]));
-      if (h >= st.currentHP) return null;
-      p.currentHP = st.currentHP - h;
-      p.hpPercent = (100 * p.currentHP) / st.maxHP;
-    }
-    return p;
+    return Coach.entry(Coach.opponent(t).foe, field, field.defenderSide || {})?.p || null;
   }
   function prepare(ranked, ctx, f, model) {
     const forecast = probabilities(f, model);
@@ -255,9 +263,7 @@
         if (m?.boosts && m.target === 'self') k[2] = p * (42 - a.baseScore);
         else if (['Stealth Rock', 'Spikes', 'Toxic Spikes', 'Sticky Web'].includes(a.name))
           k[2] = p * (23 - a.baseScore);
-        else if (
-          ['Protect', 'Detect', "King's Shield", 'Spiky Shield', 'Baneful Bunker'].includes(a.name)
-        )
+        else if (['Protect', 'Detect', "King's Shield", 'Spiky Shield', 'Baneful Bunker'].includes(a.name))
           k[2] = -p * 10;
       }
       return k;

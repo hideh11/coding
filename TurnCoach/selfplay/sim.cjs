@@ -6,6 +6,8 @@ const { Battle, Dex, toID } = require(process.env.PS_ROOT || 'pokemon-showdown')
 const fmt = 'gen9championsbssregmd';
 const teams = Object.fromEntries(require('./teams.json').map((t) => [t.id, t]));
 const exact = !!process.env.FULL_CALC;
+// Restrict the enriched state adapter to the 1.8 training run.
+const tracked = process.env.TURNCOACH_TRACKING === '1';
 global.window = global;
 for (const n of ['data', 'engine.bundle', 'prior', 'coach', 'rl']) {
   let code = fs.readFileSync(path.join(__dirname, '../web/' + n + '.js'), 'utf8');
@@ -49,6 +51,7 @@ function fkey(f, move) {
     f.weather,
     f.terrain,
     f.isTrickRoom,
+    ...(tracked ? [f.isGravity, f.isMagicRoom] : []),
     f.attackerSide,
     f.defenderSide,
     move === 'Beat Up' ? f.beatUpParty : null,
@@ -162,8 +165,10 @@ const sideData = (s) => ({
   isLightScreen: !!s.lightscreen,
   spikes: s.spikes?.layers || 0,
   isAuroraVeil: !!s.auroraveil,
+  ...(tracked ? { toxicSpikes: s.toxicspikes?.layers || 0, isStickyWeb: !!s.stickyweb } : {}),
 });
 const weather = { sunnyday: 'Sun', raindance: 'Rain', snow: 'Snow', sandstorm: 'Sand' };
+if (tracked) weather.snowscape = 'Snow';
 const terrain = {
   grassyterrain: 'Grassy',
   electricterrain: 'Electric',
@@ -175,6 +180,9 @@ function mon(p, own) {
   const pct = p.hp > 0 ? Math.max(1, Math.round((100 * p.hp) / p.maxhp)) : 0;
   const boosts = {};
   for (const k of ['atk', 'def', 'spa', 'spd', 'spe']) if (p.boosts[k]) boosts[k] = p.boosts[k];
+  if (tracked) {
+    for (const k of ['accuracy', 'evasion']) if (p.boosts[k]) boosts[k] = p.boosts[k];
+  }
   const base = { species: s.name, hpPercent: pct, boosts, status: p.status === 'fnt' ? '' : p.status };
   if (!own) return { ...base, moves: [], ability: '', item: '' };
   const ab = abilities.get(p.ability)?.name;
@@ -208,6 +216,7 @@ function observation(side) {
       weather: weather[f.weather] || '',
       terrain: terrain[f.terrain] || '',
       isTrickRoom: !!f.pseudoWeather.trickroom,
+      ...(tracked ? { isMagicRoom: !!f.pseudoWeather.magicroom, isGravity: !!f.pseudoWeather.gravity } : {}),
       attackerSide: sideData(side.sideConditions),
       defenderSide: sideData(side.foe.sideConditions),
     },

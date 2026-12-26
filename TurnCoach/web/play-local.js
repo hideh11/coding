@@ -25,7 +25,9 @@
         fail('대전 시작 시의 폼으로 등록하세요. 메가진화는 기본 폼에 메가스톤을 지니게 하세요.');
       if (numbers.has(entry.num)) fail('같은 도감 번호를 중복 등록할 수 없습니다.');
       numbers.add(entry.num);
-      const { moves, item = '', ability, nature, points = {} } = p;
+      const { moves, nature, points = {} } = p;
+      const item = p.baseItem ?? p.item ?? '',
+        ability = p.baseAbility ?? p.ability;
       if (
         !Array.isArray(moves) ||
         !moves.length ||
@@ -41,9 +43,7 @@
         !points ||
         typeof points !== 'object' ||
         Array.isArray(points) ||
-        Object.entries(points).some(
-          ([k, v]) => !stats.has(k) || !Number.isInteger(v) || v < 0 || v > 32,
-        ) ||
+        Object.entries(points).some(([k, v]) => !stats.has(k) || !Number.isInteger(v) || v < 0 || v > 32) ||
         Object.values(points).reduce((a, b) => a + b, 0) > 66
       )
         fail('능력 포인트는 각 0~32, 합계 66 이하여야 합니다.');
@@ -109,12 +109,11 @@
     return [order[i], order[i < half ? i + half : (i - half + 1) % half]];
   }
 
-  function player(team, opponent, salt, name, policy, forecast) {
+  function player(team, opponent, salt, name, policy, forecast, baseline) {
     // The shared six-slot preview averages matchup scores over six entries.
     // Repeating each public species twice gives all three equal weight.
     // The actual simulator and the forecast still see exactly three Pokémon.
-    const visible =
-      opponent.sets.length === 3 ? { sets: opponent.sets.concat(opponent.sets) } : opponent;
+    const visible = opponent.sets.length === 3 ? { sets: opponent.sets.concat(opponent.sets) } : opponent;
     return {
       opts: { name, team: team.sets.map(toSet) },
       pick: team.sets.length === 3 ? '123' : preview(team, visible, random(salt + name), 'match'),
@@ -126,16 +125,50 @@
       fallback: 0,
       policy,
       forecast,
+      baseline,
     };
   }
 
-  function decide(side, actor, epsilon) {
-    const foe = mon(side.foe.active[0], false);
+  // Only public item and ability events may affect the opponent observation.
+  // Keep a cursor in the public log and never look at the opponent's held item.
+  function observeEvents(battle, events) {
+    while (events.cursor < battle.log.length) {
+      const [, tag, who, id, ...sources] = battle.log[events.cursor++].split('|');
+      if (tag === '-enditem')
+        events.lost.set(who, sources.some((s) => s.includes('Knock Off')) ? 'removed' : 'used');
+      else if (tag === '-item') events.lost.delete(who);
+      if (tag === '-endability' || (tag === '-start' && id === 'Gastro Acid')) events.suppressed.add(who);
+      else if (
+        tag === 'switch' ||
+        tag === 'drag' ||
+        tag === '-ability' ||
+        (tag === '-end' && id === 'Gastro Acid')
+      )
+        events.suppressed.delete(who);
+    }
+  }
+
+  function decide(side, actor, epsilon, events) {
+    const other = side.foe.active[0],
+      foe = mon(other, false);
+    const id = other.toString();
+    if (events.lost.has(id))
+      Object.assign(foe, { item: 'none', itemConsumed: true, itemState: events.lost.get(id) });
+    if (events.suppressed.has(id)) foe.abilityState = 'suppressed';
     for (const k of Object.keys(actor.seen)) if (F.num(k) === F.num(foe.species)) delete actor.seen[k];
     const seen = { ...actor.seen };
     actor.seen[foe.species] = { ...foe, boosts: {} };
+    delete actor.seen[foe.species].abilityState;
     if (!side.requestState) return {};
-    const ctx = { ...observation(side), seen, preview: actor.preview };
+    const ctx = { ...observation(side), foe, seen, preview: actor.preview };
+    ctx.team.forEach((p, j) => {
+      const actual = side.pokemon[j];
+      if (!actual.item && actual.set.item) p.itemConsumed = true;
+      if (actual.volatiles.gastroacid) p.abilityState = 'suppressed';
+      if (actual.volatiles.unburden) p.abilityOn = true;
+      if (actual.volatiles.flashfire) p.fireBoost = true;
+      if (!actual.hp || actual.fainted) p.fainted = true;
+    });
     const ranked = Coach.rank(ctx);
     const base = TurnRL.apply(ranked, ctx, actor.policy, 100);
     let actions = base.actions,
@@ -147,10 +180,10 @@
         actions = updated.actions;
         // Calibrate on the unmodified forecast, even while acting on a calibrated copy.
         prediction =
-          actor.forecast === TURN_FORECAST ? updated.forecast : F.probabilities(f, TURN_FORECAST);
+          actor.forecast === actor.baseline ? updated.forecast : F.probabilities(f, actor.baseline);
       } else if (f) {
         // Keep prediction metrics comparable when the action correction is off.
-        prediction = F.probabilities(f, TURN_FORECAST);
+        prediction = F.probabilities(f, actor.baseline);
       }
     }
     const req = side.activeRequest.active?.[0];
@@ -167,9 +200,7 @@
       options.push({ command, x: a.rlFeatures });
     }
     const index =
-      options.length > 1 && epsilon && actor.rng() < epsilon
-        ? Math.floor(actor.rng() * options.length)
-        : 0;
+      options.length > 1 && epsilon && actor.rng() < epsilon ? Math.floor(actor.rng() * options.length) : 0;
     return { choice: options[index], prediction };
   }
 
@@ -204,6 +235,7 @@
     otherPolicy = policy,
     forecast = TURN_FORECAST,
     otherForecast = forecast,
+    baseline = TURN_FORECAST,
     party = null,
     position = 0,
     wide = false,
@@ -215,10 +247,11 @@
     const salt = [t.id, o.id, seed].join('-');
     const rng = random(salt + 'field');
     const players = [
-      player(t, o, salt, 'A', policy, forecast),
-      player(o, t, salt, 'B', otherPolicy, otherForecast),
+      player(t, o, salt, 'A', policy, forecast, baseline),
+      player(o, t, salt, 'B', otherPolicy, otherForecast, baseline),
     ];
-    const predictions = [];
+    const predictions = [],
+      events = { cursor: 0, lost: new Map(), suppressed: new Set() };
     const b = new Battle({
       formatid,
       seed: Array.from({ length: 4 }, () => Math.floor(rng() * 65536)),
@@ -232,7 +265,8 @@
       b.makeChoices(...players.map((p) => 'team ' + p.pick));
       let steps = 0;
       while (!b.ended && b.turn <= 60 && steps++ < 140) {
-        const pending = b.sides.map((s, i) => decide(s, players[i], epsilon));
+        observeEvents(b, events);
+        const pending = b.sides.map((s, i) => decide(s, players[i], epsilon, events));
         b.sides.forEach((s, i) => submit(s, players[i], pending[i].choice));
         if (!b.allChoicesDone()) throw Error('양측 행동이 확정되지 않았습니다.');
         pending.forEach((a, i) => label(predictions, a.prediction, b.sides[1 - i].choice.actions[0]));

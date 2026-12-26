@@ -99,9 +99,10 @@ function inputs() {
     loader: 'js',
     resolveDir: root,
     contents:
-      "import {toID} from './sim/dex'; const exact=false;\n" +
+      "import {toID} from './sim/dex'; const exact=false, tracked=true;\n" +
       source
         .replace('B.setData(data);', '')
+        .replace('p.ability,', 'p.ability, p.abilityState, p.abilityOn, p.fireBoost,')
         .replace('cache.size > 35000', 'cache.size >= 1024')
         .replace(
           identity,

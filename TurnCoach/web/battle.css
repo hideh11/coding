@@ -1,0 +1,131 @@
+.tc-summary {
+  border-top: 1px solid var(--line);
+  padding: 8px 0 2px;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.tc-summary .plain {
+  color: var(--violet);
+  font-size: 15px;
+}
+.tc-summary .soft,
+.tc-field .soft {
+  min-height: 32px;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.tc-summary small,
+.tc-member small,
+.tc-body > small {
+  font-size: 12px;
+  color: #545a76;
+  display: block;
+}
+.tc-body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.tc-body .pair,
+.tc-body h3,
+.tc-body p,
+.tc-body .toggle {
+  margin: 0;
+}
+.tc-body .plain {
+  font-size: 13px;
+}
+.tc-member,
+.tc-field,
+.tc-pending {
+  display: block;
+  text-align: left;
+  width: 100%;
+  background: #f1f1ff;
+  border-radius: 14px;
+  padding: 12px 14px;
+  line-height: 1.6;
+}
+.tc-field {
+  color: #373471;
+  font-size: 14px;
+  font-weight: 620;
+}
+.tc-pending {
+  background: #fff2d4;
+}
+.tc-pending p {
+  margin: 5px 0 10px;
+  font-size: 14px;
+}
+.tc-member {
+  background: #f5f6fb;
+  font-weight: 500;
+}
+.tc-member span b:last-child {
+  color: #12745c;
+}
+.tc-member.tc-out span b:last-child,
+.tc-out span b {
+  color: #af2945;
+}
+.tc-out {
+  background: #fff1f4;
+}
+.tc-field .row {
+  margin-top: 6px;
+}
+.tc-field .soft {
+  background: white;
+  min-width: 38px;
+}
+.tc-body ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.tc-body li {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.tc-body li small {
+  display: inline;
+}
+.tc-body li b {
+  color: var(--violet);
+  margin-right: 7px;
+}
+#battleText {
+  background: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  width: 100%;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  padding: 10px;
+}
+.smallNames .tc-mini {
+  flex-shrink: 0;
+  min-width: 34px;
+  padding: 1px 4px;
+  color: var(--violet);
+  background: var(--light);
+}
+.live .tc-body {
+  gap: 7px;
+}
+.live .tc-member {
+  padding: 8px;
+}
+.tc-model p {
+  font-size: 14px;
+  margin: 7px 0;
+}
+.tc-model small {
+  display: block;
+  margin-bottom: 10px;
+}

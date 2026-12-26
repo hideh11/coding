@@ -367,6 +367,7 @@ window.SquadPanel = (() => {
       active,
       example,
       foe,
+      tracker: state.tracker || { turn: 1, timers: {}, log: [] },
       seen: ForecastPanel.observed(seen, foe),
       preview: ForecastPanel.names(state.preview),
       source,
@@ -395,8 +396,11 @@ window.SquadPanel = (() => {
       return tip('저장하지 못했습니다. 기존 파티를 유지합니다.');
     }
     S = next;
-    previousFoe = reading = lastFrame = null;
-    ranksKey = lastObserved = '';
+    BattleState.init(S);
+    TrackPanel.reset();
+    previousFoe = S.tracker.lastFoe || null;
+    reading = lastFrame = null;
+    ranksKey = lastObserved = lastOwn = '';
     lastStamp = repeat = 0;
     held = waiting = false;
     notice = '이름과 체력바를 찾는 중';

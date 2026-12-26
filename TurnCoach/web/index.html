@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none';"
+      content="default-src 'self'; worker-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none';"
     />
     <title>턴코치 랩 · 싱글 배틀</title>
     <link rel="stylesheet" href="style.css" />
@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="trio.css" />
     <link rel="stylesheet" href="sheet.css" />
     <link rel="stylesheet" href="preview.css" />
+    <link rel="stylesheet" href="battle.css" />
   </head>
   <body>
     <div id="app"></div>
@@ -35,6 +36,8 @@
     <script src="selfplay-data.js"></script>
     <script src="forecast-data.js"></script>
     <script src="forecast-records.js"></script>
+    <script src="state-features.js"></script>
+    <script src="state-models.js"></script>
     <script src="forecast.js"></script>
     <script src="forecast-file.js"></script>
     <script src="forecast-panel.js"></script>
@@ -58,6 +61,11 @@
     <script src="preview-features.js"></script>
     <script src="preview-vision.js"></script>
     <script src="preview-panel.js"></script>
+    <script src="ocr-license.js"></script>
+    <script src="event-text.js"></script>
+    <script src="message-reader.js"></script>
+    <script src="battle-state.js"></script>
+    <script src="battle-panel.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

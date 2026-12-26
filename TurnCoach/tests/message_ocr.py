@@ -1,0 +1,166 @@
+"""Offline OCR worker smoke test with synthetic Korean battle messages.
+
+Use CHROME for a Chromium binary. Supply QA_APK to exercise the packaged
+assets, or QA_OCR_DIR for staged tc-ocr-core.js and tc-ocr-ko.js. Without
+either, only lifecycle/error checks run. Requires a Korean font for canvas.
+"""
+import os
+from pathlib import Path
+from urllib.parse import urlsplit
+from zipfile import ZipFile
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1] / "web"
+APK = os.environ.get("QA_APK")
+OCR = os.environ.get("QA_OCR_DIR")
+URL = "https://turncoach.invalid/index.html"
+
+
+def asset(name):
+    if APK:
+        with ZipFile(APK) as apk:
+            return apk.read("assets/" + name)
+    folder = Path(OCR) if OCR and name.startswith("tc-ocr-") else ROOT
+    return (folder / name).read_bytes()
+
+
+def run(browser):
+    page = browser.new_page()
+    errors, requested = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+
+    def serve(route):
+        url = urlsplit(route.request.url)
+        name = url.path.lstrip("/")
+        allowed = {"index.html", "data.js", "event-text.js", "message-reader.js",
+                   "message-worker.js", "tc-ocr-core.js", "tc-ocr-ko.js", "ocr-license.js"}
+        if url.netloc != "turncoach.invalid" or url.scheme != "https" or name not in allowed:
+            errors.append(route.request.url)
+            route.abort()
+            return
+        requested.append(name)
+        body = asset(name)
+        if name == "index.html":
+            # Preserve the app CSP, but load only the OCR stack.
+            body = body.split(b"<title>")[0] + b"</head><body>"
+            for script in ("data.js", "event-text.js", "ocr-license.js", "message-reader.js"):
+                body += f'<script src="{script}"></script>'.encode()
+            route.fulfill(body=body + b"</body>", content_type="text/html; charset=UTF-8")
+        else:
+            route.fulfill(body=body, content_type="application/javascript; charset=UTF-8")
+
+    page.route("**/*", serve)
+    page.add_init_script("window.Turn = {}")
+    page.goto(URL)
+    js = page.evaluate
+    assert js("window.HAS_MESSAGE_OCR")
+    js("""() => {
+        window.ctx={team:[{species:'Garchomp'}],active:0,foe:{species:'Gengar'}};
+        window.draw=(words,width=1200)=>{
+            const c=document.createElement('canvas');
+            c.width=width;
+            c.height=Math.round(width*9/16);
+            const g=c.getContext('2d');
+            g.scale(width/1200,width/1200);
+            g.fillStyle='#363351';
+            g.fillRect(0,0,1200,675);
+            g.fillStyle='#fff';
+            g.font='24px "Noto Sans CJK KR", sans-serif';
+            words.split('/').forEach((line,i)=>g.fillText(line,192,522+i*34));
+            return c;
+        };
+        window.frame=draw('한카리아스가/쓰러졌다!');
+        window.original=Worker;
+        window.workers=[];
+        window.Worker=class {
+          constructor(){ workers.push(this); }
+          postMessage(){ }
+          terminate(){ this.terminated=true; }
+          deliver(text,conf){ this.onmessage({data:{text,conf}}); }
+        };
+        window.reader=MessageReader;
+    }""")
+    # Skip blank images and a concurrent read. A late message from an old
+    # battle may neither leak through reset() nor resolve a newer request.
+    assert js("reader.read(draw(''))") is None
+    assert js("workers.length") == 0
+    js("() => {reader.reset();window.old=reader.read(frame)}")
+    assert js("reader.read(frame)") is None
+    js("reader.reset()")
+    assert js("old") is None
+    assert js("workers[0].terminated")
+    js("""() => {
+        window.current=reader.read(frame);
+        workers[0].deliver('상대 팬텀이 쓰러졌다!',100);
+        workers[1].deliver('비가 내리기 시작했다!',94);
+    }""")
+    assert js("current") == {"text": "비가 내리기 시작했다!", "conf": 94}
+    assert js("reader.read(draw('눈이 내리기 시작했다!'))") is None
+    page.wait_for_timeout(480)
+    assert js("reader.read(frame)") is None
+    js("""() => {
+        window.current=reader.read(frame,true);
+        workers[1].deliver('상대 팬턴이 쓰러졌다!',98);
+    }""")
+    suggested = js("current")
+    assert suggested["conf"] < 85 and suggested["text"] == "상대 팬텀이 쓰러졌다!"
+    js("""() => {
+        window.logFrame=draw('');
+        const g=logFrame.getContext('2d');
+        g.fillStyle='#322496';g.fillRect(90,40,1020,560);
+        g.fillStyle='#584db6';g.fillRect(90,20,1020,54);
+        g.fillStyle='#fff';g.fillText('한카리아스',435,509);
+        g.fillText('HP 82% → 0%',435,544);
+    }""")
+    page.wait_for_timeout(480)
+    assert js("reader.read(logFrame)") is None
+    js("""() => {
+        window.current=reader.read(logFrame,true);
+        workers[1].deliver('한카리아스\\nHP 82% → 0%',97);
+    }""")
+    assert js("current.then(out=>out.conf<85&&EventText.parse(out.text,ctx)[0].kind==='faint')")
+    js("""() => {
+        window.current=reader.read(frame,true);
+        workers[1].onerror({preventDefault(){}});
+    }""")
+    assert js("current") is None
+    assert js("workers[1].terminated")
+    assert js("reader.read(frame)") is None
+    js("() => {reader.reset();window.Worker=original;window.HAS_MESSAGE_OCR=false}")
+    assert js("reader.read(frame,true)") is None
+    js("window.HAS_MESSAGE_OCR=true")
+    print("OCR lifecycle, duplication, review, failure and battle reset checks passed")
+    if APK or OCR:
+        messages = [
+            ("한카리아스가/쓰러졌다!", 1200, [["faint", "", True]]),
+            ("한카리아스의/공격과 스피드가 크게 올라갔다!", 1200,
+             [["boost", "atk", 2], ["boost", "spe", 2]]),
+            ("비가 내리기 시작했다!", 960, [["weather", "", "Rain"]]),
+            ("발밑에 풀이 무성해졌다!", 1200, [["terrain", "", "Grassy"]]),
+            ("상대의 발밑에/독압정이 뿌려졌다!", 1200, [["side", "toxicSpikes", True]]),
+        ]
+        for index, (message, width, expected) in enumerate(messages):
+            result = js("""async ([message,width,manual])=>{
+              const out=await reader.read(draw(message,width),manual);
+              const events=EventText.parse(out?.text,ctx).map(e=>[e.kind,e.key,e.value]);
+              return {out,events};
+            }""", [message, width, index != 0])
+            assert result["events"] == expected, (message, result)
+            assert 0 <= result["out"]["conf"] <= 100
+        for name in ("message-worker.js", "tc-ocr-core.js", "tc-ocr-ko.js"):
+            assert requested.count(name) == 1, requested
+        print(f"Offline Korean OCR passed for {len(messages)} synthetic frames")
+    else:
+        print("No QA_APK or QA_OCR_DIR specified. Live OCR smoke test skipped.")
+    js("reader.reset()")
+    assert not errors, errors
+    page.close()
+
+
+if __name__ == "__main__":
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=os.environ.get("CHROME"))
+        run(browser)
+        browser.close()
+

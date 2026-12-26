@@ -85,8 +85,9 @@
     ) {
       fail(i + 1 + '번째 포켓몬의 습득 가능한 기술을 중복 없이 1~4개 입력해 주세요.');
     }
-    const item = p.item || s.requiredItem || '',
-      ability = p.ability || s.abilities[0];
+    // A previous battle may have temporarily exchanged an item or ability.
+    const item = (p.baseItem ?? p.item) || s.requiredItem || '',
+      ability = (p.baseAbility ?? p.ability) || s.abilities[0];
     const set = {
       species: p.species,
       moves: names,
@@ -125,6 +126,7 @@
     return {
       ...p,
       item: '',
+      itemState: 'used',
       boosts: { [stat]: p.ability === 'Contrary' ? -1 : 1 },
       abilityOn: p.ability === 'Unburden',
     };
@@ -265,11 +267,7 @@
       mon(foes[weak]) +
       ' 대면이 가장 까다로우므로 ' +
       (best[weak].move
-        ? '내 ' +
-          mon(answer) +
-          '의 체력을 남겨 ' +
-          label(moves, best[weak].move) +
-          ' 사용 기회를 잡으세요.'
+        ? '내 ' + mon(answer) + '의 체력을 남겨 ' + label(moves, best[weak].move) + ' 사용 기회를 잡으세요.'
         : '무리하게 교체하지 말고 상대 기술을 먼저 확인하세요.');
     const help = biggest((j) => best[j].value - cols[0][j].value);
     let synergy;
@@ -355,8 +353,7 @@
         }
     if (!out.length) fail('메가진화한 폼은 한 번에 한 마리만 선출할 수 있습니다.');
     return out.sort(
-      (a, b) =>
-        b.score - a.score || a.pick[0] - b.pick[0] || a.pick[1] - b.pick[1] || a.pick[2] - b.pick[2],
+      (a, b) => b.score - a.score || a.pick[0] - b.pick[0] || a.pick[1] - b.pick[1] || a.pick[2] - b.pick[2],
     );
   }
   g.Trio = { rank };

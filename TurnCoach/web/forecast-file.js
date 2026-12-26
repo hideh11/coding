@@ -10,11 +10,7 @@ window.ForecastFile = (() => {
     const fail = () => {
       throw Error('M-D 행동 예측 파일의 구조나 수치가 올바르지 않습니다.');
     };
-    if (
-      typeof text !== 'string' ||
-      text.length > 262144 ||
-      new TextEncoder().encode(text).length > 262144
-    )
+    if (typeof text !== 'string' || text.length > 262144 || new TextEncoder().encode(text).length > 262144)
       fail();
     const m = JSON.parse(text);
     TurnRL.checkKeys(text, 20);
@@ -43,7 +39,7 @@ window.ForecastFile = (() => {
       m.format !== 'turncoach.forecast' ||
       m.version !== 1 ||
       m.regulation !== 'M-D' ||
-      m.width !== 45 ||
+      ![45, 70].includes(m.width) ||
       !Number.isInteger(m.samples) ||
       m.samples < 1 ||
       m.samples > 1e9 ||
@@ -72,7 +68,7 @@ window.ForecastFile = (() => {
         a.length !== 4 ||
         !Number.isInteger(a[0]) ||
         a[0] < 0 ||
-        a[0] >= 45 ||
+        a[0] >= m.width ||
         (partial && a[0] >= 1 && a[0] <= 4)
       )
         fail();

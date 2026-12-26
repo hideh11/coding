@@ -82,9 +82,11 @@ const PolicyPanel = (() => {
           ? '예제'
           : current.policy.name === '턴코치 M-D · 기기 학습'
             ? '기기'
-            : current.policy.name === '턴코치 M-D · 확장 240팀'
-              ? '확장'
-              : '외부') +
+            : current.policy.name === '턴코치 M-D · 상태 추적 262팀'
+              ? '상태'
+              : current.policy.name === '턴코치 M-D · 확장 240팀'
+                ? '확장'
+                : '외부') +
         ' ' +
         current.strength +
         '%'
@@ -145,6 +147,69 @@ const PolicyPanel = (() => {
     return `<div class="policy-name">${h(p.name)}</div>
    <div class="policy-meta">${badge('M-D', 'violet')}${badge(n.type === 'linear' ? '선형' : 'MLP · ' + n.weights.length + '개')}${badge(t.samples.toLocaleString('ko-KR') + '표본')}${t.demo ? badge('합성 예제', 'warm') : ''}</div>
    <small>학습 방식 · ${h(t.algorithm)}</small>`;
+  }
+  const pairBackup = 'turncoach.state-models.undo.1';
+  function statePanel() {
+    if (!window.STATE_MODELS) return '';
+    const { policy, forecast } = STATE_MODELS;
+    const active =
+      on() &&
+      current.policy.name === policy.name &&
+      current.strength === 100 &&
+      !current.personal &&
+      window.TURN_FORECAST.profile === forecast.profile &&
+      S.forecastOn;
+    let backup = false;
+    try {
+      backup = !!localStorage.getItem(pairBackup);
+    } catch {}
+    return `<section class="card tc-model"><div class="row"><h2>상태 추적 모델</h2>${badge(active ? '적용 중' : '262팀 · 재학습', active ? 'green' : 'violet')}</div>
+      <p>기술·교체 평가 ${policy.training.samples.toLocaleString('ko-KR')}건과 상대 행동 ${forecast.samples.toLocaleString('ko-KR')}건을 학습했습니다. 기절과 소모된 도구는 모델 선택과 관계없이 반영됩니다.</p>
+      <small>미학습 상대 96팀과 각 384전 · 기존 188승, 새 모델 199승. 모의대전에서 관측한 차이로 우위가 확정되지는 않았습니다.</small>
+      ${active ? '<small>상대 6마리 또는 출전 3마리가 확인되면 교체 예측을 순위에 반영합니다.</small>' : btn('pairAsk', '재학습 모델 두 개 적용', 'primary wide')}
+      ${backup ? btn('pairRestore', '적용 전 두 모델로 복원', 'plain wide') : ''}</section>`;
+  }
+  function pairChange(restore) {
+    let before;
+    const keys = [storageKey, ForecastFile.key, key, pairBackup];
+    try {
+      before = keys.map((k) => localStorage.getItem(k));
+      const original = { policy: before[0], forecast: before[1], on: S.forecastOn };
+      const model = restore
+        ? JSON.parse(before[3])
+        : {
+            policy: JSON.stringify({
+              current: {
+                enabled: true,
+                personal: false,
+                strength: 100,
+                policy: TurnRL.validate(STATE_MODELS.policy),
+              },
+              previous: current,
+            }),
+            forecast: JSON.stringify(ForecastFile.parse(JSON.stringify(STATE_MODELS.forecast))),
+            on: true,
+          };
+      if (!model || typeof model.on !== 'boolean') throw Error();
+      const backup = restore ? null : before[3] || JSON.stringify(original);
+      const after = [model.policy, model.forecast, JSON.stringify({ ...S, forecastOn: model.on }), backup];
+      const write = (i, v) =>
+        v == null ? localStorage.removeItem(keys[i]) : localStorage.setItem(keys[i], v);
+      try {
+        for (const i of [3, 0, 1, 2]) write(i, after[i]);
+      } catch (err) {
+        for (const i of [3, 0, 1, 2]) if (localStorage.getItem(keys[i]) !== before[i]) write(i, before[i]);
+        throw err;
+      }
+      S.forecastOn = model.on;
+    } catch {
+      return tip('저장에 실패했습니다. 모델과 저장 공간을 확인하세요.');
+    }
+    ForecastFile.restore();
+    load();
+    closeSheet();
+    render();
+    tip(restore ? '이전 설정을 복원했습니다.' : '상태 추적과 교체 예측을 적용했습니다.');
   }
   function sectionHTML() {
     const count = feedback().length;
@@ -314,6 +379,22 @@ const PolicyPanel = (() => {
     forecastInstall: () => ForecastFile.commit(false, () => revision++),
     forecastRestore: () => ForecastFile.commit(true, () => revision++),
     policyOpen: () => (native?.choosePolicy ? native.choosePolicy() : el('policyFile').click()),
+    pairAsk: () =>
+      ask(
+        '상태 추적 모델 적용',
+        '새 행동 평가 모델을 강도 100%로 적용하고 교체 예측을 켭니다. 기존 두 모델과 설정은 따로 보관합니다. 개인 평가 기록은 삭제하지 않습니다.',
+        'pairInstall',
+        '두 모델 적용',
+      ),
+    pairInstall: () => pairChange(false),
+    pairRestore: () =>
+      ask(
+        '두 모델 복원',
+        '상태 추적 모델을 처음 적용하기 전의 행동 모델과 교체 예측 설정으로 돌아갑니다. 이후 선택한 모델은 교체됩니다.',
+        'pairRevert',
+        '복원',
+      ),
+    pairRevert: () => pairChange(true),
     policyDemo: () => preview(TurnRL.validate(window.DEMO_POLICY)),
     policyBuiltIn: () => preview(TurnRL.validate(window.SP_DATA.model)),
     policyWide: () => preview(TurnRL.validate(window.EXPANDED_MODEL), false, true),
@@ -372,6 +453,7 @@ const PolicyPanel = (() => {
     scoreLabel,
     marker,
     sectionHTML,
+    statePanel,
     commands,
     feedback,
     preview,

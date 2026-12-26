@@ -3,10 +3,14 @@
 'use strict';
 self.window = self;
 importScripts('rl.js', 'selfplay-data.js', 'device-fit.js', 'device-calibration.js');
-let job, trainer, calibration, policy;
+let job, trainer, calibration, policy, baseline;
 function init({ spec, state, cal }) {
   job = spec;
-  trainer = DeviceFit.create({ base: SP_DATA.model, state, feedback: job.feedback });
+  const tracked = job.stateAware === true;
+  if (tracked) importScripts('state-models.js');
+  const base = tracked ? self.STATE_MODELS?.policy : SP_DATA.model;
+  if (!base) throw Error('학습의 기준 모델을 불러오지 못했습니다.');
+  trainer = DeviceFit.create({ base, state, feedback: job.feedback });
   calibration = DeviceCalibration.create(cal);
   if (job.source !== 'feedback') {
     if (job.wide === true) importScripts('training-pool.js');
@@ -16,13 +20,17 @@ function init({ spec, state, cal }) {
       'prior.js',
       'coach.js',
       'forecast-data.js',
+      'state-features.js',
       'forecast.js',
       'sim-runtime.js',
       'play-local.js',
     );
     BattleEngine.setData(CHAMPIONS_DATA);
     if (job.source === 'party') job.party = LocalPlay.checkParty(job.party);
-    policy = trainer.finish().policy || TurnRL.validate(SP_DATA.model);
+    baseline = tracked ? self.STATE_MODELS?.forecast : TURN_FORECAST;
+    if (baseline?.width !== (tracked ? 70 : 45) || (tracked && self.StateFeatures?.names?.length !== 25))
+      throw Error('기준 모델과 교체 예측 특성 수가 다릅니다.');
+    policy = trainer.finish().policy || TurnRL.validate(base);
   }
 }
 function step() {
@@ -34,7 +42,8 @@ function step() {
       party: job.party,
       epsilon: 0.12,
       policy,
-      forecast: TURN_FORECAST,
+      forecast: baseline,
+      baseline,
     });
     const split = trainer.addGame(game);
     if (split !== 'skip') calibration.addGame(game.predictions, split);
@@ -49,6 +58,7 @@ function step() {
       calibration: calibration.finish(),
       resume: job.done < job.total ? job : null,
       source: job.source,
+      stateAware: job.stateAware === true,
       wide: job.wide === true,
       lastGames: job.done,
     },

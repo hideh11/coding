@@ -1,0 +1,18 @@
+{
+  "games": 2256,
+  "trainGames": 1483,
+  "validGames": 370,
+  "skippedGames": 403,
+  "trainRows": 31392,
+  "validRows": 7882,
+  "feedbackRows": 0,
+  "samples": 31392,
+  "baseRMSE": 0.6304773348168036,
+  "rmse": 0.6247339160503976,
+  "smallSample": false,
+  "distinctPairs": 2256,
+  "trainingTeams": 262,
+  "observations": 27352,
+  "forecastApplied": 15724,
+  "forecastChanges": 2956
+}

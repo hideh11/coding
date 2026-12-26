@@ -131,7 +131,7 @@ window.TrioPanel = (() => {
     const pick = ctx.rows[ctx.selected].pick;
     const team = copy(ctx.team);
     team.forEach((p, i) => {
-      clearSelections(p);
+      BattleState.fresh(p);
       p.selected = pick.includes(i);
       p.firstTurn = i === pick[0];
       p.hpPercent = 100;
@@ -145,6 +145,7 @@ window.TrioPanel = (() => {
       foe: blank(),
       field: {},
       pin: false,
+      tracker: { turn: 1, timers: {}, log: [] },
       seen: {},
       source: '대기',
       preview: ctx.preview.slice(),
@@ -156,10 +157,11 @@ window.TrioPanel = (() => {
       return tip('저장하지 못했습니다. 현재 대전을 유지합니다.');
     }
     S = next;
+    TrackPanel.reset();
     if (ctx.icons) IconPanel.reset();
     ctx = null;
     previousFoe = reading = lastFrame = null;
-    ranksKey = lastObserved = '';
+    ranksKey = lastObserved = lastOwn = '';
     lastStamp = repeat = 0;
     held = waiting = false;
     notice = '이름과 체력바를 찾는 중';

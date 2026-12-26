@@ -5,7 +5,7 @@ Requires Python 3.9+, JDK 17+ and Linux. No Gradle/Maven dependencies are used.
 The SDK ZIP checksums below are from Google's repository2-1.xml.
 """
 from pathlib import Path
-import argparse, hashlib, os, platform, secrets, shutil, subprocess, sys, urllib.request, zipfile
+import base64, tarfile, argparse, hashlib, os, platform, secrets, shutil, subprocess, sys, urllib.request, zipfile
 
 ROOT = Path(__file__).resolve().parent
 
@@ -20,11 +20,30 @@ def download(url, destination, sha1):
     if hashlib.sha1(destination.read_bytes()).hexdigest() != sha1:
         raise RuntimeError("SDK archive checksum mismatch: " + str(destination))
 
+def stage_ocr(tools, source, assets):
+    """Pin the two redistributable Tesseract inputs. No downloads on device."""
+    def verified(url, digest):
+        path = tools / url.rsplit("/", 1)[-1]
+        if not path.exists():
+            urllib.request.urlretrieve(url, path)
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise RuntimeError("OCR dependency checksum mismatch: " + str(path))
+        return path
+    core = verified("https://registry.npmjs.org/tesseract.js-core/-/tesseract.js-core-6.1.1.tgz",
+                    "52839d8632e336952ce1131145d169518e978cd144c642e41e4f03e2b4d2f77e")
+    korean = verified("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/kor.traineddata",
+                      "6b85e11d9bbf07863b97b3523b1b112844c43e713df8b66418a081fd1060b3b2")
+    shutil.copytree(source, assets)
+    with tarfile.open(core) as archive:
+        path = "package/tesseract-core-lstm.wasm.js"
+        (assets/"tc-ocr-core.js").write_bytes(archive.extractfile(path).read())
+    (assets/"tc-ocr-ko.js").write_bytes(b"self.KOR='" + base64.b64encode(korean.read_bytes()) + b"';")
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--tools", type=Path, default=ROOT.parent / "android-build-tools")
     parser.add_argument("--assets", type=Path, default=ROOT / "web")
-    parser.add_argument("--output", type=Path, default=ROOT / "dist" / "TurnCoach-1.7.0.apk")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist" / "TurnCoach-1.8.0.apk")
     args = parser.parse_args()
     if platform.system() != "Linux":
         raise SystemExit("This script builds on Linux. On Windows use WSL2 Ubuntu with JDK 17+ and Python 3.")
@@ -48,9 +67,10 @@ def main():
     if build.exists(): shutil.rmtree(build)
     for name in ["generated","classes","dex"]: (build/name).mkdir(parents=True)
     src = ROOT / "android/src/main"
+    stage_ocr(tools, args.assets.resolve(), build/"assets")
     run([binaries/"aapt2","compile","--dir",src/"res","-o",build/"resources.zip"])
     run([binaries/"aapt2","link","-I",android_jar,"--manifest",src/"AndroidManifest.xml",
-         "--rename-manifest-package","app.turncoach.lab","--java",build/"generated","-A",args.assets.resolve(),"-o",build/"unsigned.apk",build/"resources.zip"])
+         "--rename-manifest-package","app.turncoach.lab","--java",build/"generated","-A",build/"assets","-o",build/"unsigned.apk",build/"resources.zip"])
     java_files=sorted((src/"java").rglob("*.java"))+sorted((build/"generated").rglob("*.java"))
     run(["java","com.sun.tools.javac.Main","-source","8","-target","8","-Xlint:-options","-encoding","UTF-8",
          "-classpath",android_jar,"-d",build/"classes"]+java_files)

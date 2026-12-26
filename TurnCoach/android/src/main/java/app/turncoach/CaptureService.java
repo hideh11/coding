@@ -319,7 +319,7 @@ public final class CaptureService extends Service {
       PreviewRequest request = preview;
       if (request == null) {
         if (paused || SystemClock.elapsedRealtime() < next) return;
-        next = SystemClock.elapsedRealtime() + 1200;
+        next = SystemClock.elapsedRealtime() + 700;
       } else if (request.target != source || request.claimed) return;
       int w = image.getWidth(), h = image.getHeight();
       if (w < h) return;

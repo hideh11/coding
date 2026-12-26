@@ -42,7 +42,38 @@
   const protect = new Set(['Protect', 'Detect', "King's Shield", 'Spiky Shield', 'Baneful Bunker']);
   const pivot = new Set(['U-turn', 'Flip Turn', 'Volt Switch']);
   const noAction = (threat) => ({ actions: [], threat });
-  const fainted = (p) => p.fainted || p.hpPercent === 0 || p.currentHP === 0;
+  const fainted = (p) => !!p.fainted || p.hpPercent === 0 || p.currentHP === 0 || p.status === 'fnt';
+  const spent = (p) => p.itemState === 'used' || p.itemState === 'removed' || p.itemConsumed;
+  const noAbility = (p) => p.abilityState === 'suppressed';
+  function effective(p) {
+    if (!spent(p) && !noAbility(p) && p.item !== 'none') return p;
+    return {
+      ...p,
+      ...(spent(p) || p.item === 'none' ? { item: '' } : {}),
+      ...(noAbility(p) ? { ability: '', abilityOn: false, fireBoost: false } : {}),
+    };
+  }
+  function itemOn(p, field) {
+    return !spent(p) && !field.isMagicRoom && (noAbility(p) || p.ability !== 'Klutz');
+  }
+  function trapped(p, by, field = {}) {
+    if (fainted(p)) return false;
+    if (p.trapped) return true;
+    if (
+      B.getDefensiveTypes(p).includes('Ghost') ||
+      (p.item === 'Shed Shell' && itemOn(p, field)) ||
+      noAbility(by)
+    )
+      return false;
+    const ability =
+      by.ability ||
+      (species.get(by.species)?.abilities.length === 1 ? species.get(by.species).abilities[0] : '');
+    return (
+      (ability === 'Shadow Tag' && (noAbility(p) || p.ability !== 'Shadow Tag')) ||
+      (ability === 'Magnet Pull' && B.getDefensiveTypes(p).includes('Steel')) ||
+      (ability === 'Arena Trap' && B.priorityContext(effective(p), field).grounded)
+    );
+  }
   const usable = (p) => p && species.has(p.species) && p.selected === true;
   const validHP = (p) =>
     (Number.isFinite(p.hpPercent) && p.hpPercent > 0 && p.hpPercent <= 100) ||
@@ -117,8 +148,10 @@
   function opponent(input) {
     const s = species.get(input.species);
     const prior = g.TURN_PRIOR?.[s.name === 'Aegislash-Blade' ? 'Aegislash-Shield' : s.name];
-    const ability = input.ability || prior?.ability || s.abilities[0];
-    const item = s.requiredItem || (input.item === 'none' ? '' : input.item || prior?.item || '');
+    const ability = noAbility(input) ? '' : input.ability || prior?.ability || s.abilities[0];
+    const item = spent(input)
+      ? ''
+      : s.requiredItem || (input.item === 'none' ? '' : input.item || prior?.item || '');
     const known = moveList(input);
     let opts = known.map((name) => [name, 1]),
       source = '입력';
@@ -149,8 +182,8 @@
       points: input.points || prior?.points || {},
     };
     const inferred = [];
-    if (!input.ability) inferred.push(abilities.get(ability)?.ko || ability);
-    if (!input.item || (input.item !== item && s.requiredItem))
+    if (!input.ability && !noAbility(input)) inferred.push(abilities.get(ability)?.ko || ability);
+    if (!spent(input) && (!input.item || (input.item !== item && s.requiredItem)))
       inferred.push(items.get(item)?.ko || '도구 없음');
     if (!input.points || !input.nature) inferred.push(prior ? 'M-C 배분' : '기본 배분');
     return { foe, opts, source, inferred: inferred.length ? ' · 가정 ' + inferred.join('/') : '' };
@@ -168,19 +201,25 @@
     if (a.ability === 'Compound Eyes') acc *= 1.3;
     if (a.ability === 'Hustle' && m.category === 'Physical') acc *= 0.8;
     if (field.isGravity) acc *= 5 / 3;
+    if (a.item === 'Wide Lens' && itemOn(a, field)) acc *= 1.1;
+    const aim = b.ability === 'Unaware' ? 0 : a.boosts?.accuracy || 0;
+    const dodge = ['Unaware', 'Keen Eye', 'Illuminate'].includes(a.ability) ? 0 : b.boosts?.evasion || 0;
+    const stage = clamp(aim - dodge, -6, 6);
+    acc *= stage >= 0 ? (3 + stage) / 3 : 3 / (3 - stage);
     return clamp(acc) ** (m.multiaccuracy && a.ability !== 'Skill Link' ? hits : 1);
   }
 
   // Without turn counters, sleep/freeze discounts express uncertainty only.
   function actionPenalty(p, m) {
-    if (p.status === 'slp' && !['Snore', 'Sleep Talk'].includes(m.name))
-      return [35, '잠에서 깰 때만 가능'];
+    if (p.status === 'slp' && !['Snore', 'Sleep Talk'].includes(m.name)) return [35, '잠에서 깰 때만 가능'];
     if (p.status === 'frz' && !m.flags?.defrost) return [45, '얼음이 녹을 때만 가능'];
     if (p.status === 'par') return [9, '마비로 행동 실패 가능'];
     return [0, ''];
   }
 
-  function attack(a, b, name, field) {
+  function attack(a, b, name, field = {}) {
+    a = effective(a);
+    b = effective(b);
     const m = moves.get(name);
     if (!m || m.category === 'Status' || blocked.has(name)) return null;
     if (['Fake Out', 'First Impression'].includes(name) && !a.firstTurn) return null;
@@ -189,7 +228,7 @@
       m.flags?.charge &&
       !(name === 'Electro Shot' && field.weather === 'Rain') &&
       !(['Solar Beam', 'Solar Blade'].includes(name) && field.weather === 'Sun') &&
-      !(a.item === 'Power Herb' && !field.isMagicRoom)
+      !(a.item === 'Power Herb' && itemOn(a, field))
     )
       return null;
     let r;
@@ -267,7 +306,7 @@
   }
 
   function status(m, p, foe, field, danger) {
-    if ((p.item === 'Assault Vest' && !field.isMagicRoom) || p.taunted) return null;
+    if ((p.item === 'Assault Vest' && itemOn(p, field)) || p.taunted) return null;
     const priority = m.priority + Number(p.ability === 'Prankster');
     const { before } = turn(danger, priority);
     if (heal.has(m.name) && p.hpPercent < 80) {
@@ -357,6 +396,9 @@
     if (['Stealth Rock', 'Spikes', 'Toxic Spikes', 'Sticky Web'].includes(m.name)) {
       if (foe.ability === 'Magic Bounce' && p.ability !== 'Mold Breaker') return null;
       if (m.name === 'Stealth Rock' && field.defenderSide?.isSR) return null;
+      if (m.name === 'Spikes' && field.defenderSide?.spikes >= 3) return null;
+      if (m.name === 'Toxic Spikes' && field.defenderSide?.toxicSpikes >= 2) return null;
+      if (m.name === 'Sticky Web' && field.defenderSide?.isStickyWeb) return null;
       return {
         score: 21 - 45 * danger.loss - 40 * danger.ko,
         reason: '이후 상대 교체를 견제합니다.',
@@ -442,12 +484,15 @@
     }
   }
 
-  function switchIn(p, index, current, ctx, add) {
-    const { foe, field } = ctx,
-      side = field.attackerSide || {};
+  // Compute the state of an incoming reserve once, without changing its stored set.
+  function entry(input, field = {}, side = field.attackerSide || {}) {
+    if (fainted(input)) return null;
+    let p = effective(input);
     const stats = B.priorityContext(p, field);
+    const skip = p.item === 'Heavy-Duty Boots' && itemOn(p, field),
+      notes = [];
     let hazards = 0;
-    if (p.ability !== 'Magic Guard' && (p.item !== 'Heavy-Duty Boots' || field.isMagicRoom)) {
+    if (p.ability !== 'Magic Guard' && !skip) {
       if (side.isSR)
         hazards += Math.max(
           1,
@@ -456,13 +501,44 @@
       if (stats.grounded && [1, 2, 3].includes(side.spikes))
         hazards += Math.max(1, Math.floor(stats.maxHP / [0, 8, 6, 4][side.spikes]));
     }
-    if (stats.currentHP <= hazards) return;
+    if (stats.currentHP <= hazards) return null;
     if (hazards)
       p = {
         ...p,
         currentHP: stats.currentHP - hazards,
         hpPercent: (100 * (stats.currentHP - hazards)) / stats.maxHP,
       };
+    if (stats.grounded && !skip) {
+      const types = B.getDefensiveTypes(p);
+      if (side.toxicSpikes && types.includes('Poison')) notes.push('독압정 제거');
+      else if (
+        side.toxicSpikes &&
+        !p.status &&
+        !types.includes('Steel') &&
+        field.terrain !== 'Misty' &&
+        !['Immunity', 'Purifying Salt'].includes(p.ability) &&
+        !(field.weather === 'Sun' && p.ability === 'Leaf Guard')
+      ) {
+        p = { ...p, status: side.toxicSpikes >= 2 ? 'tox' : 'psn' };
+        notes.push(side.toxicSpikes >= 2 ? '독압정 맹독' : '독압정 독');
+      }
+      if (side.isStickyWeb && !['Clear Body', 'White Smoke', 'Mirror Armor'].includes(p.ability)) {
+        let stage = clamp((p.boosts?.spe || 0) + (p.ability === 'Contrary' ? 1 : -1), -6, 6);
+        const boosts = { ...p.boosts, spe: stage };
+        if (p.ability === 'Defiant') boosts.atk = clamp((boosts.atk || 0) + 2, -6, 6);
+        if (p.ability === 'Competitive') boosts.spa = clamp((boosts.spa || 0) + 2, -6, 6);
+        p = { ...p, boosts };
+        notes.push('끈적끈적네트 스피드 ' + (stage > 0 ? '+' : '') + stage);
+      }
+    }
+    return { p, stats, hazards, notes };
+  }
+  function switchIn(p, index, current, ctx, add) {
+    const { foe, field } = ctx;
+    const incoming = entry(p, field);
+    if (!incoming) return;
+    const { stats, hazards, notes } = incoming;
+    p = incoming.p;
     const danger = risk(p, ctx, current);
     let best = 0,
       follow = '';
@@ -494,6 +570,7 @@
       Math.round(p.hpPercent) +
       '%' +
       (hazards ? ' (설치기 반영)' : '') +
+      (notes.length ? ' · ' + notes.join(' · ') : '') +
       (follow ? ' · 반격 후보 ' + follow : ' · 반격 확인 필요');
     add(
       {
@@ -509,20 +586,14 @@
     );
   }
 
-  function rank({
-    team = [],
-    active = 0,
-    foe: input,
-    field = {},
-    model = null,
-    unseenReserve = false,
-  } = {}) {
+  function rank({ team = [], active = 0, foe: input, field = {}, model = null, unseenReserve = false } = {}) {
     if (!input || !species.has(input.species)) return noAction('상대 포켓몬을 확인해 주세요.');
     if (fainted(input)) return noAction('상대 기절 · 다음 포켓몬을 기다립니다.');
     if (!validHP(input)) return noAction('상대 HP를 확인해 주세요.');
     if (!usable(team[active])) return noAction('현재 출전 중인 포켓몬을 선택해 주세요.');
     if (!fainted(team[active]) && !validHP(team[active])) return noAction('내 HP를 확인해 주세요.');
     if (!B.dataStatus().revision) B.setData(data);
+    team = team.map((p) => p && effective(p));
     const selected = team.filter((p) => usable(p) && !fainted(p) && validHP(p));
     const mine = team[active],
       out = fainted(mine);
@@ -553,13 +624,7 @@
         danger = risk(mine, ctx);
         plan(mine, danger, ctx, add);
       }
-      const trapped =
-        !out &&
-        (mine.trapped ||
-          (!B.getDefensiveTypes(mine).includes('Ghost') &&
-            ((input.ability === 'Shadow Tag' && mine.ability !== 'Shadow Tag') ||
-              (input.ability === 'Magnet Pull' && B.getDefensiveTypes(mine).includes('Steel')))));
-      if (!trapped)
+      if (!trapped(mine, input, field))
         team.forEach((p, i) => {
           if (i === active || !selected.includes(p) || !B.validatePokemon(p).valid) return;
           switchIn(p, i, danger, ctx, add);
@@ -570,16 +635,15 @@
     actions.sort((a, b) => b.score - a.score);
     const worst = danger?.worst;
     const threat = !actions.length
-      ? '추천 가능한 기술·교체가 없습니다. 조건부 기술과 선출을 확인하세요.'
+      ? out && !selected.length
+        ? '선출한 포켓몬이 모두 기절했습니다.'
+        : out
+          ? '교체 가능한 후속이 없습니다. 설치기와 HP를 확인하세요.'
+          : '추천 가능한 기술·교체가 없습니다. 조건부 기술과 선출을 확인하세요.'
       : out
         ? '내 포켓몬 기절 · 다음 출전 후보' + ctx.inferred
         : (worst
-            ? ctx.source +
-              ' · ' +
-              (worst.m.ko || worst.m.name) +
-              ' 피해 ' +
-              worst.text +
-              (worst.note || '')
+            ? ctx.source + ' · ' + (worst.m.ko || worst.m.name) + ' 피해 ' + worst.text + (worst.note || '')
             : '상대 공격 정보 부족') + ctx.inferred;
     return {
       actions,
@@ -590,5 +654,5 @@
       opponent: ctx.foe,
     };
   }
-  g.Coach = { rank, learn, opponent, attack };
+  g.Coach = { rank, learn, opponent, attack, entry, trapped, effective, fainted };
 })(window);

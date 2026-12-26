@@ -1,0 +1,293 @@
+// Persistent battle facts, scoped to one party. No screenshots or OCR strings are saved.
+window.BattleState = (() => {
+  'use strict';
+  const stats = {
+    atk: '공격',
+    def: '방어',
+    spa: '특공',
+    spd: '특방',
+    spe: '스피드',
+    accuracy: '명중',
+    evasion: '회피',
+  };
+  const sideKeys = {
+    isTailwind: '순풍',
+    isReflect: '리플렉터',
+    isLightScreen: '빛의장막',
+    isAuroraVeil: '오로라베일',
+    isSR: '스텔스록',
+    isStickyWeb: '끈적끈적네트',
+    spikes: '압정',
+    toxicSpikes: '독압정',
+  };
+  const globalKeys = {
+    weather: '날씨',
+    terrain: '필드',
+    isTrickRoom: '트릭룸',
+    isMagicRoom: '매직룸',
+    isGravity: '중력',
+  };
+  const sideNames = { attackerSide: '내', defenderSide: '상대' };
+  const paths = [
+    ...Object.keys(globalKeys),
+    ...Object.keys(sideNames).flatMap((k) => Object.keys(sideKeys).map((x) => k + '.' + x)),
+  ];
+  const names = Object.fromEntries(
+    ['species', 'items', 'abilities'].map((k) => [k, new Map(CHAMPIONS_DATA[k].map((x) => [x.name, x.ko]))]),
+  );
+  const name = (k, v) => names[k].get(v) || v || '';
+  const conditions = { par: '마비', brn: '화상', psn: '독', tox: '맹독', frz: '얼음', slp: '잠듦' };
+  const fields = {
+    Rain: '비',
+    Sun: '쾌청',
+    Snow: '눈',
+    Sand: '모래바람',
+    Psychic: '사이코필드',
+    Misty: '미스트필드',
+    Grassy: '그래스필드',
+    Electric: '일렉트릭필드',
+  };
+  const dead = (p) =>
+    !!p && (p.fainted === true || p.hpPercent === 0 || p.currentHP === 0 || p.status === 'fnt');
+  const clamp = (n, l, u) => Math.min(u, Math.max(l, n));
+  function info(s) {
+    return (s.tracker ??= { turn: 1, timers: {}, log: [] });
+  }
+  function note(s, text, via = '직접') {
+    const t = info(s);
+    t.log.unshift({ turn: t.turn, text, via });
+    t.log.length = Math.min(t.log.length, 40);
+  }
+  function exit(p) {
+    if (!p) return;
+    p.boosts = {};
+    p.trapped = p.taunted = p.firstTurn = false;
+    p.lockedMove = '';
+    delete p.abilityState;
+    delete p.abilityOn;
+    delete p.fireBoost;
+  }
+  function hp(p, value, manual = false) {
+    if (!p || !Number.isFinite(value) || value < 0 || value > 100 || (!manual && dead(p) && value !== 0))
+      return false;
+    p.hpPercent = value;
+    delete p.currentHP;
+    if (value === 0) {
+      p.fainted = true;
+      exit(p);
+    } else {
+      delete p.fainted;
+      if (p.status === 'fnt') delete p.status;
+    }
+    return true;
+  }
+  function fresh(p) {
+    if (p.baseItem !== undefined) p.item = p.baseItem;
+    if (p.baseAbility !== undefined) p.ability = p.baseAbility;
+    for (const k of ['status', 'baseItem', 'baseAbility', 'itemState', 'itemConsumed', 'itemLost'])
+      delete p[k];
+    hp(p, 100, true);
+    exit(p);
+  }
+  function init(s) {
+    info(s);
+    for (const p of [...s.team, s.foe, ...Object.values(s.seen || {}), s.tracker.lastFoe])
+      if (dead(p)) hp(p, 0);
+  }
+  const get = (f, path) => path.split('.').reduce((v, k) => v?.[k], f);
+  function put(f, path, v) {
+    if (!paths.includes(path)) return;
+    const [a, b] = path.split('.');
+    if (b) (f[a] ??= {})[b] = v;
+    else f[a] = v;
+  }
+  function fieldName(path, v) {
+    const [a, b] = path.split('.');
+    return b
+      ? sideNames[a] + ' ' + sideKeys[b] + (typeof v === 'number' && v ? ' ' + v + '겹' : '')
+      : fields[v] || globalKeys[a];
+  }
+  function duration(path, v) {
+    if (!v) return 0;
+    if (path.endsWith('isTailwind')) return 4;
+    if (path in globalKeys || /\.(isReflect|isLightScreen|isAuroraVeil)$/.test(path)) return 5;
+    return 0;
+  }
+  function change(s, path, v, via, restart = false) {
+    if (!paths.includes(path)) return false;
+    const old = get(s.field, path);
+    if ((!old && !v) || (old === v && !restart)) return false;
+    const t = info(s);
+    put(s.field, path, v);
+    delete t.timers[path];
+    let d = duration(path, v);
+    // With a screen, we know which side set it. Weather messages omit the
+    // setter, so guessing the rock from either active would overstate its life.
+    if (d === 5 && path.includes('.')) {
+      const p = path.startsWith('attackerSide.') ? s.team[s.active] : s.foe?.species ? s.foe : t.lastFoe;
+      if (
+        p?.item === 'Light Clay' &&
+        !p.itemState &&
+        !p.itemConsumed &&
+        !s.field.isMagicRoom &&
+        (p.ability !== 'Klutz' || p.abilityState === 'suppressed')
+      )
+        d = 8;
+    }
+    if (d) t.timers[path] = { left: d, estimate: true };
+    note(s, fieldName(path, v || old) + (v ? ' 시작' : ' 종료'), via);
+    return true;
+  }
+  function advance(s, to, via) {
+    const t = info(s);
+    if (!Number.isInteger(to) || to <= t.turn || to > 999) return false;
+    const n = to - t.turn;
+    t.turn = to;
+    for (const p of [...s.team, s.foe, t.lastFoe]) if (p?.firstTurn) p.firstTurn = false;
+    for (const [path, timer] of Object.entries(t.timers)) {
+      timer.left -= n;
+      if (timer.left <= 0)
+        change(
+          s,
+          path,
+          path === 'weather' || path === 'terrain' ? '' : false,
+          timer.estimate ? '만료 추정' : '턴 경과',
+        );
+    }
+    return true;
+  }
+  const who = (e) => (e.side === 'own' ? '내 ' : '상대 ') + name('species', e.species);
+  function describe(e) {
+    const v = e.value,
+      label = who(e) + ' ';
+    switch (e.kind) {
+      case 'turn':
+        return v + '턴으로 이동';
+      case 'faint':
+        return label + '기절';
+      case 'ability':
+        return label + name('abilities', v) + ' 확인';
+      case 'boost':
+        return label + stats[e.key] + (e.absolute ? ' 설정 ' : ' ') + (v > 0 ? '+' : '') + v;
+      case 'item':
+        return (
+          label +
+          name('items', e.item) +
+          ' ' +
+          ({ revealed: '확인', removed: '제거', used: '소모', acquired: '획득' }[v] || '변경')
+        );
+      case 'status':
+        return label + (conditions[v] || '상태 회복');
+      case 'volatile':
+        return label + (e.key === 'trapped' ? '교체 불가' : '도발') + (v ? ' 적용' : ' 해제');
+      case 'clearBoosts':
+        return (e.side === 'both' ? '양쪽 ' : label) + '랭크 초기화';
+      case 'weather':
+      case 'terrain':
+        return v ? fields[v] + ' 시작' : globalKeys[e.kind] + ' 종료';
+      case 'side':
+      case 'field':
+        return (
+          (e.kind === 'side' ? (e.side === 'own' ? '내 ' : '상대 ') + sideKeys[e.key] : globalKeys[e.key]) +
+          (v ? ' 시작' : ' 해제')
+        );
+      default:
+        return '';
+    }
+  }
+  function apply(s, e, via = '메시지') {
+    const t = info(s),
+      v = e.value,
+      key = e.key;
+    const own = s.team[s.active],
+      foe = s.foe?.species ? s.foe : t.lastFoe;
+    if (e.kind === 'turn') return advance(s, v, via);
+    if (e.kind === 'weather' || e.kind === 'terrain' || e.kind === 'field')
+      return change(s, e.kind === 'field' ? key : e.kind, v, via, true);
+    if (e.kind === 'side') {
+      const path = (e.side === 'own' ? 'attackerSide.' : 'defenderSide.') + key;
+      const levels = key === 'spikes' ? 3 : key === 'toxicSpikes' ? 2 : 0;
+      return change(
+        s,
+        path,
+        levels ? (v ? Math.min(levels, 1 + (get(s.field, path) || 0)) : 0) : v,
+        via,
+        !levels,
+      );
+    }
+    if (e.kind === 'clearBoosts' && e.side === 'both') {
+      for (const p of [own, foe]) if (p) p.boosts = {};
+      note(s, describe(e), via);
+      return true;
+    }
+    const p = e.side === 'own' ? own : foe;
+    if (!p?.species || p.species !== e.species || dead(p)) return false;
+    let extra = '';
+    switch (e.kind) {
+      case 'faint':
+        hp(p, 0);
+        break;
+      case 'boost': {
+        const b = (p.boosts ??= {});
+        const after = clamp(e.absolute ? v : (b[key] || 0) + v, -6, 6);
+        if (!Object.hasOwnProperty.call(stats, key) || after === (b[key] || 0)) return false;
+        b[key] = after;
+        extra = ' → ' + (after > 0 ? '+' : '') + after;
+        break;
+      }
+      case 'item': {
+        if (!names.items.has(e.item)) return false;
+        if (v === 'revealed' && (p.itemState || p.item === e.item)) return false;
+        if (e.side === 'own' && e.item !== p.item) p.baseItem ??= p.item || '';
+        p.item = e.item;
+        p.itemState = v === 'used' || v === 'removed' ? v : '';
+        delete p.itemConsumed;
+        if (p.itemState) p.lockedMove = '';
+        if (e.item === 'White Herb' && v === 'used')
+          for (const k of Object.keys(stats)) if (p.boosts?.[k] < 0) p.boosts[k] = 0;
+        break;
+      }
+      case 'ability':
+        if (!names.abilities.has(v) || p.ability === v) return false;
+        if (e.side === 'own') p.baseAbility ??= p.ability || '';
+        p.ability = v;
+        break;
+      case 'clearBoosts':
+        p.boosts = {};
+        break;
+      case 'status':
+        if (p.status === v) return false;
+        p.status = v;
+        break;
+      case 'volatile':
+        if (!['taunted', 'trapped'].includes(key)) return false;
+        p[key] = v;
+        break;
+      default:
+        return false;
+    }
+    note(s, describe(e) + extra, via);
+    return true;
+  }
+  return {
+    init,
+    info,
+    note,
+    hp,
+    dead,
+    fresh,
+    exit,
+    get,
+    put,
+    change,
+    fieldName,
+    paths,
+    duration,
+    globalKeys,
+    sideKeys,
+    stats,
+    advance,
+    describe,
+    apply,
+  };
+})();

@@ -1,0 +1,333 @@
+/* Parse observed Korean event messages in singles. Deliberately no inference
+ * from the name of a move, a passive tooltip, or a recommended action.
+ * Message grammar checked against the Korean Champions btl_set / field text
+ * in abcboy101/poke-corpus, revision 454bdc303e0b10f24035c36fe6b489b53b1f8513.
+ * Deduplication across different frames belongs to the battle timeline. */
+(function (env) {
+  'use strict';
+  const catalog = env.CHAMPIONS_DATA;
+  const species = new Map(catalog.species.map((p) => [p.name, p]));
+  const clean = (s) => s.normalize('NFKC').replace(/[\s\u200b-\u200f\ufeff"“”‘’'…·・]/g, '');
+  const dict = (list) => new Map(list.filter((t) => t.ko).map((t) => [clean(t.ko), t.name]));
+  const items = dict(catalog.items),
+    abilities = dict(catalog.abilities);
+  const itemNames = [...items.keys()].sort((a, b) => b.length - a.length);
+  const stats = {
+    특수공격: 'spa',
+    특수방어: 'spd',
+    명중률: 'accuracy',
+    회피율: 'evasion',
+    스피드: 'spe',
+    공격: 'atk',
+    방어: 'def',
+    특공: 'spa',
+    특방: 'spd',
+    명중: 'accuracy',
+    회피: 'evasion',
+  };
+  const statNames = Object.keys(stats);
+  const hpLoss = /^HP(?:100|[1-9]\d?)%→0%$/i;
+  const unique = (a) => [...new Set(a.filter((x) => species.has(x)))];
+  const entry = (n) => (typeof n === 'string' ? n : n?.species);
+  function aliases(n) {
+    const p = species.get(n);
+    if (!p) return [];
+    const names = [p.ko, p.ko.split(' (')[0]];
+    if (p.mega && species.get(p.baseSpecies)) names.push(species.get(p.baseSpecies).ko.split(' (')[0]);
+    return [...new Set(names.map(clean))];
+  }
+  function participants(ctx) {
+    const team = Array.isArray(ctx.team) ? ctx.team : [];
+    const own = entry(team[ctx.active]),
+      foe = entry(ctx.foe);
+    const preview = unique(Array.isArray(ctx.preview) ? ctx.preview.map(entry) : []);
+    const indexes = { own: [], foe: [] };
+    if (own) indexes.own = [own];
+    else indexes.own = unique(team.filter((p) => p?.selected === true).map(entry));
+    if (foe) indexes.foe = [foe];
+    else {
+      const seen = Object.entries(ctx.seen || {}).map(([name, p]) => entry(p) || name);
+      indexes.foe = unique([...seen, ...(preview.length === 6 ? preview : [])]);
+    }
+    return ['own', 'foe']
+      .flatMap((side) =>
+        indexes[side].flatMap((n) =>
+          aliases(n).map((label) => ({
+            side,
+            species: n,
+            label,
+            active: n === (side === 'own' ? own : foe) ? (side === 'own' ? team[ctx.active] : ctx.foe) : null,
+          })),
+        ),
+      )
+      .sort((a, b) => b.label.length - a.label.length);
+  }
+  function actor(s, roster) {
+    const marker = s.match(/^(상대(?:편|측|방)?의?|우리(?:편|팀)?의?|아군의?|내포켓몬)/)?.[0] || '';
+    const side = marker.startsWith('상대') ? 'foe' : 'own';
+    s = s.slice(marker.length);
+    const first = roster.find((row) => s.startsWith(row.label));
+    if (!first) return null;
+    const choices = roster.filter((row) => row.label === first.label && (!marker || row.side === side));
+    if (choices.length !== 1) return null;
+    const who = choices[0],
+      rest = s.slice(who.label.length);
+    if (!marker && who.side === 'foe') {
+      // Scrolled HP rows and detached badges lack an opponent prefix.
+      if (
+        !who.active ||
+        !(
+          hpLoss.test(rest) ||
+          (rest.startsWith('의') && (abilities.has(rest.slice(1)) || items.has(rest.slice(1))))
+        )
+      )
+        return null;
+    }
+    return { side: who.side, species: who.species, rest, active: who.active };
+  }
+  const globals = [
+    ['weather', 'Sun', /^(?:햇살이강해졌다|날씨가쾌청해졌다)$/],
+    ['weather', 'Rain', /^비가(?:내리기시작했다|내리기시작하였다)$/],
+    ['weather', 'Snow', /^눈이(?:내리기시작했다|내리기시작하였다)$/],
+    ['weather', 'Sand', /^모래바람이불기시작했다$/],
+    ['weather', '', /^(?:(?:비가|눈이)그쳤다|햇살이원래대로(?:되)?돌아왔다|모래바람이가라앉았다)$/],
+    ['terrain', 'Grassy', /^발밑에풀이무성해졌다$/],
+    ['terrain', 'Misty', /^발밑이안개로자욱해졌다$/],
+    ['terrain', 'Electric', /^발밑에전기가흐르기시작했다$/],
+    ['terrain', 'Psychic', /^발밑에서이상한느낌이든다$/],
+    ['terrain', '', /^발밑의(?:풀이|안개가|전기가|이상한느낌이)사라졌다$/],
+    ['field', true, /^중력이강해졌다$/, 'isGravity'],
+    ['field', false, /^중력이원래대로(?:되)?돌아왔다$/, 'isGravity'],
+    ['field', true, /^지니게한도구의효과가없어지는공간을만들어냈다$/, 'isMagicRoom'],
+    ['field', false, /^매직룸이해제되어도구의효과가원래대로(?:되)?돌아왔다$/, 'isMagicRoom'],
+    ['field', true, /^(?:시공을뒤틀었다|트릭룸이펼쳐졌다)$/, 'isTrickRoom'],
+    ['field', false, /^(?:뒤틀린시공이원래대로(?:되)?돌아왔다|트릭룸이해제됐다)$/, 'isTrickRoom'],
+  ];
+  const sides = [
+    ['isReflect', /^[은는]리플렉터로물리공격에강해졌다$/, /^의리플렉터가(?:없어|사라)졌다$/],
+    ['isLightScreen', /^[은는]빛의장막으로특수공격에강해졌다$/, /^의빛의장막이(?:없어|사라)졌다$/],
+    ['isAuroraVeil', /^[은는]오로라베일로물리공격과특수공격에강해졌다$/, /^의오로라베일이(?:없어|사라)졌다$/],
+    ['isTailwind', /^에게순풍이불기시작했다$/, /^의순풍이멈췄다$/],
+    ['isSR', /^의?주변에뾰족한바위가떠다니기시작했다$/, /^주변의스텔스록이사라졌다$/],
+    ['isStickyWeb', /^의?발밑에끈적끈적네트가펼쳐졌다$/, /^발밑의끈적끈적네트가사라졌다$/],
+    ['spikes', /^의?발밑에압정이뿌려졌다$/, /^발밑의압정이사라졌다$/],
+    ['toxicSpikes', /^의?발밑에독압정이뿌려졌다$/, /^발밑의독압정이사라졌다$/],
+  ];
+  const status = [
+    ['tox', /^(?:몸에맹독이퍼졌다|맹독에중독(?:됐다|되었다))$/],
+    ['psn', /^(?:몸에독이퍼졌다|독에중독(?:됐다|되었다))$/],
+    ['brn', /^(?:화상을입었다|화상상태가되었다)$/],
+    ['par', /^(?:마비되었다|마비됐다|마비되어기술이나오기어려워졌다)$/],
+    ['slp', /^(?:잠들어버렸다|잠들었다|잠이들어건강해졌다)$/],
+    ['frz', /^(?:얼어붙었다|얼었다)$/],
+    [
+      '',
+      /^(?:독은말끔하게해독됐다|독이해독됐다|화상이나았다|마비가풀렸다|몸저림이풀렸다|얼음이녹았다|얼음상태가나았다|눈을떴다|상태가원래대로(?:되)?돌아왔다|상태를원래대로되돌렸다)$/,
+    ],
+  ];
+  const boost = (s) => {
+    const m = s.match(/^(.+?)[이가](매우크게|크게|[123](?:단계|랭크))?(올라갔다|올랐다|떨어졌다|내려갔다)$/);
+    if (!m) return [];
+    let rest = m[1],
+      keys = [];
+    while (rest) {
+      const k = statNames.find((n) => rest.startsWith(n));
+      if (!k || keys.includes(stats[k])) return [];
+      keys.push(stats[k]);
+      rest = rest.slice(k.length);
+      if (rest) {
+        const conjunction = rest.match(/^(?:와|과|,|및)/);
+        if (!conjunction) return [];
+        rest = rest.slice(conjunction[0].length);
+        if (!rest) return [];
+      }
+    }
+    const n = m[2] === '매우크게' ? 3 : m[2] === '크게' ? 2 : Number(m[2]?.[0]) || 1;
+    const value = /^올/.test(m[3]) ? n : -n;
+    return keys.map((key) => ({ kind: 'boost', key, value }));
+  };
+  function changes(message, roster) {
+    const s = clean(message);
+    const turn = s.match(/^(?:턴[:#]?(\d{1,2})|(\d{1,2})턴째)$/);
+    if (turn && Number(turn[1] || turn[2])) return [{ kind: 'turn', value: Number(turn[1] || turn[2]) }];
+    if (/^(?:모든상태가원래대로(?:되)?돌아왔다|모든포켓몬의능력변화가사라졌다)$/.test(s))
+      return [{ kind: 'clearBoosts', side: 'both', value: true }];
+    for (const [kind, value, re, key] of globals) if (re.test(s)) return [{ kind, value, key: key || '' }];
+    const team = s.match(/^(우리편|상대편|상대)(.+)$/);
+    if (team) {
+      for (const [key, on, off] of sides) {
+        const value = on.test(team[2]);
+        if (value || off.test(team[2]))
+          return [{ kind: 'side', side: team[1] === '우리편' ? 'own' : 'foe', key, value }];
+      }
+    }
+    const who = actor(s, roster);
+    if (!who) return [];
+    const { side, species: name, rest } = who;
+    const result = [];
+    const emit = (kind, value, extra = {}) => result.push({ kind, value, side, species: name, ...extra });
+    const possessed = rest.startsWith('의');
+    const effect = rest.replace(/^(?:의|[은는이가])/, '');
+    const boosts = possessed ? boost(effect) : [];
+    if ((/^(?:쓰러졌다|기절했다)$/.test(effect) && !possessed) || hpLoss.test(rest)) emit('faint', true);
+    else if (effect === '공격이최고치까지올라갔다') emit('boost', 6, { key: 'atk', absolute: true });
+    else if (effect === '도발에넘어가버렸다') emit('volatile', true, { key: 'taunted' });
+    else if (effect === '도발의효과가풀렸다') emit('volatile', false, { key: 'taunted' });
+    else if (
+      /^(?:(?:이제)?도망칠수없다|(?:배수의진을쳐서|문어굳히기때문에)도망칠수없게되었다|(?:불꽃의|마그마의)?소용돌이(?:속)?에갇혔다|(?:모래지옥|집게덫)에붙잡혔다|.+에게(?:조이기를당했다|휘감겼다))$/.test(
+        effect,
+      )
+    )
+      emit('volatile', true, { key: 'trapped' });
+    else if (
+      /^(?:조이기|김밥말이|바다회오리|회오리불꽃|마그마스톰|모래지옥|집게덫|문어굳히기)(?:으)?로부터풀려났다$/.test(
+        effect,
+      )
+    )
+      emit('volatile', false, { key: 'trapped' });
+    else if (effect === '시공을뒤틀었다') return [{ kind: 'field', key: 'isTrickRoom', value: true }];
+    else if (
+      /^능력변화가(?:원래대로(?:되)?돌아왔다|사라졌다)$/.test(effect) ||
+      (possessed && effect === '상태가원래대로되돌아왔다')
+    )
+      emit('clearBoosts', true);
+    else if (possessed && abilities.has(effect)) {
+      const ability = abilities.get(effect);
+      if (species.get(name)?.abilities?.includes(ability)) emit('ability', ability);
+    } else if (possessed && items.has(effect)) emit('item', 'revealed', { item: items.get(effect) });
+    else if (boosts.length) return boosts.map((e) => ({ ...e, side, species: name }));
+    else {
+      // For Knock Off the second name owns the lost item. Do not infer a
+      // transfer to the attacker, or item use from an unnamed damage effect.
+      const target = actor(effect, roster);
+      if (target && target.rest.startsWith('의') && /탁쳐서떨(?:구었|궜)다$/.test(target.rest)) {
+        const m = target.rest.match(/^의(.+?)[을를]탁쳐서떨(?:구었|궜)다$/);
+        if (m && items.has(m[1]))
+          return [
+            {
+              kind: 'item',
+              value: 'removed',
+              item: items.get(m[1]),
+              side: target.side,
+              species: target.species,
+            },
+          ];
+        return [];
+      }
+      if (target && target.rest.startsWith('의') && target.side === side)
+        return boost(target.rest.slice(1)).map((e) => ({ ...e, side, species: target.species }));
+      const stolen = target?.rest.match(/^(?:으)?로부터(.+?)[을를]빼앗았다$/);
+      if (stolen && items.has(stolen[1]) && who.side !== target.side) {
+        const item = items.get(stolen[1]);
+        return [
+          { kind: 'item', value: 'removed', item, side: target.side, species: target.species },
+          { kind: 'item', value: 'acquired', item, side, species: name },
+        ];
+      }
+      if (/^도구(?:를잃었다|가떨어졌다|가없어졌다)$/.test(effect)) {
+        const p = who.active;
+        return p?.item && !p.itemState && catalog.items.some((t) => t.name === p.item)
+          ? [{ kind: 'item', value: 'removed', item: p.item, side, species: name }]
+          : [];
+      }
+      const reduced = effect.match(/^입는데미지를(.+?)[이가]약하게했다$/);
+      if (reduced && items.get(reduced[1])?.endsWith(' Berry'))
+        return [{ kind: 'item', item: items.get(reduced[1]), value: 'used', side, species: name }];
+      const itemName = itemNames.find((n) => effect.startsWith(n));
+      if (itemName) {
+        const item = items.get(itemName),
+          suffix = effect.slice(itemName.length);
+        const used = () => emit('item', 'used', { item });
+        const revealed = () => emit('item', 'revealed', { item });
+        const cure = suffix.match(/^(?:으)?로(.+)$/);
+        const isBerry = item.endsWith(' Berry');
+        if (item === 'Air Balloon' && /^이터졌다$/.test(suffix)) used();
+        else if (item === 'Air Balloon' && suffix === '때문에떠있다') revealed();
+        else if (item === 'Focus Sash' && suffix === '로버텼다') used();
+        else if (item === 'Focus Band' && suffix === '로버텼다') revealed();
+        else if (item === 'Quick Claw' && suffix === '으로행동이빨라졌다') revealed();
+        else if (item === 'White Herb' && suffix === '로상태를원래대로되돌렸다') used();
+        else if (/^[을를](?:내던졌다|사용했다|소모했다)$/.test(suffix)) used();
+        else if (/^[을를]먹었다$/.test(suffix) && isBerry) used();
+        else if (/^[을를](?:떨어뜨렸다|잃었다|빼앗겼다)$/.test(suffix)) emit('item', 'removed', { item });
+        else if (/^[을를](?:손에넣었다|주워왔다|수확했다)$/.test(suffix)) emit('item', 'acquired', { item });
+        else if (possessed && /^[을를]빼앗았다$/.test(suffix)) emit('item', 'removed', { item });
+        else if (
+          isBerry &&
+          cure &&
+          /^(?:(?:HP|체력)[이가을를](?:조금)?회복(?:됐다|되었다|했다)|혼란이풀렸다|.+의PP를회복했다)$/.test(
+            cure[1],
+          )
+        )
+          used();
+        else if (isBerry && cure && status.some(([v, re]) => !v && re.test(cure[1]))) {
+          used();
+          emit('status', '');
+        } else if (item === 'Toxic Orb' && suffix === '때문에맹독에중독됐다') {
+          revealed();
+          emit('status', 'tox');
+        } else if (item === 'Flame Orb' && suffix === '때문에화상을입었다') {
+          revealed();
+          emit('status', 'brn');
+        }
+      } else if (possessed && (/^(?:특성)/.test(effect) || /발동했다$/.test(effect))) {
+        const ability = abilities.get(effect.replace(/^특성[:]?/, '').replace(/(?:이|가)?발동했다$/, ''));
+        if (ability && species.get(name)?.abilities?.includes(ability)) emit('ability', ability);
+      } else if (/때문에얼음이녹았다$/.test(effect)) {
+        emit('status', '');
+      } else {
+        for (const [v, re] of status)
+          if (re.test(effect)) {
+            emit('status', v);
+            break;
+          }
+      }
+    }
+    return result;
+  }
+  function parse(input, ctx = {}) {
+    if (Array.isArray(input)) input = input.filter((t) => typeof t === 'string').join('\n');
+    if (typeof input !== 'string' || !ctx) return [];
+    const roster = participants(ctx);
+    const seen = new Set(),
+      result = [];
+    const lines = input
+      .slice(0, 4096)
+      .normalize('NFKC')
+      .split(/[.!。;；]+/u);
+    for (const phrase of lines) {
+      if (phrase.includes('?')) continue;
+      const parts = phrase
+        .split(/[\r\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (let i = 0; i < parts.length; i++) {
+        // If a wrapped prefix failed validation, never retry its following
+        // line as an unmarked own-side message.
+        if (
+          i > 0 &&
+          /^(?:상대(?:편|측|방)?의?|우리(?:편|팀)?의?|아군의?|내포켓몬)$/.test(clean(parts[i - 1]))
+        )
+          continue;
+        // Join wrapped clauses first. Shortest-first would consume a two-line
+        // berry or ability message as a bare item notification.
+        for (let n = Math.min(parts.length - i, 6); n >= 1; n--) {
+          const text = parts.slice(i, i + n).join(' ');
+          if (text.length > 220) continue;
+          const events = changes(text, roster);
+          if (!events.length) continue;
+          for (const e of events) {
+            const event = { side: '', species: '', key: '', ...e };
+            const key = JSON.stringify(event);
+            if (!seen.has(key)) result.push({ ...event, text });
+            seen.add(key);
+          }
+          i += n - 1;
+          break;
+        }
+      }
+    }
+    return result;
+  }
+  env.EventText = { parse };
+})(window);

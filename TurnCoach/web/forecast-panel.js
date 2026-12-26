@@ -256,6 +256,7 @@ window.ForecastPanel = (() => {
     const { preview, bench, enabled } = draft;
     if (bench.some((p) => !Number.isInteger(p.hpPercent) || p.hpPercent < 0 || p.hpPercent > 100))
       return tip('이전 상대의 HP를 0~100 사이의 정수로 입력하세요.');
+    for (const p of bench) BattleState.hp(p, p.hpPercent, true);
     const seen = past();
     const issue = mismatch(preview, seen);
     if (issue) return tip(issue);
