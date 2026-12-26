@@ -43,7 +43,7 @@
   const pivot = new Set(['U-turn', 'Flip Turn', 'Volt Switch']);
   const noAction = (threat) => ({ actions: [], threat });
   const fainted = (p) => !!p.fainted || p.hpPercent === 0 || p.currentHP === 0 || p.status === 'fnt';
-  const spent = (p) => p.itemState === 'used' || p.itemState === 'removed' || p.itemConsumed;
+  const spent = (p) => p.itemState === 'used' || p.itemState === 'removed' || p.itemConsumed || p.itemLost;
   const noAbility = (p) => p.abilityState === 'suppressed';
   function effective(p) {
     if (!spent(p) && !noAbility(p) && p.item !== 'none') return p;
@@ -53,18 +53,94 @@
       ...(noAbility(p) ? { ability: '', abilityOn: false, fireBoost: false } : {}),
     };
   }
-  function itemOn(p, field) {
-    return !spent(p) && !field.isMagicRoom && (noAbility(p) || p.ability !== 'Klutz');
+  function itemOn(p, field = {}) {
+    return (
+      !!p?.item &&
+      p.item !== 'none' &&
+      !spent(p) &&
+      !field.isMagicRoom &&
+      (noAbility(p) || p.ability !== 'Klutz')
+    );
+  }
+  const choices = new Map([
+    ['Choice Band', '공격'],
+    ['Choice Specs', '특공'],
+    ['Choice Scarf', '스피드'],
+  ]);
+  const choiceItem = (p) => (p && !spent(p) && choices.has(p.item) ? p.item : '');
+  // A manual lock may be unrelated to the item (e.g. Encore). Choice locks
+  // remain dormant during Magic Room or Klutz, and end on item loss/switch.
+  const choiceLock = (p, field) => (choiceItem(p) && itemOn(p, field) ? p.choiceMove || '' : '');
+  const lockedMove = (p, field = {}) => p?.lockedMove || choiceLock(p, field);
+  function canUseMove(p, name, field = {}) {
+    const m = moves.get(name);
+    if (!p || !m || fainted(p) || p.disabledMoves?.includes(name)) return false;
+    if (p.lockedMove && p.lockedMove !== name) return false;
+    const fixed = choiceLock(p, field);
+    if (fixed && fixed !== name) return false;
+    return m.category !== 'Status' || (!p.taunted && !(p.item === 'Assault Vest' && itemOn(p, field)));
+  }
+  // Only call for an observed move. Rendering a prediction must never lock a move.
+  function observeMove(p, name, field = {}) {
+    if (
+      !p ||
+      fainted(p) ||
+      !moves.has(name) ||
+      !species.get(p.species)?.moves.includes(name) ||
+      field.isMagicRoom ||
+      (p.ability === 'Klutz' && !noAbility(p))
+    )
+      return choiceLock(p, field);
+    if (choiceItem(p)) {
+      if (!p.choiceMove) p.choiceMove = name;
+      delete p.choiceHint;
+    } else if (!p.item && !spent(p)) {
+      // An unrevealed opposing item is not evidence of a lock. Retain only
+      // an unambiguous history for a subsequent, explicit item reveal.
+      if (p.choiceHint === undefined) p.choiceHint = name;
+      else if (p.choiceHint !== name) p.choiceHint = null;
+    }
+    return choiceLock(p, field);
+  }
+  function observeItem(p, event = 'revealed') {
+    if (!p) return '';
+    if (event !== 'revealed' || !choiceItem(p) || fainted(p)) delete p.choiceMove;
+    else if (!p.choiceMove && p.choiceHint && moves.has(p.choiceHint)) p.choiceMove = p.choiceHint;
+    delete p.choiceHint;
+    return p.choiceMove || '';
+  }
+  function restrictions(p, field = {}) {
+    if (!p || fainted(p)) return [];
+    const out = [],
+      label = items.get(p.item)?.ko || p.item,
+      fixed = lockedMove(p, field);
+    if (p.item && p.item !== 'none' && !spent(p)) {
+      if (!itemOn(p, field))
+        out.push(label + ' · ' + (field.isMagicRoom ? '매직룸' : '서투름') + '으로 효과 정지');
+      else if (choiceItem(p))
+        out.push(
+          label +
+            ' · ' +
+            choices.get(p.item) +
+            ' 1.5배 · ' +
+            (p.choiceMove
+              ? (moves.get(p.choiceMove)?.ko || p.choiceMove) + ' 고정'
+              : '처음 사용한 기술에 고정'),
+        );
+      else if (p.item === 'Assault Vest') out.push('돌격조끼 · 특방 1.5배 · 변화기 선택 불가');
+    }
+    if (p.lockedMove && p.lockedMove !== choiceLock(p, field))
+      out.push((moves.get(p.lockedMove)?.ko || p.lockedMove) + ' 고정');
+    if (p.taunted) out.push('도발 · 변화기 선택 불가');
+    if (fixed && !canUseMove(p, fixed, field)) out.push('고정된 기술을 사용할 수 없습니다.');
+    return out;
   }
   function trapped(p, by, field = {}) {
     if (fainted(p)) return false;
-    if (p.trapped) return true;
-    if (
-      B.getDefensiveTypes(p).includes('Ghost') ||
-      (p.item === 'Shed Shell' && itemOn(p, field)) ||
-      noAbility(by)
-    )
+    if (B.getDefensiveTypes(p).includes('Ghost') || (p.item === 'Shed Shell' && itemOn(p, field)))
       return false;
+    if (p.trapped) return true;
+    if (noAbility(by)) return false;
     const ability =
       by.ability ||
       (species.get(by.species)?.abilities.length === 1 ? species.get(by.species).abilities[0] : '');
@@ -145,14 +221,15 @@
       .map((x) => [x.name, x.power]);
   }
 
-  function opponent(input) {
+  function opponent(input, field = {}) {
     const s = species.get(input.species);
     const prior = g.TURN_PRIOR?.[s.name === 'Aegislash-Blade' ? 'Aegislash-Shield' : s.name];
     const ability = noAbility(input) ? '' : input.ability || prior?.ability || s.abilities[0];
     const item = spent(input)
       ? ''
       : s.requiredItem || (input.item === 'none' ? '' : input.item || prior?.item || '');
-    const known = moveList(input);
+    const fixed = lockedMove(input, field);
+    const known = fixed && s.moves.includes(fixed) && moves.has(fixed) ? [fixed] : moveList(input);
     let opts = known.map((name) => [name, 1]),
       source = '입력';
     if (!opts.length) {
@@ -173,6 +250,9 @@
         source = '습득기 추정';
       }
     }
+    // Never infer an item lock from the usage prior. Only the player's
+    // observations can establish which move the opponent already used.
+    opts = opts.filter(([name]) => canUseMove(input, name, field));
     const foe = {
       ...input,
       ability,
@@ -186,6 +266,7 @@
     if (!spent(input) && (!input.item || (input.item !== item && s.requiredItem)))
       inferred.push(items.get(item)?.ko || '도구 없음');
     if (!input.points || !input.nature) inferred.push(prior ? 'M-C 배분' : '기본 배분');
+    if (fixed) source = '상대 ' + (moves.get(fixed)?.ko || fixed) + ' 고정';
     return { foe, opts, source, inferred: inferred.length ? ' · 가정 ' + inferred.join('/') : '' };
   }
 
@@ -202,6 +283,7 @@
     if (a.ability === 'Hustle' && m.category === 'Physical') acc *= 0.8;
     if (field.isGravity) acc *= 5 / 3;
     if (a.item === 'Wide Lens' && itemOn(a, field)) acc *= 1.1;
+    if (!field.previewOnly && b.item === 'Bright Powder' && itemOn(b, field)) acc *= 0.9;
     const aim = b.ability === 'Unaware' ? 0 : a.boosts?.accuracy || 0;
     const dodge = ['Unaware', 'Keen Eye', 'Illuminate'].includes(a.ability) ? 0 : b.boosts?.evasion || 0;
     const stage = clamp(aim - dodge, -6, 6);
@@ -254,9 +336,16 @@
         (b.ability === 'Sturdy' && !pierces));
     const acc = accuracy(m, a, b, field, r.move.hits);
     const absorbed = disguise && single;
-    const ko = sash || disguise ? 0 : clamp(r.immediateKOChance) * acc;
+    const band = !field.previewOnly && single && b.item === 'Focus Band' && itemOn(b, field);
+    const ko = sash || disguise ? 0 : clamp(r.immediateKOChance) * acc * (band ? 0.9 : 1);
     const loss = absorbed ? 0.125 : clamp((r.min + r.max) / (2 * r.currentHP)) * acc;
-    const note = disguise ? ' · 탈 유지 가정' : sash ? ' · 1타 생존 보정' : '';
+    const note = disguise
+      ? ' · 탈 유지 가정'
+      : sash
+        ? ' · 1타 생존 보정'
+        : band && ko
+          ? ' · 기합의머리띠 생존 가능'
+          : '';
     const text = absorbed ? '탈 소모' : span(r) + (r.move.hits > 1 ? ' (' + r.move.hits + '회)' : '');
     return { m, r, priority, acc, ko, loss, text, note };
   }
@@ -285,13 +374,18 @@
       loss += x.p * x.loss;
       if (!worst || x.loss + x.ko > worst.loss + worst.ko) worst = x;
     }
-    const first =
+    const order =
       speed.attacker === speed.defender
         ? 0.5
         : speed.attacker > speed.defender !== !!field.isTrickRoom
           ? 1
           : 0;
-    return { speed, attacks, first, ko, loss, worst };
+    // Quick Claw only changes ordering within a priority bracket. If both
+    // activate or neither activates, normal speed/tie/Trick Room order applies.
+    const quick = !field.previewOnly && p.item === 'Quick Claw' && itemOn(p, field) ? 0.2 : 0;
+    const rival = !field.previewOnly && foe.item === 'Quick Claw' && itemOn(foe, field) ? 0.2 : 0;
+    const first = quick * (1 - rival) + (quick * rival + (1 - quick) * (1 - rival)) * order;
+    return { speed, attacks, first, ko, loss, worst, quick: !!(quick || rival) };
   }
 
   function turn(risk, priority) {
@@ -305,6 +399,18 @@
     return { before, beforeLoss };
   }
 
+  const cureBerry = {
+    brn: 'Rawst Berry',
+    par: 'Cheri Berry',
+    psn: 'Pecha Berry',
+    tox: 'Pecha Berry',
+    slp: 'Chesto Berry',
+    frz: 'Aspear Berry',
+  };
+  const canEat = (attacker) =>
+    !['Unnerve', 'As One (Glastrier)', 'As One (Spectrier)'].includes(attacker?.ability);
+  const cures = (p, effect, field) =>
+    itemOn(p, field) && (p.item === 'Lum Berry' || p.item === cureBerry[effect]);
   function status(m, p, foe, field, danger) {
     if ((p.item === 'Assault Vest' && itemOn(p, field)) || p.taunted) return null;
     const priority = m.priority + Number(p.ability === 'Prankster');
@@ -386,6 +492,12 @@
         return null;
       const label = { brn: '화상', slp: '잠듦', par: '마비', psn: '독', tox: '맹독' }[effect];
       if (!label) return null;
+      if (!field.previewOnly && canEat(p) && cures(foe, effect, field))
+        return {
+          score: 5 * accuracy(m, p, foe, field, 1) - 43 * danger.loss - 70 * before,
+          reason: '상대 ' + items.get(foe.item).ko + ' 소모를 노립니다.',
+          detail: label + ' 상태가 열매로 회복될 수 있습니다.',
+        };
       const value = effect === 'slp' && m.name !== 'Yawn' ? 50 : 26;
       return {
         score: value * accuracy(m, p, foe, field, 1) - 43 * danger.loss - 70 * before,
@@ -408,10 +520,46 @@
     return null;
   }
 
+  // Estimate post-hit HP costs in the same units as the survival term.
+  // Never change HP, consume an item or establish a lock in a hypothetical turn.
+  function afterHit(a, b, hit, field) {
+    if (field.previewOnly) return { delta: 0, note: '' };
+    const active = itemOn(a, field),
+      helmet = b.item === 'Rocky Helmet' && itemOn(b, field);
+    const m = hit.m;
+    const notes = [];
+    let cost = 0,
+      recovery = 0;
+    if (!helmet && !(active && (a.item === 'Life Orb' || a.item === 'Shell Bell')))
+      return { delta: 0, note: '' };
+    // The lightweight simulator omits display-only attackerStats.
+    const { maxHP, currentHP: hp } = B.priorityContext(a, field);
+    if (a.ability !== 'Magic Guard') {
+      if (helmet && m.flags?.contact && a.ability !== 'Long Reach') {
+        const contacts = hit.r.move.hits || 1;
+        cost += Math.max(1, Math.floor(maxHP / 6)) * contacts;
+        notes.push('울퉁불퉁멧 접촉 피해' + (contacts > 1 ? ' 최대 ' + contacts + '회' : ''));
+      }
+      if (active && a.item === 'Life Orb' && !(a.ability === 'Sheer Force' && m.secondaries?.length)) {
+        cost += Math.max(1, Math.floor(maxHP / 10));
+        notes.push('생명의구슬 반동');
+      }
+    }
+    if (active && a.item === 'Shell Bell' && hp < maxHP && cost < hp && hit.text !== '탈 소모') {
+      const dealt = Math.min(hit.r.currentHP, (hit.r.min + hit.r.max) / 2);
+      recovery = Math.min(maxHP - hp + cost, Math.max(1, Math.floor(dealt / 8)));
+      notes.push('조개껍질방울 회복 예상');
+    }
+    if (cost >= hp) notes.push('공격 후 기절 주의');
+    return {
+      delta: hit.acc * ((40 * (recovery - cost)) / maxHP - (cost >= hp ? 55 : 0)),
+      note: notes.length ? ' · ' + notes.join(' · ') : '',
+    };
+  }
   function plan(p, danger, ctx, add) {
     const { field, foe } = ctx;
     for (const name of moveList(p)) {
-      if ((p.lockedMove && p.lockedMove !== name) || p.disabledMoves?.includes(name)) continue;
+      if (!canUseMove(p, name, field)) continue;
       if (name === 'Sucker Punch' && !danger.attacks.length) continue;
       const m = moves.get(name),
         index = p.moves.indexOf(name);
@@ -420,6 +568,10 @@
       if (m.category === 'Status') {
         const support = status(m, p, foe, field, danger);
         if (support) {
+          if (!field.previewOnly && choiceItem(p) && itemOn(p, field)) {
+            support.score -= m.boosts && m.target === 'self' ? 36 : 12;
+            support.detail += ' · 구애 도구로 이 기술에 고정';
+          }
           support.score -= penalty;
           if (warning) support.detail = warning + ' · ' + support.detail;
           add({ ...row, ...support }, [0, 0, 1, 0, 0, 0, 0, danger.loss, p.hpPercent / 100]);
@@ -431,7 +583,9 @@
       const { before, beforeLoss } = turn(danger, hit.priority);
       const survive = 1 - before,
         incoming = beforeLoss + (danger.loss - beforeLoss) * (1 - hit.ko);
-      let score = survive * (53 * hit.loss + 68 * hit.ko) - 40 * incoming - 55 * before - penalty;
+      const item = afterHit(p, foe, hit, field);
+      let score =
+        survive * (53 * hit.loss + 68 * hit.ko + item.delta) - 40 * incoming - 55 * before - penalty;
       let extra = '';
       if (selfKO.has(name)) {
         score -= 42;
@@ -457,16 +611,22 @@
           ? '우선도 +' + hit.priority
           : hit.priority < 0
             ? '우선도 ' + hit.priority
-            : danger.first === 1
-              ? '동일 우선도 선공'
-              : danger.first === 0
-                ? '동일 우선도 후공'
-                : '동속';
+            : danger.quick
+              ? '선제공격손톱 반영 · 동일 우선도 선공 ' + percent(danger.first)
+              : danger.first === 1
+                ? '동일 우선도 선공'
+                : danger.first === 0
+                  ? '동일 우선도 후공'
+                  : '동속';
       const reason = '예상 피해 ' + hit.text + ' · ' + order;
       const detail =
         '명중 시 최대 HP 기준' +
         hit.note +
         extra +
+        item.note +
+        (choiceItem(p) && itemOn(p, field)
+          ? ' · ' + items.get(p.item).ko + (p.choiceMove ? ' 고정 중' : ' 사용 후 고정')
+          : '') +
         (warning ? ' · ' + warning : '') +
         (before > 0.35 ? ' · 행동 전 기절 주의' : '') +
         (hit.acc < 1 ? ' · 명중 추정 ' + percent(hit.acc) : '');
@@ -487,7 +647,8 @@
   // Compute the state of an incoming reserve once, without changing its stored set.
   function entry(input, field = {}, side = field.attackerSide || {}) {
     if (fainted(input)) return null;
-    let p = effective(input);
+    let p = { ...effective(input), firstTurn: true, lockedMove: '', choiceMove: '' };
+    delete p.choiceHint;
     const stats = B.priorityContext(p, field);
     const skip = p.item === 'Heavy-Duty Boots' && itemOn(p, field),
       notes = [];
@@ -506,7 +667,7 @@
       p = {
         ...p,
         currentHP: stats.currentHP - hazards,
-        hpPercent: (100 * (stats.currentHP - hazards)) / stats.maxHP,
+        hpPercent: Math.max(1, (100 * (stats.currentHP - hazards)) / stats.maxHP),
       };
     if (stats.grounded && !skip) {
       const types = B.getDefensiveTypes(p);
@@ -543,6 +704,7 @@
     let best = 0,
       follow = '';
     for (const name of moveList(p)) {
+      if (!canUseMove(p, name, field)) continue;
       const h = attack(p, foe, name, field);
       if (!h || h.harmless || selfKO.has(name)) continue;
       const power = (0.62 * h.loss + 0.38 * h.ko) * (1 - turn(danger, h.priority).before);
@@ -586,7 +748,15 @@
     );
   }
 
-  function rank({ team = [], active = 0, foe: input, field = {}, model = null, unseenReserve = false } = {}) {
+  function rank({
+    team = [],
+    active = 0,
+    foe: input,
+    field = {},
+    model = null,
+    unseenReserve = false,
+    previewOnly = false,
+  } = {}) {
     if (!input || !species.has(input.species)) return noAction('상대 포켓몬을 확인해 주세요.');
     if (fainted(input)) return noAction('상대 기절 · 다음 포켓몬을 기다립니다.');
     if (!validHP(input)) return noAction('상대 HP를 확인해 주세요.');
@@ -597,12 +767,13 @@
     const selected = team.filter((p) => usable(p) && !fainted(p) && validHP(p));
     const mine = team[active],
       out = fainted(mine);
-    const ctx = opponent(input);
+    const ctx = opponent(input, field);
     ctx.selected = selected;
     ctx.hasReserve = selected.length > 1 || unseenReserve;
-    ctx.field = { ...field, beatUpParty: selected };
+    ctx.field = { ...field, beatUpParty: selected, previewOnly };
     ctx.reverse = {
       ...field,
+      previewOnly,
       attackerSide: field.defenderSide || {},
       defenderSide: field.attackerSide || {},
       beatUpParty: [ctx.foe],
@@ -654,5 +825,21 @@
       opponent: ctx.foe,
     };
   }
-  g.Coach = { rank, learn, opponent, attack, entry, trapped, effective, fainted };
+  g.Coach = {
+    rank,
+    learn,
+    opponent,
+    attack,
+    entry,
+    trapped,
+    effective,
+    fainted,
+    choiceItem,
+    itemActive: itemOn,
+    lockedMove,
+    canUseMove,
+    observeMove,
+    observeItem,
+    restrictions,
+  };
 })(window);

@@ -166,12 +166,41 @@ function tip(s) {
   clearTimeout(timer);
   timer = setTimeout(() => el('toast').classList.remove('up'), 2600);
 }
-function save() {
+function save(options = {}) {
+  let entry = null;
+  const t = BattleState.info(S);
+  const oldBook = t.book ? copy(t.book) : null;
+  try {
+    if (!options.skip && (!t.archivedDeleted || options.finish?.via === '직접 종료')) {
+      if (options.finish) delete t.archivedDeleted;
+      entry = MatchBook.prepare(options);
+    }
+  } catch (e) {
+    if (oldBook) t.book = oldBook;
+    else delete t.book;
+    console.error(e);
+    tip('대전 기록을 만들 수 없습니다.');
+  }
   try {
     localStorage.setItem(key, JSON.stringify(S));
   } catch {
+    if (oldBook) t.book = oldBook;
+    else delete t.book;
     tip('저장 공간이 부족합니다.');
+    return Promise.resolve(false);
   }
+  const pending = MatchBook.submit(entry);
+  if (options.finish || options.reopen)
+    return pending.catch(() => {
+      if (S.tracker === t) {
+        if (oldBook) t.book = oldBook;
+        else delete t.book;
+        save({ skip: true });
+        render();
+      }
+      return false;
+    });
+  return pending;
 }
 function team() {
   return S.team.filter((x) => x.selected);
@@ -214,7 +243,12 @@ function recall(n, hp) {
       S.foe.ability = '';
       S.foe.item = sp(n)?.requiredItem || '';
     }
-    BattleState.note(S, '상대 ' + pn(n) + ' 출전', hp === undefined ? '직접' : '화면');
+    BattleState.note(
+      S,
+      '상대 ' + pn(n) + ' 출전',
+      hp === undefined ? '직접' : '화면',
+      old.species ? 'foeSwitch' : '',
+    );
   }
   S.seen = ForecastPanel.observed(S.seen, S.foe);
   if (hp === null && !BattleState.dead(S.foe)) S.foe.hpPercent = null;
@@ -228,12 +262,13 @@ function activate(i, via = '직접') {
     S.active = i;
     if (next) {
       next.firstTurn = true;
-      BattleState.note(S, '내 ' + pn(next.species) + ' 출전', via);
+      BattleState.note(S, '내 ' + pn(next.species) + ' 출전', via, 'ownSwitch');
     }
   }
   return true;
 }
 function resetBattle() {
+  MatchBook.retire(S.tracker?.book?.id);
   S.team.forEach(BattleState.fresh);
   if (!mine()?.selected) S.active = S.team.findIndex((x) => x.selected);
   previousFoe = null;
@@ -253,11 +288,11 @@ function resetBattle() {
   lastStamp = 0;
 }
 function rank() {
-  const a = ForecastPanel.context();
+  const a = { ...ForecastPanel.context(), lastFoe: S.tracker?.lastFoe || previousFoe };
   let k = JSON.stringify([a, S.forecastOn, PolicyPanel.revision]);
   if (ranksKey !== k) {
     try {
-      result = PolicyPanel.apply(a);
+      result = Replacement.rank(a, PolicyPanel.apply);
     } catch (e) {
       result = { actions: [], threat: '계산에 실패했습니다. 파티 설정을 확인해 주세요.' };
       console.error(e);
@@ -276,10 +311,10 @@ function suggestion(a, i) {
   const top = !i;
   const reason = result.forecast?.enabled ? a.reason.replace(/^예상 피해 /, '현재 상대 피해 ') : a.reason;
   return `<article class="${top ? 'hero' : 'alt'}">
- ${top ? `<div class="row"><span class="inline">${icon(a.kind === 'move' ? 'bolt' : 'switch', 17)} 이번 턴 추천</span>${badge(a.kind === 'move' ? '기술' : '교체')}</div>` : ''}
+ ${top ? `<div class="row"><span class="inline">${icon(a.kind === 'move' ? 'bolt' : 'switch', 17)} ${result.forcedReplacement ? '다음 출전 추천' : '이번 턴 추천'}</span>${badge(a.kind === 'move' ? '기술' : '교체')}</div>` : ''}
  <div class="row"><h3>${top ? '' : `<i class="nr">${i + 1}</i>`}${h(a.title)}</h3>${top ? '' : btn('log', '기록', 'plain', i)}</div>
  <p>${h(reason)}</p><small>${h(a.detail)}</small>${PolicyPanel.scoreLabel(a)}
- ${top ? btn('log', icon('tick', 17) + ' 이 행동 기록', 'heroBtn', 0) : ''}</article>`;
+ ${top ? btn('log', icon('tick', 17) + (a.kind === 'move' ? ' 이 기술 사용 기록' : ' 이 포켓몬 출전 기록'), 'heroBtn', 0) : ''}</article>`;
 }
 function recent() {
   const j = S.history.findIndex((x) => x.good == null);
@@ -292,6 +327,16 @@ function grade(i) {
 function manualRow() {
   return `<div class="pair">${btn('state', icon('party', 16) + ' 출전 · HP', 'soft', 'own')}${btn('state', icon('edit', 16) + ' 상대 수정', 'soft', 'foe')}</div>`;
 }
+function limitBanner() {
+  if (ReplayPanel.phase()) return '';
+  const rows = [
+    ...Coach.restrictions(mine(), S.field).map((v) => '내 ' + v),
+    ...Coach.restrictions(S.foe, S.field).map((v) => '상대 ' + v),
+  ];
+  return rows.length
+    ? '<div class="rp-rules">' + rows.map((v) => '<div>' + h(v) + '</div>').join('') + '</div>'
+    : '';
+}
 function analysis() {
   const r = rank(),
     a = r.actions[0];
@@ -303,14 +348,15 @@ function analysis() {
     : '';
   const head = `<div class="row head"><h1>대전 분석</h1>${btn('reset', icon('again', 16) + ' 새 대전', 'plain')}</div>`;
   const bar = `<div class="row tools">${btn('field', icon('field', 17) + ' ' + (S.field.weather ? weather[S.field.weather] : '필드 설정') + (S.field.isTrickRoom ? ' · 트릭룸' : ''), 'plain')}${badge(live ? (held ? '고정' : waiting ? '미확인' : S.source) : S.source, 'violet')}</div>`;
-  const problem = live && waiting && !held;
-  const hero =
-    problem || !a
-      ? `<div class="card empty"><b>${h(problem ? notice : r.threat)}</b><p>출전 중인 내 포켓몬과 상대의 이름·HP를 확인하세요.</p>${manualRow()}</div>`
+  const problem = live && waiting && !held && !r.forcedReplacement;
+  const hero = ReplayPanel.phase()
+    ? `<div class="card empty"><b>종료된 대전입니다.</b>${btn('bookCurrent', '대전 복기', 'primary wide')}</div>`
+    : problem || !a
+      ? `<div class="card empty"><b>${h(problem ? notice : r.threat)}</b><p>${r.forcedReplacement ? '후속의 HP와 상대 출전 기록을 확인하세요.' : '출전 중인 내 포켓몬과 상대의 이름·HP를 확인하세요.'}</p>${manualRow()}</div>`
       : suggestion(a, 0);
   const more =
-    !problem && a
-      ? `<div class="card risk"><b>상대가 공격할 경우</b><p>${h(r.threat)}</p>${speed}
+    !problem && a && !ReplayPanel.phase()
+      ? `<div class="card risk"><b>${r.forcedReplacement ? '교체 기준' : '상대가 공격할 경우'}</b><p>${h(r.threat)}</p>${speed}
  ${r.candidates?.length ? `<small>후보 · ${r.candidates.map(mn).join(' / ')}</small>` : ''}</div>
  ${
    r.actions.length > 1
@@ -321,16 +367,18 @@ function analysis() {
      : ''
  }`
       : '';
-  return `${control}${live ? IconPanel.launch('화면 인식 · 선봉과 후속 추천') : ''}${head}${live ? `<p class="tip">${h(held ? '직접 입력 상태 · 재개하면 화면을 다시 읽습니다.' : notice)}</p>` : ''}
- <div class="cols fc-layout"><div><div><section class="card versus"><div class="duo">${vs(mine(), 'own')}${vs(S.foe, 'foe')}</div>${bar}${TrackPanel.card()}</section>
+  return `${control}${live ? IconPanel.launch('화면 인식 · 선봉과 후속 추천') : ''}${head}${ReplayPanel.status()}${live ? `<p class="tip">${h(held ? '직접 입력 상태 · 재개하면 화면을 다시 읽습니다.' : notice)}</p>` : ''}
+ <div class="cols fc-layout"><div><div><section class="card versus"><div class="duo">${vs(mine(), 'own')}${vs(S.foe, 'foe')}</div>${bar}${TrackPanel.card()}${ReplayPanel.buttons()}</section>
  ${!live ? `<div class="pair startbar">${btn('start', icon('scan', 18) + ' 플로팅 시작', 'primary')}${btn('photo', icon('photo', 18) + ' 캡처 불러오기', 'outline')}</div>` : manualRow()}
  ${!live ? IconPanel.launch('선출 화면 불러오기 · 상대 6마리 인식') : ''}
  ${S.example && !live ? `<div class="example">${btn('party', '예시 파티 사용 중 · 내 파티 등록하기 ' + icon('arrow', 15), 'plain')}</div>` : ''}
  ${live ? btn('scan', '인식 결과 · 이름 학습', 'wide soft') + btn('lineup', '선출 변경', 'wide soft') : ''}
  </div>${ForecastPanel.summary(problem ? null : r.forecast)}</div>
- <div>${hero}<div class="fc-follow">${recent()}${more}</div></div></div>`;
+ <div>${limitBanner()}${hero}<div class="fc-follow">${recent()}${more}</div></div></div>`;
 }
 function compact() {
+  if (ReplayPanel.phase())
+    return `<div class="compact"><div class="row"><b>대전 종료</b>${badge(MatchBook.labels[S.tracker.book.result], 'violet')}</div>${btn('bookCurrent', '복기 보기', 'primary wide')}<div class="pair">${btn('reset', '새 대전', 'soft')}${btn('iconScan', '화면 인식', 'sub')}</div></div>`;
   if (!mine()?.selected || team().length !== 3) {
     return `<div class="compact pv-standby">
     <div class="row"><b>내 파티 · ${S.team.length}마리</b>${badge('선출 전', 'violet')}</div>
@@ -340,9 +388,9 @@ function compact() {
     </div>`;
   }
   const a = rank().actions[0],
-    problem = waiting && !held;
+    problem = waiting && !held && !result.forcedReplacement;
   return `<div class="compact"><div class="row smallNames">${btn('state', h(pn(mine()?.species)) + ' ' + TrackPanel.health(mine()), 'plain', 'own')}${TrackPanel.mini()}${btn('state', problem ? '상대 확인' : h(pn(S.foe.species) || '상대') + ' ' + TrackPanel.health(S.foe), 'plain', 'foe')}</div>
- <button data-a="unfold" class="recommend"><b>${problem ? '화면 확인 중' : h(a?.title || '대전 정보 확인')}</b><small>${h(problem ? notice : a?.reason || result.threat)}</small></button>
+ <button data-a="unfold" class="recommend"><b>${problem ? '화면 확인 중' : h(a?.title || (result.forcedReplacement ? '출전 후보 없음' : '대전 정보 확인'))}</b><small>${h(problem ? notice : (mine()?.choiceMove && Coach.itemActive(mine(), S.field) ? mn(mine().choiceMove) + ' 고정 · ' : '') + (a?.reason || result.threat))}</small></button>
  <div class="triple">${btn('hold', held ? '인식 재개' : '일시 정지', 'soft')}${btn('iconScan', '화면 인식', 'sub pv-trigger')}${btn('unfold', '상세 · 수정', 'sub')}</div>
  <div class="foot">${!problem && a ? btn('log', '기록', 'plain pv-log', 0) : ''}${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : notice)}</div></div>`;
 }
@@ -370,6 +418,7 @@ function party() {
 function journal() {
   const count = S.model?.count || 0;
   return `<div class="row head"><h1>학습 기록</h1>${btn('wipe', '행동·이름 초기화', 'plain')}</div>
+ ${ReplayPanel.launch()}
  ${PolicyPanel.statePanel()}
  ${DevicePanel.sectionHTML()}
  ${PolicyPanel.sectionHTML()}
@@ -387,8 +436,8 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.8.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
- <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 사용자가 직접 저장하는 모델과 평가 데이터 외에는 파티와 학습 기록이 앱에만 남습니다.</small>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.9.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
+ <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 파티와 대전 기록은 기기에 저장됩니다. 모델·평가 데이터와 복기 파일은 직접 내보낼 수 있습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
 }
@@ -470,13 +519,17 @@ function analyze() {
   save();
 }
 async function loadFrame(url, auto) {
-  if (auto && (busy || held || modal || page !== 0 || !mine()?.selected || team().length !== 3)) return;
+  if (
+    auto &&
+    (ReplayPanel.phase() || busy || held || modal || page !== 0 || !mine()?.selected || team().length !== 3)
+  )
+    return;
   busy = true;
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    if (auto && (held || modal || page !== 0 || remoteState)) return;
+    if (auto && (ReplayPanel.phase() || held || modal || page !== 0 || remoteState)) return;
     const before = auto ? JSON.stringify([S.foe, S.active, mine(), waiting, notice, S.source]) : null;
     const c = document.createElement('canvas');
     const k = Math.min(1, 1440 / Math.max(img.naturalWidth, img.naturalHeight));
@@ -646,7 +699,7 @@ let expanded = false;
 function sync() {
   if (!live) return;
   native?.expand(expanded || page !== 0 || !!modal);
-  native?.pause(held || page !== 0 || !!modal);
+  native?.pause(ReplayPanel.phase() || held || page !== 0 || !!modal);
 }
 function render() {
   let root = el('app');
@@ -703,6 +756,7 @@ window.appBack = () => {
     b();
     return true;
   }
+  if (ReplayPanel.back()) return true;
   if (ForecastPanel.back()) return true;
   if (SheetPanel.back()) return true;
   if (TrioPanel.back()) return true;
@@ -864,6 +918,10 @@ function saveEdit() {
   if (p.item && pairs.some((x) => x.item === p.item)) return tip('이미 사용 중인 도구입니다.');
   p.moves = p.moves.filter(Boolean);
   if (!p.moves.includes(p.lockedMove)) p.lockedMove = '';
+  if (!p.moves.includes(p.choiceMove) || p.item !== S.team[i]?.item) {
+    delete p.choiceMove;
+    delete p.choiceHint;
+  }
   if (!p.moves.length) return tip('기술을 하나 이상 선택하세요.');
   if (i >= 0 && p.species === S.team[i].species) {
     const prior = S.team[i];
@@ -895,8 +953,11 @@ function pickItem() {
     d.items.map((x) => x.name),
     p.item,
     (n) => {
+      const prev = p.item;
       p.item = n;
       delete p.itemState;
+      if (!prev) Coach.observeItem(p, 'revealed');
+      else if (n !== prev) Coach.observeItem(p, 'acquired');
       delete p.baseItem;
       back();
     },
@@ -982,9 +1043,10 @@ function stateSheet() {
      ? `<div class="pair">${label('특성', select('ability', { '': '통계로 추정', ...currentOptions(sp(p.species).abilities, 'abilities') }, p.ability || ''))}${editButton('pickItem', '지닌 도구', p.item === 'none' ? '도구 없음' : ko('items', p.item) || '통계로 추정')}</div>
  ${btn('noItem', '도구 없음으로 설정', 'plain')}<p class="tip">직접 선택한 기술만 상대 후보로 봅니다. 모두 비우면 자동으로 추정합니다.</p>${moveButtons(p)}`
      : `<div class="pair checks">${toggle('trapped', '교체 불가', p.trapped)}${toggle('taunted', '도발 상태', p.taunted)}${toggle('firstTurn', '첫 턴', p.firstTurn)}</div>
- ${label('고정된 기술', select('lockedMove', { '': '고정 안 함', ...currentOptions(skills, 'moves') }, p.lockedMove || ''))}`
+ ${label('별도 기술 고정 · 앵콜 등', select('lockedMove', { '': '고정 안 함', ...currentOptions(skills, 'moves') }, p.lockedMove || ''))}`
  }
  ${label('도구 상태 · ' + h(p.item === 'none' ? '없음' : ko('items', p.item) || '미확인'), select('itemState', { '': '기본 상태', used: '사용·소모됨', removed: '제거됨' }, p.itemState || ''))}
+ ${['Choice Band', 'Choice Scarf', 'Choice Specs'].includes(p.item) ? label('구애 고정 기술', select('choiceMove', { '': '아직 사용하지 않음', ...currentOptions(foe ? sp(p.species).moves.filter((n) => db.moves.has(n)) : skills, 'moves') }, p.choiceMove || '')) : ''}
  ${toggle('suppressed', '특성 효과 억제', p.abilityState === 'suppressed')}
  ${foe ? `<div class="pair checks">${toggle('trapped', '교체 불가', p.trapped)}${toggle('taunted', '도발 상태', p.taunted)}</div>` : ''}
  <details><summary>능력치 랭크 조정</summary><div class="stats ranks">${Object.entries(BattleState.stats)
@@ -1012,7 +1074,16 @@ function stateSheet() {
   };
   el('bar').oninput = (e) => setHp(e.target.value);
   el('suppressed').onchange = (e) => (p.abilityState = e.target.checked ? 'suppressed' : '');
-  for (const id of ['status', 'itemState', 'ability', 'trapped', 'taunted', 'firstTurn', 'lockedMove']) {
+  for (const id of [
+    'status',
+    'itemState',
+    'ability',
+    'trapped',
+    'taunted',
+    'firstTurn',
+    'lockedMove',
+    'choiceMove',
+  ]) {
     const input = el(id);
     if (input) input.onchange = () => (p[id] = input.type === 'checkbox' ? input.checked : input.value);
   }
@@ -1031,7 +1102,10 @@ function setState() {
   if (p.itemState === 'used' && p.item === 'White Herb' && old?.itemState !== 'used') {
     for (const k of Object.keys(p.boosts || {})) if (p.boosts[k] < 0) p.boosts[k] = 0;
   }
-  if (p.itemState) p.lockedMove = '';
+  if (p.itemState) Coach.observeItem(p, p.itemState);
+  if (p.lockedMove) p.separateLock = true;
+  else delete p.separateLock;
+  if (!p.choiceMove) delete p.choiceMove;
   delete p.itemConsumed;
   BattleState.hp(p, p.hpPercent, true);
   if (foe) {
@@ -1049,6 +1123,8 @@ function setState() {
   if (old?.status !== p.status) changed.push(cond[p.status || '']);
   if (old?.itemState !== p.itemState)
     changed.push({ removed: '도구 제거', used: '도구 소모' }[p.itemState] || '도구 복원');
+  if (old?.choiceMove !== p.choiceMove)
+    changed.push(p.choiceMove ? mn(p.choiceMove) + ' 구애 고정' : '구애 고정 해제');
   if (old?.abilityState !== p.abilityState) changed.push(p.abilityState ? '특성 억제' : '특성 복원');
   BattleState.note(
     S,
@@ -1149,27 +1225,48 @@ function clearSelections(p) {
   BattleState.exit(p);
 }
 function logAction(i) {
-  const action = result.actions[i];
-  if (!action || (live && waiting && !held)) return;
+  const r = rank(),
+    action = r.actions[+i];
+  if (!action || ReplayPanel.phase() || (live && waiting && !held && !r.forcedReplacement)) return;
+  const before = MatchBook.point(),
+    a = mine(),
+    b = TrackPanel.activeFoe();
   const match =
-    pn(mine().species) +
+    pn(a.species) +
     ' ' +
-    pct(mine().hpPercent) +
+    TrackPanel.health(a) +
     ' vs ' +
-    pn(S.foe.species) +
+    (pn(b?.species) || '상대 미확인') +
     ' ' +
-    pct(S.foe.hpPercent);
-  S.history.unshift({
-    action: copy(action),
-    match,
-    date: new Date().toLocaleDateString('ko-KR'),
-    good: null,
-  });
-  S.history = S.history.slice(0, 50);
-  if (mine()) mine().firstTurn = false;
-  save();
+    TrackPanel.health(b);
+  if (action.kind === 'switch') {
+    const next = S.team[action.index];
+    if (!next?.selected || BattleState.dead(next) || next.species !== action.name || !activate(action.index))
+      return tip('출전 가능한 후보를 다시 확인하세요.');
+  } else {
+    if (!Coach.canUseMove(a, action.name, S.field)) return tip('현재 사용할 수 없는 기술입니다.');
+    if (!BattleState.apply(S, { kind: 'move', species: a.species, side: 'own', value: action.name }, '직접'))
+      return tip('이미 기록한 기술입니다. 같은 기술을 다시 썼다면 턴을 먼저 확인하세요.');
+    a.firstTurn = false;
+  }
+  if (action.features) {
+    S.history.unshift({
+      action: copy(action),
+      match,
+      date: new Date().toLocaleDateString('ko-KR'),
+      good: null,
+    });
+    S.history = S.history.slice(0, 50);
+  }
+  save({ before });
   render();
-  tip('행동을 기록했습니다. 결과를 보고 평가하세요.');
+  tip(
+    action.kind === 'switch'
+      ? '출전을 기록했습니다.'
+      : a.choiceMove && Coach.itemActive(a, S.field)
+        ? mn(a.choiceMove) + ' 고정 · 교체하면 해제됩니다.'
+        : '사용한 기술을 기록했습니다.',
+  );
 }
 function gradeAction(i, good) {
   const a = S.history[i];
@@ -1220,6 +1317,7 @@ function lineup() {
   );
 }
 const actions = {
+  ...ReplayPanel.commands,
   ...TrackPanel.commands,
   ...ForecastPanel.commands,
   ...TrioPanel.commands,
@@ -1278,6 +1376,7 @@ const actions = {
   noItem: () => {
     if (sp(editing.p.species)?.requiredItem) return tip('전용 도구가 필요합니다.');
     editing.p.item = 'none';
+    Coach.observeItem(editing.p, 'removed');
     stateSheet();
   },
   field: fieldSheet,
@@ -1293,7 +1392,7 @@ const actions = {
   reset: () =>
     ask(
       '새 대전',
-      '선출과 학습 기록을 유지하고 HP, 상태, 필드와 상대 정보를 초기화합니다.',
+      '현재 대전의 기록은 복기에 보관합니다. HP, 상태, 필드와 상대 정보를 초기화하고 선출은 유지합니다.',
       'resetYes',
       '새 대전',
     ),
@@ -1404,6 +1503,11 @@ document.addEventListener('click', (e) => {
     remoteState &&
     modal &&
     [
+      'bookFinish',
+      'bookResume',
+      'bookEdited',
+      'bookDeleted',
+      'usedMove',
       'saveState',
       'applyField',
       'trackAccept',

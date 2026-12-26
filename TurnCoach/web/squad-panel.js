@@ -395,6 +395,7 @@ window.SquadPanel = (() => {
     } catch {
       return tip('저장하지 못했습니다. 기존 파티를 유지합니다.');
     }
+    if (imported) MatchBook.retire(saved(id)?.tracker?.book?.id);
     S = next;
     BattleState.init(S);
     TrackPanel.reset();

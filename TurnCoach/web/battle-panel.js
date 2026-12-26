@@ -92,13 +92,15 @@ window.TrackPanel = (() => {
       source: S.source,
     });
   const signature = () => JSON.stringify(snapshot());
-  function record(fn) {
+  function record(fn, options = {}) {
     const before = snapshot();
     fn();
     if (!S.foe.species && S.tracker?.lastFoe) previousFoe = S.tracker.lastFoe;
-    if (JSON.stringify(before) === signature()) return false;
-    undo = { before, after: signature() };
-    save();
+    if (!options.finish && JSON.stringify(before) === signature()) return false;
+    save(options);
+    if (S.tracker.book && !before.tracker.book)
+      before.tracker.book = { id: S.tracker.book.id, started: S.tracker.book.started };
+    undo = options.finish ? null : { before, after: signature() };
     render();
     return true;
   }
@@ -130,7 +132,9 @@ window.TrackPanel = (() => {
       const off = S.field.isMagicRoom || (p.ability === 'Klutz' && p.abilityState !== 'suppressed');
       if (!short || off) parts.push(ko('items', p.item) + (off ? ' 효과 정지' : ''));
     }
-    if (p.lockedMove) parts.push(mn(p.lockedMove) + ' 고정');
+    const lock = Coach.lockedMove(p, S.field);
+    if (lock) parts.push(mn(lock) + ' 고정');
+    if (p.choiceMove && lock !== p.choiceMove) parts.push(mn(p.choiceMove) + ' 고정 일시 중단');
     return parts.join(' · ');
   }
   const health = (p) => (B.dead(p) ? '기절' : pct(p?.hpPercent));
@@ -178,6 +182,8 @@ window.TrackPanel = (() => {
       '대전 추적 · ' + t.turn + '턴',
       `<div class="tc-body">${preview}
    <div class="pair">${btn('nextTurn', '다음 턴', 'primary')}${btn('field', '필드 수정', 'sub')}</div>
+   ${!ReplayPanel.phase() && mine()?.selected && !B.dead(mine()) ? btn('pickUsedMove', '사용 기술 기록 · ' + h(pn(mine().species)), 'soft wide') : ''}
+   ${ReplayPanel.buttons()}
    <div class="row">${btn('trackInput', '메시지 입력', 'plain')}${btn('trackRead', '현재 화면 읽기', 'plain')}</div>
    ${undo && undo.after === signature() ? btn('trackUndo', '직전 메시지·턴 변경 취소', 'soft wide') : ''}
    <div class="tc-field">${h(
@@ -212,22 +218,28 @@ window.TrackPanel = (() => {
     sheet(
       'trackInput',
       '대전 메시지',
-      `<p class="desc">포켓몬 이름과 변화 내용을 적어 주세요. 여러 문장은 줄바꿈으로 구분합니다.</p><textarea id="battleText" rows="5" maxlength="1500" placeholder="${h(pn(mine()?.species) || '한카리아스')}의 공격이 크게 올라갔다!&#10;비가 내리기 시작했다!"></textarea><div class="pair">${btn('track', '돌아가기', 'soft')}${btn('trackPreview', '내용 확인', 'primary')}</div>`,
+      `<p class="desc">사용한 기술은 ‘한카리아스의 지진!’처럼 느낌표를 넣어 적으세요. 여러 문장은 줄바꿈으로 구분합니다.</p><textarea id="battleText" rows="5" maxlength="1500" placeholder="${h(pn(mine()?.species) || '한카리아스')}의 공격이 크게 올라갔다!&#10;비가 내리기 시작했다!"></textarea><div class="pair">${btn('track', '돌아가기', 'soft')}${btn('trackPreview', '내용 확인', 'primary')}</div>`,
     );
   }
   function match() {
     return JSON.stringify([S.spSlot, S.active, mine()?.species, activeFoe()?.species, B.info(S).turn]);
   }
   function accept(events, via) {
+    if (ReplayPanel.phase()) return tip('이미 종료된 대전입니다.');
     const applied = [];
+    const end = events.find((e) => e.kind === 'end');
+    const options = {};
+    if (end) options.finish = { result: end.value, via: via === '화면' ? '종료 문구' : '결과 확인' };
+    if (events.some((e) => e.kind === 'move')) options.before = MatchBook.point();
     const changed = record(() => {
-      for (const e of events) if (B.apply(S, e, via)) applied.push(e);
+      for (const e of events) if (e.kind === 'end' || B.apply(S, e, via)) applied.push(e);
       if (applied.some((e) => e.side === 'foe') && S.source === '예시') S.source = '메시지';
-    });
+    }, options);
     if (changed) tip(applied.map(B.describe).join(' · '));
     else tip('이미 반영했거나 현재 대면에 해당하지 않습니다.');
   }
   function process(text, score, manual) {
+    if (ReplayPanel.phase()) return;
     for (const [k, time] of recent) if (Date.now() - time > 7500) recent.delete(k);
     const now = Date.now(),
       events = EventText.parse(text, ctx()).filter((e) => {
@@ -256,6 +268,8 @@ window.TrackPanel = (() => {
       score < 85 ||
       events.some(
         (e) =>
+          (e.kind === 'end' &&
+            (score < 92 || e.value === 'unknown' || (!S.tracker.book && S.source === '예시'))) ||
           (e.kind === 'turn' && e.value !== B.info(S).turn + 1) ||
           (e.kind === 'item' && e.side === 'own' && e.item !== mine()?.item) ||
           (e.kind === 'faint' && score < 92),
@@ -312,7 +326,23 @@ window.TrackPanel = (() => {
     });
     show();
   }
+  function pickUsedMove() {
+    const p = mine();
+    if (!p?.selected || B.dead(p) || ReplayPanel.phase()) return;
+    sheet(
+      'usedMove',
+      '사용 기술 기록',
+      `<div class="tc-body">
+      <b>${h(pn(p.species))} · ${B.info(S).turn}턴</b>
+      <small>${h(Coach.restrictions(p, S.field).join(' · ') || '실제로 사용한 기술을 선택하세요.')}</small>
+      ${p.moves.map((m, i) => (!m ? '' : Coach.canUseMove(p, m, S.field) ? btn('usedMove', h(mn(m)), 'sub wide', i) : `<button class="soft wide" disabled>${h(mn(m))} · 사용 불가</button>`)).join('')}
+      ${btn('state', '출전 상태와 고정 기술 수정', 'plain', 'own')}
+      ${btn('track', '돌아가기', 'soft wide')}
+    </div>`,
+    );
+  }
   function nextTurn() {
+    if (ReplayPanel.phase()) return tip('이미 종료된 대전입니다. 새 대전을 시작하세요.');
     const opened = modal === 'track';
     record(() => B.advance(S, B.info(S).turn + 1, '직접'));
     pending = null;
@@ -322,12 +352,23 @@ window.TrackPanel = (() => {
     card,
     mini,
     health,
+    details,
     reset,
     frame,
     process,
     activeFoe,
     commands: {
       track: show,
+      pickUsedMove,
+      usedMove: (i) => {
+        const p = mine(),
+          name = p?.moves[+i];
+        if (modal !== 'usedMove' || !name || !Coach.canUseMove(p, name, S.field) || ReplayPanel.phase())
+          return;
+        accept([{ kind: 'move', side: 'own', species: p.species, value: name }], '직접');
+        pending = null;
+        show();
+      },
       trackInput: input,
       trackRead: read,
       nextTurn,
@@ -355,7 +396,7 @@ window.TrackPanel = (() => {
         previousFoe = S.tracker?.lastFoe || null;
         undo = null;
         pending = null;
-        save();
+        save({ undo: true });
         render();
         show();
       },

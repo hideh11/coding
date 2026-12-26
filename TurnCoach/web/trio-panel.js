@@ -119,7 +119,7 @@ window.TrioPanel = (() => {
       '새 대전을 시작할까요?',
       `<div class="trio-confirm">
       <strong>선봉 ${member(p[0])} · 후속 ${member(p[1])}, ${member(p[2])}</strong>
-      <p>입력한 상대 6마리와 예측 설정을 저장합니다. 현재 대전의 HP, 상태, 필드와 출전 기록이 초기화됩니다. 파티 세팅과 학습 기록은 유지됩니다.</p>
+      <p>입력한 상대 6마리와 예측 설정을 저장합니다. 현재 경기 기록을 복기에 보관하고 HP, 상태와 필드를 초기화합니다. 파티 세팅과 학습 기록은 유지됩니다.</p>
       <div class="pair">${btn('back', '취소', 'soft')}${btn('trioConfirm', '새 대전 시작', 'primary')}</div></div>`,
     );
   }
@@ -156,6 +156,7 @@ window.TrioPanel = (() => {
     } catch {
       return tip('저장하지 못했습니다. 현재 대전을 유지합니다.');
     }
+    MatchBook.retire(S.tracker?.book?.id);
     S = next;
     TrackPanel.reset();
     if (ctx.icons) IconPanel.reset();

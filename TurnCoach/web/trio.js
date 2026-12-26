@@ -135,6 +135,9 @@
   // Other teammates are deliberately hidden from the turn policy.
   function evaluate(p, foe, field) {
     const result = g.Coach.rank({
+      // Keep published lineup scores comparable to the pre-battle evaluation.
+      // In-battle item costs and automatic locks are evaluated after selection.
+      previewOnly: true,
       team: [consumeSeed(p, field)],
       active: 0,
       unseenReserve: true,

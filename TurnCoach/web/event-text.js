@@ -1,6 +1,6 @@
-/* Parse observed Korean event messages in singles. Deliberately no inference
- * from the name of a move, a passive tooltip, or a recommended action.
- * Message grammar checked against the Korean Champions btl_set / field text
+/* Parse observed Korean event messages in singles. A move announcement
+ * records its use, not its success or any implied side effects.
+ * Grammar checked against Korean Champions btl_attack_syn, btl_std and btl_set
  * in abcboy101/poke-corpus, revision 454bdc303e0b10f24035c36fe6b489b53b1f8513.
  * Deduplication across different frames belongs to the battle timeline. */
 (function (env) {
@@ -10,6 +10,7 @@
   const clean = (s) => s.normalize('NFKC').replace(/[\s\u200b-\u200f\ufeff"“”‘’'…·・]/g, '');
   const dict = (list) => new Map(list.filter((t) => t.ko).map((t) => [clean(t.ko), t.name]));
   const items = dict(catalog.items),
+    moves = dict(catalog.moves),
     abilities = dict(catalog.abilities);
   const itemNames = [...items.keys()].sort((a, b) => b.length - a.length);
   const stats = {
@@ -146,8 +147,61 @@
     const value = /^올/.test(m[3]) ? n : -n;
     return keys.map((key) => ({ kind: 'boost', key, value }));
   };
-  function changes(message, roster) {
+  // Match only the actual actor. A name from the six-member preview is not
+  // sufficient evidence for updating a current Choice lock.
+  function selectable(who, move) {
+    const p = who.active;
+    if (!move || !p || p.fainted || p.hpPercent === 0 || p.currentHP === 0 || p.status === 'fnt')
+      return false;
+    if (who.side === 'own') {
+      if (p.selected === false) return false;
+      const ownMoves = Array.isArray(p.moves) ? p.moves.filter(Boolean) : [];
+      if (ownMoves.length) return ownMoves.includes(move);
+    }
+    return species.get(who.species)?.moves?.includes(move);
+  }
+  function lockMessage(s, roster, ctx) {
+    // A blocked selection is evidence of an existing lock. It is NOT
+    // another use of the locked move, nor a use of the rejected move.
+    const m = s.match(/^(구애머리띠|구애안경|구애스카프)의효과로(.{1,24})밖에쓸수없다$/u);
+    if (!m) return [];
+    const who = roster.find((row) => row.side === 'own' && row.active);
+    const p = who?.active,
+      item = items.get(m[1]),
+      value = moves.get(m[2]);
+    if (
+      !p ||
+      !item ||
+      p.item !== item ||
+      p.itemState ||
+      p.itemConsumed ||
+      p.itemLost ||
+      ctx.field?.isMagicRoom ||
+      (p.ability === 'Klutz' && p.abilityState !== 'suppressed') ||
+      !selectable(who, value)
+    )
+      return [];
+    return [{ kind: 'lock', side: 'own', species: who.species, item, value }];
+  }
+  function outcome(s) {
+    // The second line can survive even when OCR cannot read a trainer's name.
+    const m = s.match(/^(?:[\p{L}\p{N}_ー-]{1,18}[와과]의)?승부에서(이겼다|졌다|비겼다)$/u);
+    if (m) return { 이겼다: 'win', 졌다: 'loss', 비겼다: 'draw' }[m[1]];
+    // No guarantee of an awarded win/loss for interruptions or timeouts.
+    if (
+      /^(?:승부가무효가되었습니다|항복으로대전이중지되었습니다|(?:상대의|당신의)?제한시간이되었습니다|일정시간동안(?:상대가)?조작하지않았습니다)(?:대전을종료합니다)?$/.test(
+        s,
+      )
+    )
+      return 'unknown';
+    return '';
+  }
+  const resultLabels = { win: '승리', loss: '패배', draw: '무승부', unknown: '종료 · 결과 미확인' };
+  function changes(message, roster, ctx, announced) {
     const s = clean(message);
+    const end = outcome(s);
+    if (end) return [{ kind: 'end', value: end }];
+    if (s.startsWith('구애')) return lockMessage(s, roster, ctx);
     const turn = s.match(/^(?:턴[:#]?(\d{1,2})|(\d{1,2})턴째)$/);
     if (turn && Number(turn[1] || turn[2])) return [{ kind: 'turn', value: Number(turn[1] || turn[2]) }];
     if (/^(?:모든상태가원래대로(?:되)?돌아왔다|모든포켓몬의능력변화가사라졌다)$/.test(s))
@@ -170,6 +224,7 @@
     const effect = rest.replace(/^(?:의|[은는이가])/, '');
     const boosts = possessed ? boost(effect) : [];
     if ((/^(?:쓰러졌다|기절했다)$/.test(effect) && !possessed) || hpLoss.test(rest)) emit('faint', true);
+    else if (possessed && announced && selectable(who, moves.get(effect))) emit('move', moves.get(effect));
     else if (effect === '공격이최고치까지올라갔다') emit('boost', 6, { key: 'atk', absolute: true });
     else if (effect === '도발에넘어가버렸다') emit('volatile', true, { key: 'taunted' });
     else if (effect === '도발의효과가풀렸다') emit('volatile', false, { key: 'taunted' });
@@ -294,9 +349,10 @@
     const lines = input
       .slice(0, 4096)
       .normalize('NFKC')
-      .split(/[.!。;；]+/u);
-    for (const phrase of lines) {
-      if (phrase.includes('?')) continue;
+      .split(/([.!?。;；]+)/u);
+    for (let j = 0; j < lines.length; j += 2) {
+      const phrase = lines[j];
+      if (lines[j + 1]?.includes('?')) continue;
       const parts = phrase
         .split(/[\r\n]+/)
         .map((s) => s.trim())
@@ -314,18 +370,34 @@
         for (let n = Math.min(parts.length - i, 6); n >= 1; n--) {
           const text = parts.slice(i, i + n).join(' ');
           if (text.length > 220) continue;
-          const events = changes(text, roster);
+          // Never promote a truncated prefix such as a wrapped stat label,
+          // an item tooltip, or a forbidden move to a move announcement.
+          const announced = i + n === parts.length && (lines[j + 1] || '').includes('!');
+          const events = changes(text, roster, ctx, announced);
+          if (
+            events[0]?.kind === 'end' &&
+            (n > 2 || (i > 0 && /^(?:상대|우리편|상대편|당신|내가)[은는이가]?$/.test(clean(parts[i - 1]))))
+          )
+            continue;
           if (!events.length) continue;
           for (const e of events) {
             const event = { side: '', species: '', key: '', ...e };
             const key = JSON.stringify(event);
-            if (!seen.has(key)) result.push({ ...event, text });
+            if (!seen.has(key))
+              result.push({ ...event, text: e.kind === 'end' ? resultLabels[e.value] : text });
             seen.add(key);
           }
           i += n - 1;
           break;
         }
       }
+    }
+    const outcomes = new Set(result.filter((e) => e.kind === 'end').map((e) => e.value));
+    if (outcomes.size > 1) {
+      // Prefer an explicit verdict over a preceding timeout. If two verdicts
+      // disagree, skip both rather than changing the recorded result.
+      outcomes.delete('unknown');
+      return result.filter((e) => e.kind !== 'end' || (outcomes.size === 1 && e.value !== 'unknown'));
     }
     return result;
   }

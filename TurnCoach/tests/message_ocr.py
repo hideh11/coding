@@ -56,7 +56,8 @@ def run(browser):
     js = page.evaluate
     assert js("window.HAS_MESSAGE_OCR")
     js("""() => {
-        window.ctx={team:[{species:'Garchomp'}],active:0,foe:{species:'Gengar'}};
+        window.ctx={team:[{species:'Garchomp',item:'Choice Scarf',selected:true,
+            moves:['Earthquake','Protect','Swords Dance','Dragon Claw']}],active:0,foe:{species:'Gengar'}};
         window.draw=(words,width=1200)=>{
             const c=document.createElement('canvas');
             c.width=width;
@@ -106,6 +107,35 @@ def run(browser):
     suggested = js("current")
     assert suggested["conf"] < 85 and suggested["text"] == "상대 팬텀이 쓰러졌다!"
     js("""() => {
+        window.current=reader.read(frame,true);
+        workers[1].deliver('한카리아스의\\n칼줌!',98);
+    }""")
+    assert js("current.then(o=>o.conf<85 && EventText.parse(o.text,ctx)[0].value==='Swords Dance')")
+    js("""() => {
+        window.current=reader.read(frame,true);
+        workers[1].deliver('상대 팬텀의\\n새도볼!',98);
+    }""")
+    assert js("current.then(o=>o.conf<85 && EventText.parse(o.text,ctx)[0].value==='Shadow Ball')")
+    # A second pass may fix a short name, but must never silently change
+    # sides or promote a repaired spelling to automatic confirmation.
+    js("""() => {
+        window.current=reader.read(frame,true);
+        workers[1].deliver('상대 펌의\\n새도볼!',73);
+        workers[1].deliver('상대 팬텀의\\n섀도볼!',96);
+    }""")
+    assert js("current.then(o=>o.conf<85 && EventText.parse(o.text,ctx)[0].side==='foe')")
+    js("""() => {
+        window.current=reader.read(frame,true);
+        workers[1].deliver('상대 펌의\\n새도볼!',73);
+        workers[1].deliver('한카리아스의\\n지진!',99);
+    }""")
+    assert js("current.then(o=>EventText.parse(o.text,ctx).length===0)")
+    js("""() => {
+        window.current=reader.read(frame,true);
+        workers[1].deliver('연습생과의\\n승부에서 졌다!',98);
+    }""")
+    assert js("current.then(o=>!o.text.includes('연습생') && EventText.parse(o.text,ctx)[0].value==='loss')")
+    js("""() => {
         window.logFrame=draw('');
         const g=logFrame.getContext('2d');
         g.fillStyle='#322496';g.fillRect(90,40,1020,560);
@@ -139,8 +169,20 @@ def run(browser):
             ("비가 내리기 시작했다!", 960, [["weather", "", "Rain"]]),
             ("발밑에 풀이 무성해졌다!", 1200, [["terrain", "", "Grassy"]]),
             ("상대의 발밑에/독압정이 뿌려졌다!", 1200, [["side", "toxicSpikes", True]]),
+            ("한카리아스의/지진!", 1200, [["move", "", "Earthquake"]]),
+            ("한카리아스의/칼춤!", 1200, [["move", "", "Swords Dance"]]),
+            ("한카리아스의/드래곤클로!", 1200, [["move", "", "Dragon Claw"]]),
+            ("구애스카프의 효과로/지진밖에 쓸 수 없다!", 1200, [["lock", "", "Earthquake"]]),
+            ("트레이너와의/승부에서 이겼다!", 1200, [["end", "", "win"]]),
+            ("트레이너와의/승부에서 졌다!", 1200, [["end", "", "loss"]]),
+            ("트레이너와의/승부에서 비겼다!", 1200, [["end", "", "draw"]]),
+            ("항복으로 대전이 중지되었습니다.", 1200, [["end", "", "unknown"]]),
+            ("상대 팬텀의/섀도볼!", 960, [["move", "", "Shadow Ball"]]),
+            ("상대 루카리오의/인파이트!", 960, [["move", "", "Close Combat"]]),
         ]
         for index, (message, width, expected) in enumerate(messages):
+            if message.startswith("상대 루카리오"):
+                js("ctx.foe={species:'Lucario'}")
             result = js("""async ([message,width,manual])=>{
               const out=await reader.read(draw(message,width),manual);
               const events=EventText.parse(out?.text,ctx).map(e=>[e.kind,e.key,e.value]);
@@ -148,6 +190,8 @@ def run(browser):
             }""", [message, width, index != 0])
             assert result["events"] == expected, (message, result)
             assert 0 <= result["out"]["conf"] <= 100
+            if expected[0][0]=="end":
+                assert "트레이너" not in result["out"]["text"]
         for name in ("message-worker.js", "tc-ocr-core.js", "tc-ocr-ko.js"):
             assert requested.count(name) == 1, requested
         print(f"Offline Korean OCR passed for {len(messages)} synthetic frames")

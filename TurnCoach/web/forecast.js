@@ -33,6 +33,7 @@
           status: p.status || '',
           ...(p.itemState ? { itemState: p.itemState } : {}),
           ...(p.itemConsumed ? { itemConsumed: true } : {}),
+          ...(p.itemLost ? { itemLost: true } : {}),
           ...(p.item === 'none' ? { item: 'none' } : {}),
           ...(p.abilityState ? { abilityState: p.abilityState } : {}),
         });
@@ -75,14 +76,25 @@
       boosts: p.boosts || {},
       ...(p.itemState ? { itemState: p.itemState } : {}),
       ...(p.itemConsumed ? { itemConsumed: true } : {}),
+      ...(p.itemLost ? { itemLost: true } : {}),
       ...(p.abilityState ? { abilityState: p.abilityState } : {}),
       ...(p === foe
-        ? { item: p.item, ability: p.ability, moves: p.moves, trapped: p.trapped, firstTurn: p.firstTurn }
+        ? {
+            item: p.item,
+            ability: p.ability,
+            moves: p.moves,
+            trapped: p.trapped,
+            firstTurn: p.firstTurn,
+            taunted: p.taunted,
+            choiceMove: p.choiceMove,
+            lockedMove: p.lockedMove,
+            disabledMoves: p.disabledMoves,
+          }
         : {}),
       ...(p.item === 'none' ? { item: 'none' } : {}),
     });
-    const asSet = (p) => ({ ...Coach.opponent(publicly(p)).foe, selected: true });
     const field = ctx.field || {};
+    const asSet = (p) => ({ ...Coach.opponent(publicly(p), field).foe, selected: true });
     // Approximate the opponent's available choices using a public prior. No bench selection labels.
     const mirrored = Coach.rank({
       team: [asSet(foe), ...targets.map(asSet)],
@@ -193,7 +205,21 @@
       if (!field.defenderSide?.isSR && !field.defenderSide?.spikes) return false;
       return !Coach.entry(Coach.opponent(t).foe, field, field.defenderSide || {});
     });
-    return { x, z, targets, complete, blocked, invalidTargets };
+    // A confirmed Choice lock constrains the move if the opponent stays.
+    // Never turn a prior on the opponent's item into a hard restriction.
+    const fixed = Coach.lockedMove(foe, field);
+    const fixedClass =
+      !fixed || !moves.has(fixed)
+        ? ''
+        : !Coach.canUseMove(foe, fixed, field)
+          ? 'attack'
+          : pivot.has(fixed)
+            ? 'pivot'
+            : moves.get(fixed).category === 'Status'
+              ? 'status'
+              : 'attack';
+    const noStatus = !!foe.taunted || (foe.item === 'Assault Vest' && Coach.itemActive(foe, field));
+    return { x, z, targets, complete, blocked, invalidTargets, fixedClass, noStatus };
   }
   function predict(net, x) {
     let logit = net.bias;
@@ -220,8 +246,20 @@
     if (!complete) model = model.partial;
     const noReserve = complete && !scores.some(Number.isFinite);
     const p = noReserve || f.blocked ? 0 : predict(model.switch, x);
-    const pivot = noReserve ? 0 : (1 - p) * predict(model.pivot, x);
-    const status = (1 - p - pivot) * predict(model.status, x);
+    const pivot = noReserve
+      ? 0
+      : f.fixedClass
+        ? f.fixedClass === 'pivot'
+          ? 1 - p
+          : 0
+        : (1 - p) * predict(model.pivot, x);
+    const status = f.noStatus
+      ? 0
+      : f.fixedClass
+        ? f.fixedClass === 'status'
+          ? 1 - p
+          : 0
+        : (1 - p - pivot) * predict(model.status, x);
     return { p, attack: Math.max(0, 1 - p - pivot - status), pivot, status, targets, complete };
   }
   function switchTarget(t, field) {

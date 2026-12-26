@@ -1,8 +1,18 @@
-# 턴코치 랩 1.8.0
+# 턴코치 랩 1.9.0
 
 한국어 포켓몬 챔피언스 싱글배틀 연습과 복기용 Android 앱입니다. 내 파티를 등록해 두면 화면에 보이는 이름과 HP 바를 읽고, 현재 기술과 교체 후보를 비교합니다. 게임 조작은 플레이어가 직접 합니다.
 
-**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.8.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.8.0-source.zip)
+**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.9.0.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.9.0-source.zip)
+
+## 1.9.0 · 구애 도구의 기술 제한, 기절 후 교체와 대전 복기
+
+[업데이트와 사용법](docs/TurnCoach-1.9.0-KO.md) · [APK 체크섬](dist/TurnCoach-1.9.0.apk.sha256)
+
+1. **구애머리띠·구애안경·구애스카프**는 첫 사용 기술을 확인한 뒤 다른 기술을 제외합니다. 인식을 놓쳤다면 **대전 추적 → 사용 기술 기록**에서 기술을 선택합니다. 교체하거나 도구를 잃으면 고정이 풀립니다. 돌격조끼가 작동하면 변화기를 추천하지 않습니다.
+2. **다음 출전 추천**은 내 포켓몬이 기절하면 살아 있는 후속을 비교합니다. 직전 상대만 아는 경우에는 임시 순위임을 표시합니다. 실제로 선택했다면 **이 포켓몬 출전 기록**을 누르세요.
+3. **대전 복기**에서는 턴과 장면별로 당시 추천, 실제 행동, 남은 HP와 필드를 확인합니다. 확실한 종료 문구나 선출 3마리의 기절을 확인하면 결과를 저장합니다. 누락된 경기 결과는 **대전 종료**에서 직접 저장합니다. 복기 화면에서 결과·메모 수정, 텍스트 내보내기와 삭제가 가능합니다.
+
+이전 1.8.0 공개 APK에서 바로 업데이트할 수 있습니다. 도구와 기절에 따른 행동 제한은 모델을 바꾸지 않아도 적용됩니다. 262팀 기반 학습 모델은 유지했습니다.
 
 ## 1.8.0 · 대전 상태 추적과 교체 예측 재학습
 
@@ -106,14 +116,15 @@ python3 rl/train.py demo.json --check
 
 ## 시작하기
 
-1. Android 8.0 이상과 최신 Android System WebView가 필요합니다. 턴코치 랩은 `app.turncoach.lab`으로 설치됩니다. 동일한 서명으로 배포한 1.6.0에서 업데이트하면 기존 데이터를 유지합니다.
+1. Android 8.0 이상과 최신 Android System WebView가 필요합니다. 턴코치 랩은 `app.turncoach.lab`으로 설치됩니다. 동일한 서명으로 배포한 1.8.0에서 업데이트하면 기존 데이터를 유지합니다.
 2. **내 파티**에서 예시를 수정하거나 지우고 3~6마리를 등록하세요. 각 포켓몬의 실제 기술, 도구, 특성, 성격과 능력 포인트를 맞추세요. 선출은 화면 인식 후 결정할 수 있습니다.
 3. **대전 분석 → 캡처 불러오기**에서 한국어 가로 기술 선택 화면을 열어 양쪽 이름과 체력 추정값을 점검하세요. 이름이 틀리면 **수정**을 누르고 원하는 이름으로 학습할 수 있습니다.
 4. 허용된 연습에서 **플로팅 시작**을 누르고 다른 앱 위에 표시와 화면 공유를 허용하세요. 가능하면 게임 하나만 공유하세요. 내 포켓몬은 선출한 세 마리에서 찾습니다.
 5. 작은 창의 윗부분을 끌어 위치를 바꿀 수 있습니다. **상세 · 수정**으로 다른 후보와 추정 근거를 확인하세요. 수동 적용 후에는 **인식 재개**를 눌러야 합니다. **×** 또는 종료 알림을 누르면 공유가 끝납니다.
 6. 게임에서 실제 선택한 행동을 기록한 뒤 **효과적** 또는 **아쉬움**으로 평가하면 기기에서 모델을 갱신합니다.
+7. **대전 종료**에서 결과와 메모를 남깁니다. **대전 복기**에서 과거 경기의 장면을 골라 당시 추천과 실제 행동을 비교합니다.
 
-화면 이미지는 파일로 저장하거나 전송하지 않습니다. 앱에 인터넷, 접근성 서비스, 마이크 또는 게임 제어 권한이 없습니다. 파티, 학습에 사용한 축소 글자 특징, 모델과 최근 행동은 앱의 로컬 저장소에 남습니다. 사용자가 이미지를 따로 저장했다면 원래 파일은 기기에 남습니다.
+화면 이미지는 파일로 저장하거나 전송하지 않습니다. 앱에 인터넷, 접근성 서비스, 마이크 또는 게임 제어 권한이 없습니다. 파티, 학습에 사용한 축소 글자 특징, 모델과 최근 행동은 앱의 로컬 저장소에 남습니다. 경기별 복기 기록은 기기 내부의 IndexedDB에 저장합니다. 앱 데이터를 지우기 전에 필요한 경기를 내보내세요. 사용자가 이미지를 따로 저장했다면 원래 파일은 기기에 남습니다.
 
 ## 지원 범위
 
@@ -135,7 +146,6 @@ node tests/trio.cjs
 node tests/wide-pool.cjs
 python3 exploration/report.py --check
 node exploration/export.cjs --check
-node tests/trio_replay.cjs
 node tests/device-fit.cjs
 node tests/device-calibration.cjs
 node tests/check_mobile_sim.cjs
@@ -151,24 +161,30 @@ node tests/legality.cjs
 node tests/legality-worker.cjs
 node tests/event_text.cjs
 node tests/battle_state.cjs
+node tests/item-choice.cjs
+node tests/replacement.cjs --pool
 python3 -B retrain/report.py --check
 python3 tools/embed_state.py
-python3 build_android.py --output local-build/TurnCoach-1.8.0.apk
+python3 build_android.py --output local-build/TurnCoach-1.9.0.apk
 ```
 
 빌드할 때 한국어 문자 인식용 [Tesseract.js-core 6.1.1](https://www.npmjs.com/package/tesseract.js-core/v/6.1.1)과 [tessdata_fast 한국어 모델](https://github.com/tesseract-ocr/tessdata_fast)을 확인된 SHA-256으로 검증하고 APK에 포함합니다. 라이선스는 Apache 2.0이며 앱의 **학습 기록 → 라이선스 보기**에서 확인할 수 있습니다. 기기에서 네트워크 다운로드를 하지 않습니다. 개발용 web 폴더만 열면 이 두 리소스가 없으므로 OCR은 APK로 검사하세요. [한국어 이벤트 규칙](web/event-text.js)은 [공개 다국어 말뭉치](https://github.com/abcboy101/poke-corpus/tree/454bdc303e0b10f24035c36fe6b489b53b1f8513)에서 대전 메시지의 표기와 조사를 확인했습니다.
 
 ```sh
-export QA_APK=local-build/TurnCoach-1.8.0.apk
+export QA_APK=local-build/TurnCoach-1.9.0.apk
 python3 -B tests/message_ocr.py
 python3 -B tests/battle_ui.py
+python3 -B tests/replacement_ui.py
+python3 -B tests/replay_ui.py
 ```
 
-상대별 추천 화면은 `QA_APK=local-build/TurnCoach-1.8.0.apk python3 tests/trio_ui.py`로 검증합니다. 추천 파티 화면은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.8.0.apk python3 tests/squad_guides_ui.py`로 확인합니다. `web/squad-guides.js`에 있는 설명과 원본 팀의 순서를 맞춘 뒤 `node tools/party-notes.cjs`로 가이드를 다시 생성할 수 있습니다.
+과거 선출 실험과의 일치 여부는 별도로 `node tests/trio_replay.cjs`로 검사합니다. 480개 대면 중 444개가 과거 실험과 일치하고 36개는 상위 세 선출에 차이가 있어 이 검사는 실패합니다. 1.8.0과 1.9.0을 직접 대조하면 해당 480개의 상위 세 선출이 모두 같습니다.
 
-기기 학습은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.8.0.apk python3 tests/device_ui.py`로 시험합니다. 같은 환경 변수와 `python3 tests/device_trial.py`를 사용하면 시드 20261225의 확장 60경기를 재현합니다. 기존 22팀은 `QA_LEGACY=1`도 지정합니다.
+상대별 추천 화면은 `QA_APK=local-build/TurnCoach-1.9.0.apk python3 tests/trio_ui.py`로 검증합니다. 추천 파티 화면은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.9.0.apk python3 tests/squad_guides_ui.py`로 확인합니다. `web/squad-guides.js`에 있는 설명과 원본 팀의 순서를 맞춘 뒤 `node tools/party-notes.cjs`로 가이드를 다시 생성할 수 있습니다.
 
-선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`, `python3 tests/forecast_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.8.0.apk.sha256`에서 확인할 수 있습니다.
+기기 학습은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.9.0.apk python3 tests/device_ui.py`로 시험합니다. 같은 환경 변수와 `python3 tests/device_trial.py`를 사용하면 시드 20261225의 확장 60경기를 재현합니다. 기존 22팀은 `QA_LEGACY=1`도 지정합니다.
+
+선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`, `python3 tests/forecast_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.9.0.apk.sha256`에서 확인할 수 있습니다.
 
 최초 로컬 빌드는 프로젝트의 `private-signing`에 별도의 서명키를 만듭니다. 이 폴더는 비공개로 두세요. 직접 만든 키로 서명한 파일은 공개 APK와 서명이 달라 덮어쓸 수 없습니다. 서명키와 테스트에 사용한 게임 캡처는 배포본에 포함하지 않습니다.
 

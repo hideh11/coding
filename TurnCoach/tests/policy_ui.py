@@ -62,13 +62,21 @@ with tempfile.TemporaryDirectory() as work,sync_playwright() as pw:
     assert get('S.model.count===1 && S.history.length===1 && PolicyPanel.feedback().length===0')
     click('log',0)
     original_vector=get('S.history[0].action.rlFeatures')
+    # Two immediate taps for one use must not count as two training rows.
+    assert get("S.history.length===2 && S.tracker.turn===1")
+    click('log',0)
+    assert get("S.history.length===2 && S.tracker.log.filter(e=>e.action==='own').length===1")
     click('state','foe')
     page.fill('#hp','20')
     click('saveState')
     click('good')
+    # A repeated use of the same move is a new turn, even at the same HP.
+    click('nextTurn')
     click('log',0)
     click('bad')
+    click('nextTurn')
     click('log',0)
+    assert get("S.history.length===4 && S.tracker.turn===3")
     click('nav',3)
     assert get('PolicyPanel.feedback().length')==2
     click('feedbackExport')

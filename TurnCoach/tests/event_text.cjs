@@ -199,5 +199,97 @@ expect('상대 팬텀이 쓰러졌다!', [['faint', 'foe', 'Gengar-Mega', '', tr
   ...ctx,
   foe: { species: 'Gengar-Mega' },
 });
+const choice = (item = 'Choice Scarf', other = {}) => ({
+  ...ctx,
+  team: [{ ...ctx.team[0], item, moves: ['Earthquake', 'Swords Dance', 'Protect', 'Dragon Claw'], ...other }],
+});
+expect('한카리아스의\n지진!', [own('move', 'Earthquake')], choice());
+expect('한카리아스의\n칼 춤！', [own('move', 'Swords Dance')], choice());
+expect('한카리아스의 방어!', [own('move', 'Protect')], choice());
+expect('상대 팬텀의\n섀도볼!', [foe('move', 'Shadow Ball')]);
+expect('상대 팬텀의 섀도볼!', [foe('move', 'Shadow Ball')], {
+  ...ctx,
+  foe: { species: 'Gengar', moves: ['Protect'] },
+});
+expect('상대 팬텀의 섀도볼!', [['move', 'foe', 'Gengar-Mega', '', 'Shadow Ball']], {
+  ...ctx,
+  foe: { species: 'Gengar-Mega' },
+});
+expect('상대 한카리아스의 지진!', [['move', 'foe', 'Garchomp', '', 'Earthquake']], {
+  ...ctx,
+  foe: { species: 'Garchomp' },
+});
+expect('한카리아스의 지진!', [], { ...ctx, foe: { species: 'Garchomp' } });
+expect('상대 팬텀의 도깨비불!', [], { ...ctx, foe: {}, preview });
+expect('상대 팬텀의 방어!', [], { ...ctx, foe: { species: 'Gengar', fainted: true } });
+expect('한카리아스의 지진!', [], choice(undefined, { selected: false }));
+expect('한카리아스의 지진!', [], choice(undefined, { hpPercent: 0 }));
+expect(
+  '한카리아스의 지진! 상대 팬텀이 쓰러졌다!\n연습생과의\n승부에서 이겼다!',
+  [own('move', 'Earthquake'), foe('faint', true), field('end', 'win')],
+  choice(),
+);
+expect('한카리아스의 지진! 한카리아스의 지진!', [own('move', 'Earthquake')], choice());
+for (const [korean, english] of [
+  ['구애스카프', 'Choice Scarf'],
+  ['구애머리띠', 'Choice Band'],
+  ['구애안경', 'Choice Specs'],
+]) {
+  const text = korean + '의 효과로\n지진밖에 쓸 수 없다!';
+  const expected = [own('lock', 'Earthquake', '', english)];
+  expect(text, expected, choice(english));
+  expect(text, [], ctx);
+  expect(text, [], choice(english, { itemState: 'used' }));
+  expect(text, [], choice(english, { itemState: 'removed' }));
+  expect(text, [], choice(english, { ability: 'Klutz' }));
+  expect(text, expected, choice(english, { ability: 'Klutz', abilityState: 'suppressed' }));
+  expect(text, [], { ...choice(english), field: { isMagicRoom: true } });
+  expect(text, [], choice(english, { moves: ['Rock Slide'] }));
+}
+for (const text of [
+  '지진!',
+  '추천 기술 · 지진!',
+  '상대의 지진!',
+  '팬텀의 섀도볼!',
+  '한카리아스의 화염방사!',
+  '한카리아스의 지진?',
+  '한카리아스의 지진',
+  '한카리아스의 지진은 실패했다!',
+  '한카리아스의 방어\n가 더 올라가지 않는다!',
+  '한카리아스의 지진\n밖에 쓸 수 없다!',
+  '한카리아스의 지진이 봉인되었다!',
+  '한카리아스의 지진의 PP를 회복했다!',
+  '상대\n한카리아스의 지진!',
+  '구애스카프 / 지진!',
+  '구애스카프의 효과로\n지진!',
+  '구애스카프의 효과로\n지진밖에 쓸 수 없다?',
+  '구애머리띠의 효과로\n지진밖에 쓸 수 없다!',
+  '한카리아스는\n지진밖에 쓸 수 없다!',
+  '구애스카프의 효과로 변화 기술을 쓸 수 없다!',
+  '승리!',
+  '패배!',
+  '무승부!',
+  '승리 포즈!',
+  '패배로 처리됩니다만 괜찮겠습니까?',
+  '승부에서 졌다?',
+  '승부에서 이겼다고 생각했다!',
+  '대전을 종료합니다!',
+  '승부에서 이겼다! 승부에서 졌다!',
+  '한카리아스의 지진!?',
+  '승부에서 졌다!?',
+  '상대는\n승부에서 이겼다!',
+])
+  expect(text, [], choice());
+expect('승부에서 이겼다!', [field('end', 'win')]);
+expect('연습생과의\n승부에서 졌다!', [field('end', 'loss')]);
+expect('상대와의\n승부에서 비겼다!', [field('end', 'draw')]);
+expect('승부가 무효가 되었습니다.\n대전을 종료합니다.', [field('end', 'unknown')]);
+expect('항복으로 대전이 중지되었습니다.', [field('end', 'unknown')]);
+expect('상대의 제한 시간이 되었습니다!\n대전을 종료합니다!', [field('end', 'unknown')]);
+expect('당신의 제한 시간이 되었습니다!\n대전을 종료합니다!\n승부에서 졌다!', [field('end', 'loss')]);
+assert.deepEqual(
+  parse('테스트닉네임과의\n승부에서 이겼다!', ctx).map((e) => e.text),
+  ['승리'],
+);
 assert.equal(JSON.stringify(ctx), snapshot);
 console.log('Korean battle message cases passed:', checked);

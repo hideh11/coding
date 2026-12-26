@@ -268,6 +268,7 @@ window.ForecastPanel = (() => {
       return tip('설정을 저장하지 못했습니다. 이전 내용을 유지합니다.');
     }
     S = next;
+    if (bench.length || S.tracker?.book) save();
     draft = null;
     closeSheet();
     render();

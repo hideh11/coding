@@ -12,6 +12,12 @@
     next = 0,
     retry = 0;
   const names = [...new Set((env.CHAMPIONS_DATA?.species || []).map((p) => p.ko.split(' (')[0]))];
+  const moveNames = (env.CHAMPIONS_DATA?.moves || []).map((m) => m.ko).filter(Boolean);
+  const exactLabels = new Set(
+    ['moves', 'abilities', 'items'].flatMap((key) =>
+      (env.CHAMPIONS_DATA?.[key] || []).map((entry) => entry.ko),
+    ),
+  );
 
   // Suggest a spelling repair only when a single name in the entire dex
   // differs by one syllable and at most one jamo. Never use these results
@@ -31,6 +37,12 @@
     return errors === 1;
   }
   function review(text, conf, history) {
+    // The battle result is in the second line. Drop a trainer prefix before
+    // passing it to the tracker or a request for manual confirmation.
+    text = text.replace(
+      /^[^\n!?。]{1,32}?[와과]\s*의\s*(?=승\s*부\s*에\s*서\s*(?:이겼다|졌다|비겼다))/gm,
+      '',
+    );
     if (/HP\s*\d{1,3}\s*%\s*→/i.test(text)) conf = Math.min(conf, 79);
     if (history) {
       // The scrollback can show a past turn. Its HP row has no side prefix.
@@ -50,7 +62,30 @@
       if (candidates.length === 1) corrected = match[1] + candidates[0] + text.slice(match[0].length);
     }
     corrected = corrected.replace(/(기합의(?:머리)?띠로\s*)버렸다/g, '$1버텼다');
+    // Let the player confirm a single uniquely recoverable syllable. Do not
+    // turn a recommendation, a tooltip, or an item restriction into a move.
+    const call = corrected.match(/^((?:상대\s*)?[가-힣]{2,10}의\s+)([가-힣]{2,12})\s*[!！]$/);
+    if (call && !exactLabels.has(call[2])) {
+      const candidates = moveNames.filter((move) => closeName(move, call[2]));
+      if (candidates.length === 1) corrected = call[1] + candidates[0] + '!';
+    }
     return { text: corrected, conf: Math.max(0, Math.min(corrected === text ? 100 : 79, conf)) };
+  }
+
+  // Short labels are sensitive to resampling. Only retry a two-line move
+  // announcement that is missing a known actor or move. Never infer an
+  // attack from the recovery pass without asking for review.
+  function completeCall(text) {
+    const m = text.match(/^(?:상대\s*)?([가-힣]{2,10})의\s+([가-힣]{2,12})\s*[!！]$/);
+    return !!m && names.includes(m[1]) && moveNames.includes(m[2]);
+  }
+
+  function retryCall(out) {
+    if (out.conf >= 85 || completeCall(out.text)) return false;
+    const call = out.text.match(
+      /^(?:상대[ \t]*[가-힣]{1,10}|[가-힣]{2,10}의)\s*\n([가-힣]{1,12})[!！](?:\s*\d{1,2})?$/,
+    );
+    return !!call && (!exactLabels.has(call[1]) || moveNames.includes(call[1]));
   }
 
   function historyStrip(canvas, manual) {
@@ -97,7 +132,7 @@
     return { width, height, pixels, history: true };
   }
 
-  function strip(canvas, manual) {
+  function strip(canvas, manual, scale = 1000) {
     const w = canvas?.width,
       h = canvas?.height;
     if (!(w >= 240 && h >= 28)) return null;
@@ -113,7 +148,7 @@
     const y = cropped ? 0 : (h - gameHeight) / 2 + gameHeight * 0.715;
     const sw = cropped ? w : w * 0.716,
       sh = cropped ? h : gameHeight * 0.132;
-    const width = cropped ? Math.min(1580, w) : Math.min(1580, Math.round((sw * 1000) / gameHeight));
+    const width = cropped ? Math.min(1580, w) : Math.min(1580, Math.round((sw * scale) / gameHeight));
     const height = Math.round((width * sh) / sw);
     if (height < 25 || height > 500) return null;
     const tmp = env.document.createElement('canvas');
@@ -202,7 +237,29 @@
         return;
       }
       const text = data.text.trim();
-      resolve(text ? review(text, data.conf, pending.history) : null);
+      const out = text ? review(text, data.conf, pending.history) : null;
+      if (pending.first) {
+        const second =
+          out &&
+          completeCall(out.text) &&
+          out.text.startsWith('상대') === pending.first.text.startsWith('상대');
+        resolve(second ? { ...out, conf: Math.min(79, out.conf) } : pending.first);
+        return;
+      }
+      if (out && pending.alternate && retryCall(out)) {
+        try {
+          const sample = pending.alternate();
+          if (sample && !sample.history) {
+            pending.first = out;
+            pending.alternate = null;
+            instance.postMessage(sample);
+            return;
+          }
+        } catch {
+          /* Return the original text if the second pass is not available. */
+        }
+      }
+      resolve(out);
     };
     return instance;
   }
@@ -221,7 +278,9 @@
       if (!worker) worker = createWorker();
       previous = sample;
       return new Promise((finish) => {
-        pending = { finish, history: sample.history, timeout: env.setTimeout(failed, TIMEOUT) };
+        const alternate =
+          sample.history || canvas.width / canvas.height >= 3.5 ? null : () => strip(canvas, manual, 675);
+        pending = { finish, history: sample.history, alternate, timeout: env.setTimeout(failed, TIMEOUT) };
         // Structured clone leaves the small comparison strip in this worker's caller.
         try {
           worker.postMessage(sample);

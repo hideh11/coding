@@ -49,20 +49,21 @@ final class PolicyFiles {
 
   void save(String kind, String data) {
     if (closed || busy || data == null) return;
+    boolean replay = "replay".equals(kind);
     boolean forecast = "forecast".equals(kind);
     boolean weights = "policy".equals(kind) || forecast;
-    if (!weights && !"feedback".equals(kind)) return;
+    if (!weights && !replay && !"feedback".equals(kind)) return;
     byte[] bytes = data.getBytes(StandardCharsets.UTF_8);
-    if (bytes.length == 0 || bytes.length > MAX) {
+    if (bytes.length == 0 || bytes.length > (replay ? 8 * MAX : MAX)) {
       message("저장할 파일의 크기를 확인하세요.");
       return;
     }
     outgoing = bytes;
     request(
         new Intent(Intent.ACTION_CREATE_DOCUMENT)
-            .setType(weights ? "application/json" : "application/x-ndjson")
+            .setType(replay ? "text/plain" : weights ? "application/json" : "application/x-ndjson")
             .putExtra(
-                Intent.EXTRA_TITLE, forecast ? "TurnCoach-forecast.json" : weights ? "TurnCoach-policy.json" : "TurnCoach-feedback.jsonl"),
+                Intent.EXTRA_TITLE, replay ? "TurnCoach-review.txt" : forecast ? "TurnCoach-forecast.json" : weights ? "TurnCoach-policy.json" : "TurnCoach-feedback.jsonl"),
         SAVE);
   }
 

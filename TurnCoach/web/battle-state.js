@@ -33,7 +33,10 @@ window.BattleState = (() => {
     ...Object.keys(sideNames).flatMap((k) => Object.keys(sideKeys).map((x) => k + '.' + x)),
   ];
   const names = Object.fromEntries(
-    ['species', 'items', 'abilities'].map((k) => [k, new Map(CHAMPIONS_DATA[k].map((x) => [x.name, x.ko]))]),
+    ['species', 'items', 'abilities', 'moves'].map((k) => [
+      k,
+      new Map(CHAMPIONS_DATA[k].map((x) => [x.name, x.ko])),
+    ]),
   );
   const name = (k, v) => names[k].get(v) || v || '';
   const conditions = { par: '마비', brn: '화상', psn: '독', tox: '맹독', frz: '얼음', slp: '잠듦' };
@@ -53,9 +56,10 @@ window.BattleState = (() => {
   function info(s) {
     return (s.tracker ??= { turn: 1, timers: {}, log: [] });
   }
-  function note(s, text, via = '직접') {
+  function note(s, text, via = '직접', action = '') {
     const t = info(s);
-    t.log.unshift({ turn: t.turn, text, via });
+    t.seq = (t.seq || 0) + 1;
+    t.log.unshift({ turn: t.turn, text, via, seq: t.seq, ...(action ? { action } : {}) });
     t.log.length = Math.min(t.log.length, 40);
   }
   function exit(p) {
@@ -63,6 +67,10 @@ window.BattleState = (() => {
     p.boosts = {};
     p.trapped = p.taunted = p.firstTurn = false;
     p.lockedMove = '';
+    delete p.choiceMove;
+    delete p.choiceHint;
+    delete p.lastUsed;
+    delete p.separateLock;
     delete p.abilityState;
     delete p.abilityOn;
     delete p.fireBoost;
@@ -91,8 +99,14 @@ window.BattleState = (() => {
   }
   function init(s) {
     info(s);
-    for (const p of [...s.team, s.foe, ...Object.values(s.seen || {}), s.tracker.lastFoe])
+    for (const p of [...s.team, s.foe, ...Object.values(s.seen || {}), s.tracker.lastFoe]) {
       if (dead(p)) hp(p, 0);
+      // Up to v1.8 the single lock field was cleared when the item was lost.
+      else if (p?.lockedMove && !p.separateLock && !p.choiceMove && window.Coach?.choiceItem?.(p)) {
+        p.choiceMove = p.lockedMove;
+        p.lockedMove = '';
+      }
+    }
   }
   const get = (f, path) => path.split('.').reduce((v, k) => v?.[k], f);
   function put(f, path, v) {
@@ -161,6 +175,15 @@ window.BattleState = (() => {
     const v = e.value,
       label = who(e) + ' ';
     switch (e.kind) {
+      case 'move':
+        return label + name('moves', v) + ' 사용';
+      case 'lock':
+        return label + name('moves', v) + ' 구애 고정';
+      case 'end':
+        return (
+          '대전 종료 · ' +
+          ({ win: '승리', loss: '패배', draw: '무승부', unknown: '결과 미정' }[v] || '결과 미정')
+        );
       case 'turn':
         return v + '턴으로 이동';
       case 'faint':
@@ -224,6 +247,30 @@ window.BattleState = (() => {
     if (!p?.species || p.species !== e.species || dead(p)) return false;
     let extra = '';
     switch (e.kind) {
+      case 'move': {
+        if (!names.moves.has(v) || !window.Coach || !Coach.canUseMove(p, v, s.field)) return false;
+        if (e.side === 'own' && !p.moves.includes(v)) return false;
+        const dupe =
+          p.lastUsed?.name === v && p.lastUsed?.turn === t.turn && Date.now() - p.lastUsed?.at < 7500;
+        if (dupe) return false;
+        p.lastUsed = { name: v, at: Date.now(), turn: t.turn };
+        Coach.observeMove(p, v, s.field);
+        p.firstTurn = false;
+        if (p.choiceMove === v && Coach.itemActive(p, s.field)) extra = ' · 구애 고정';
+        break;
+      }
+      case 'lock':
+        if (
+          !window.Coach ||
+          !Coach.choiceItem(p) ||
+          !Coach.itemActive(p, s.field) ||
+          !p.moves.includes(v) ||
+          p.choiceMove === v
+        )
+          return false;
+        p.choiceMove = v;
+        delete p.choiceHint;
+        break;
       case 'faint':
         hp(p, 0);
         break;
@@ -242,7 +289,7 @@ window.BattleState = (() => {
         p.item = e.item;
         p.itemState = v === 'used' || v === 'removed' ? v : '';
         delete p.itemConsumed;
-        if (p.itemState) p.lockedMove = '';
+        window.Coach?.observeItem?.(p, v);
         if (e.item === 'White Herb' && v === 'used')
           for (const k of Object.keys(stats)) if (p.boosts?.[k] < 0) p.boosts[k] = 0;
         break;
@@ -266,7 +313,7 @@ window.BattleState = (() => {
       default:
         return false;
     }
-    note(s, describe(e) + extra, via);
+    note(s, describe(e) + extra, via, e.kind === 'move' ? e.side : '');
     return true;
   }
   return {
