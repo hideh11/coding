@@ -114,6 +114,10 @@ with sync_playwright() as pw:
     snap("training-review")
     assert page.locator('[id^=rpSwitch]:checked').count()==0
     assert page.locator('[id^=rpSwitch]').count()==25
+    assert page.locator('[id^=rpStay]').count()==5
+    assert page.locator('[id^=rpStay]:checked').count()==5
+    # Omit one mistaken observation, keeping the game and all five switches.
+    js('document.querySelector("[id^=rpStay]").checked=false')
     js("""()=>{for(const e of document.querySelectorAll('[id^=rpSwitch]'))e.checked=true}""")
     click('rpTrain')
     wait_for('rpPolicy')
@@ -121,6 +125,7 @@ with sync_playwright() as pw:
     text=page.inner_text('#veil')
     assert '훈련 4경기' in text and '검증 1경기' in text,text
     assert '직접 교체 20건' in text,text
+    assert '기술 사용 3건' in text,text
     assert '기절 후 교체 5건' in text,text
     assert js("!PolicyPanel.marker()")
     click('rpPolicy')
@@ -135,4 +140,62 @@ with sync_playwright() as pw:
     assert js("TURN_FORECAST.profile==='device_replay' && !!PolicyPanel.marker()")
     check_width()
     print("Opt-in direct labels, hold-out, unchanged recommendations until explicit application and reload passed")
+    # Both normal choices are made before either action resolves. The HUD may
+    # reveal the incoming foe or damage taken before it shows our move.
+    trace = js("""async ()=>{
+      resetBattle(); S.active=0; S.source='직접 입력'; S.example=false;
+      S.foe=blank('Lucario',78);
+      S.preview=['Lucario','Gengar','Garchomp','Pikachu','Primarina','Dragonite'];
+      await save();
+      const expected=[], revealed=[];
+      const vector=name=>MatchBook.point().learning.actions.find(a=>a.name===name).x;
+      const move=async (side,value)=>{
+        const before=MatchBook.point();
+        const species=(side==='own'?mine():S.foe).species;
+        if(!BattleState.apply(S,{kind:'move',side,species,value},'화면'))
+          throw Error('Move rejected: '+species+' '+value);
+        await save({before});
+      };
+      const advance=async turn=>{BattleState.advance(S,turn,'직접');await save()};
+      expected.push(vector('Dragon Claw'));
+      recall('Gengar',100);await save();
+      revealed.push(vector('Dragon Claw'));
+      await move('own','Dragon Claw');
+
+      await advance(2);
+      expected.push(vector('Dragon Claw'));
+      await move('foe','Shadow Ball');
+      BattleState.hp(mine(),33);await save();
+      revealed.push(vector('Dragon Claw'));
+      await move('own','Dragon Claw');
+
+      // A KO creates a separate decision using the post-KO board. Next turn
+      // belongs to the new lead, not the fallen member.
+      await advance(3);
+      await move('foe','Shadow Ball');
+      BattleState.hp(mine(),0);await save();
+      const before=MatchBook.point(), next=rank().actions[0];
+      expected.push(vector(next.name));
+      activate(next.index);await save({before});
+      await advance(4);
+      const attack=rank().actions.find(a=>a.kind==='move');
+      expected.push(vector(attack.name));
+      await move('own',attack.name);
+      await save({finish:{result:'win',via:'직접 종료'}});
+      const row=await MatchBook.get(S.tracker.book.id);
+      const actual=ReplayFit.collect(row).actions;
+      // A lost turn opening cannot be reconstructed from later observations.
+      const switched=row.steps.findIndex(s=>s.events.some(e=>e.action==='foeSwitch'));
+      if(switched<1)throw Error('Expected the switch to follow an initial observation');
+      for(const s of row.steps.slice(0,switched))s.learning=null;
+      row.steps[switched].learningPrior=null;
+      return {expected,revealed,actual,incomplete:ReplayFit.collect(row).actions.map(a=>a.turn)};
+    }""")
+    actual = trace['actual']
+    assert [(a['turn'],a['x'][12]) for a in actual]==[(1,0),(2,0),(3,1),(4,0)],actual
+    assert all(x!=y for x,y in zip(trace['expected'],trace['revealed'])),trace
+    mismatches=[a['turn'] for a,x in zip(actual,trace['expected']) if a['x']!=x]
+    assert not mismatches, f"Wrong decision-time features on turns {mismatches}"
+    assert trace['incomplete']==[2,3,4],trace['incomplete']
+    print("Pre-switch and pre-damage decisions, post-KO replacement, and next turn passed")
     browser.close()

@@ -188,24 +188,27 @@ window.ReplayFit = (() => {
       foeUsed = new Set();
     let prior = null,
       last = null,
-      first = null,
+      first,
       turn = -1;
     for (const s of steps) {
       if (s.turn !== turn) {
-        first = null;
+        first = undefined;
         turn = s.turn;
       }
       const events = s.events.filter((e) => e.action && e.turn === turn);
       const before = s.learningPrior || last || (old && events.length ? legacy(row, prior) : null);
-      // Forecast the foe's original choice, never the new opponent on
-      // the field or a state already changed by one player's action.
-      if (!first && events.length && before) first = before;
+      // Both sides choose before either action resolves. A missing opening
+      // frame (null) must never be filled with an observation after a switch
+      // or damage. Forced replacements are separate decisions after a KO.
+      if (first === undefined && !before?.forced && events.length) first = before ?? null;
       for (const e of events) {
         if (!before || !['화면', '직접', '확인'].includes(e.via)) continue;
         if (e.action === 'own' || e.action === 'ownSwitch') {
-          const k = turn + (before.forced ? '/forced/' + before.active : '/normal');
+          const decision = before.forced ? before : first;
+          if (!decision || decision.active !== before.active) continue;
+          const k = turn + (decision.forced ? '/forced/' + decision.active : '/normal');
           if (ownUsed.has(k)) continue;
-          const matches = before.actions.filter((a) => chosen(a, e, before, s));
+          const matches = decision.actions.filter((a) => chosen(a, e, decision, s));
           if (matches.length === 1) {
             const a = matches[0];
             ownUsed.add(k);
@@ -247,7 +250,7 @@ window.ReplayFit = (() => {
           probs: d.targets.map((t) => t.p),
           partial: d.partial,
           turn,
-          label: y ? pn(first.foe) + ' → ' + pn(s.foe) : pn(first.foe) + ' 기술 사용',
+          label: y ? pn(first.foe) + ' → ' + pn(s.foe) : e.text,
         });
       }
       const priorHP = prior?.left.find((p) => p.n === s.active)?.hp;
@@ -265,13 +268,13 @@ window.ReplayFit = (() => {
     if (!actions.length) return null;
     return { legacy: old, reward: row.result === 'win' ? 1 : -1, actions, predictions };
   }
-  function numeric(game, accepted) {
+  function numeric(game, accepted, excludedMoves = []) {
     return {
       reward: game.reward,
       legacy: game.legacy,
       actions: game.actions.map(({ x, delay }) => ({ x, delay })),
       predictions: game.predictions
-        .filter((p, i) => !p.y || accepted.includes(i))
+        .filter((p, i) => (p.y ? accepted.includes(i) : !excludedMoves.includes(i)))
         .map(({ p, y, index, probs, partial }) => ({ p, y, index, probs, partial })),
     };
   }

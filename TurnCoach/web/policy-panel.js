@@ -172,7 +172,7 @@ const PolicyPanel = (() => {
     return `<section class="card tc-model"><div class="row"><h2>도구·기절 후 교체 모델</h2>${badge(active ? '적용 중' : '262팀 · 재학습', active ? 'green' : 'violet')}</div>
       <p>기술·교체 평가 ${policy.training.samples.toLocaleString('ko-KR')}건과 상대 행동 ${forecast.samples.toLocaleString('ko-KR')}건을 학습했습니다. 구애 고정과 도구 효과, 기절 후 교체를 반영합니다.</p>
       ${events ? `<small>행동 표본 중 구애 고정 ${count(events.locked)}건 · 기절 후 교체 ${count(events.forced)}건</small>` : ''}
-      ${comparison ? `<small>별도 상대 96팀과 각 ${comparison.all.pairs}전 · 이전 ${comparison.all.old.w}승, 새 모델 ${comparison.all.fresh.w}승. 모의대전 결과입니다.</small>` : ''}
+      ${comparison ? `<small>상대 96팀을 대상으로 모델별 총 ${comparison.all.pairs}전 · 이전 ${comparison.all.old.w}승, 새 모델 ${comparison.all.fresh.w}승. 모의대전 결과입니다.</small>` : ''}
       ${active ? '<small>상대 6마리 또는 출전 3마리가 확인되면 교체 예측을 순위에 반영합니다.</small>' : btn('pairAsk', '재학습 모델 두 개 적용', 'primary wide')}
       ${backup ? btn('pairRestore', '적용 전 두 모델로 복원', 'plain wide') : ''}</section>`;
   }

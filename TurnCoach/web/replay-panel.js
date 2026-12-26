@@ -142,7 +142,8 @@ window.ReplayPanel = (() => {
       entry(
         '학습 전 확인',
         `<div class="rp-pick"><strong>${ready.length}경기 · 내 행동 ${moves}건</strong>
-        <small>선택한 ${selected.length}경기 중 ${selected.length - ready.length}경기 제외 · 확인한 선택과 직전 상태가 맞는 경우에만 반영합니다.</small></div>
+        <small>선택한 ${selected.length}경기 중 ${selected.length - ready.length}경기 제외 · 턴의 첫 행동 전 상태로 선택을 대조합니다. 기절 후 교체는 출전 직전 상태를 씁니다.</small></div>
+        ${ready.length ? '<small>내 행동이나 상대 기술을 잘못 읽었다면 해당 항목의 체크를 해제하세요. 원본 기록은 유지됩니다.</small>' : ''}
         ${hasSwitch ? '<p><b>상대가 직접 교체한 경우만 체크하세요.</b> 기절 후 출전·교체 기술·강제 교체 및 원인이 불확실한 경우는 체크하지 마세요.</p>' : ''}
         ${ready
           .map(
@@ -152,6 +153,8 @@ window.ReplayPanel = (() => {
           <small>${data.legacy ? '1.9 복원 · ' : ''}${data.actions.length}행동 · 상대 기술 확인 ${data.predictions.filter((p) => !p.y).length}건</small>
           <details><summary>학습할 행동 선택</summary>
           ${data.actions.map((a, j) => toggle('rpAction' + i + '_' + j, h(a.turn + '턴 · ' + a.label), true)).join('')}</details>
+          ${data.predictions.some((p) => !p.y) ? `<details><summary>상대 기술 사용 확인</summary>
+          ${data.predictions.map((p, j) => (!p.y ? toggle('rpStay' + i + '_' + j, h(p.turn + '턴 · ' + p.label), true) : '')).join('')}</details>` : ''}
           ${data.predictions.map((p, j) => (p.y ? toggle('rpSwitch' + i + '_' + j, h(p.turn + '턴 · ' + p.label + ' 직접 교체'), false) : '')).join('')}
           </div>`,
           )
@@ -178,9 +181,12 @@ window.ReplayPanel = (() => {
       accepted = [];
     for (const [i, { head, data }] of ready.entries()) {
       const checked = data.predictions.flatMap((p, j) => (el('rpSwitch' + i + '_' + j)?.checked ? [j] : []));
+      const excludedMoves = data.predictions.flatMap((p, j) =>
+        !p.y && !el('rpStay' + i + '_' + j)?.checked ? [j] : [],
+      );
       const actions = data.actions.filter((a, j) => el('rpAction' + i + '_' + j)?.checked);
       if (actions.length) {
-        games.push(ReplayFit.numeric({ ...data, actions }, checked));
+        games.push(ReplayFit.numeric({ ...data, actions }, checked, excludedMoves));
         accepted.push(signature(head));
       }
     }
