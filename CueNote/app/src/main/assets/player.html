@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>YouTube</title>
+<style>html,body,#yt{margin:0;border:0;width:100%;height:100%;overflow:hidden;background:#101514}body{display:grid;place-items:center;color:#fff;font:14px sans-serif}#yt{display:grid;place-items:center}</style>
+</head><body><div id="yt">YouTube 연결 중…</div>
+<script>
+'use strict';
+const host='https://appassets.androidplatform.net';
+const q=new URLSearchParams(location.hash.slice(1)), id=q.get('id');
+let player, ready=false, pending=null, start=Math.max(0,+q.get('start')||0), lastTitle='';
+const send=(type,data={})=>parent.postMessage({type,id,...data},host);
+function report(){
+  if(!ready)return;
+  let title;try{title=player.getVideoData().title;}catch(_){} 
+  if(title && title!==lastTitle){lastTitle=title;send('title',{title});}
+  send('tick',{time:player.getCurrentTime()||0,duration:player.getDuration()||0,state:player.getPlayerState()});
+}
+function go(t){
+  if(!ready){pending=t;return;}
+  player.seekTo(t,true);
+  player.playVideo();
+}
+window.addEventListener('message',e=>{
+  if(e.origin!==host||e.source!==parent||!e.data||e.data.id!==id)return;
+  const d=e.data;
+  if(d.type==='go'&&Number.isFinite(d.time)&&d.time>=0)go(d.time);
+  if(d.type==='pause'){pending=null;if(ready && player.getPlayerState()!==-1)player.pauseVideo();}
+});
+function onYouTubeIframeAPIReady(){
+  if(!/^[A-Za-z0-9_-]{11}$/.test(id))return;
+  player=new YT.Player('yt',{width:'100%',height:'100%',videoId:id,
+    playerVars:{origin:location.origin,playsinline:1,controls:1,rel:0,hl:'ko',start:Math.floor(start)},
+    events:{
+      onReady(){ready=true;send('ready');if(pending!==null){go(pending);pending=null;}report();},
+      onError:e=>send('error',{code:e.data}),
+      onAutoplayBlocked:()=>send('blocked'),
+      onStateChange:report
+    }});
+}
+setInterval(report,300);
+setTimeout(()=>{if(!ready)send('slow')},14500);
+send('loaded');
+</script>
+<script async src="https://www.youtube.com/iframe_api"></script>
+</body></html>

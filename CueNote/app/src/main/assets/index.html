@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>CueNote</title>
+<link rel="stylesheet" href="app.css">
+<script defer src="timeline.js"></script><script defer src="gemini.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="logo" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#104c43"/><path d="M11 8H25Q30 8 30 13V21Q30 26 25 26H18L12 30V26H11Q6 26 6 21V13Q6 8 11 8Z" fill="#cbfba6"/><path d="M15.5 12.5L23 17 15.5 21.5Z" fill="#104c43"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h2m4 0h12"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+<symbol id="link" viewBox="0 0 24 24"><path d="M10 14l4-4M9 8l3-3a5 5 0 117 7l-3 3M15 16l-3 3a5 5 0 11-7-7l3-3"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></symbol>
+<symbol id="wave" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-8v6"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M5 4q0-2 2-2h7l5 5v13q0 2-2 2H7q-2 0-2-2zM14 2v6h5M9 12h6M9 16h5"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4 15H3V5q0-2 2-2h10v1"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4M9 22h6"/></symbol>
+<symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><path stroke-width="4" d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 3h6M6 6l1 15h10l1-15m-8 4v7m4-7v7"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><path d="M3 6v5h5M3.5 11a9 9 0 119 10 9 9 0 01-7.7-4.5M12 7v6l4 2"/></symbol>
+<symbol id="locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="5"/><path d="M10 9l5 3-5 3Z"/></symbol>
+<symbol id="pen" viewBox="0 0 24 24"><path d="M4 16L16 4q1-1 2 0l2 2q1 1 0 2L8 20l-5 1Z M14 6l4 4"/></symbol>
+</svg>
+<main id="home">
+  <header class="top">
+    <div class="brand"><svg><use href="#logo"/></svg>CueNote</div>
+    <button data-do="settings" class="icon" aria-label="앱 설정"><svg><use href="#settings"/></svg></button>
+  </header>
+  <div class="home-grid">
+    <section class="hero">
+      <div class="eyebrow"><i></i> YOUTUBE TRANSCRIPT</div>
+      <h1>듣고 싶은 대사로<br>바로 이동하세요.</h1>
+      <div id="waveform" aria-hidden="true"></div>
+      <form id="urlForm">
+        <label class="field"><svg><use href="#link"/></svg><input id="url" inputmode="url" spellcheck="false" autocomplete="off" aria-label="YouTube 링크" placeholder="YouTube 링크 입력"><button type="button" data-do="pasteUrl">붙여넣기</button></label>
+        <p id="urlError" class="error" hidden></p>
+        <button class="primary light" type="submit">영상 열기 <svg><use href="#arrow"/></svg></button>
+      </form>
+    </section>
+    <section class="lower">
+      <div id="historyBox" hidden>
+        <div class="heading"><h2>최근 영상</h2><button data-do="manage" id="manage">편집</button></div>
+        <div id="history"></div>
+      </div>
+      <div class="heading"><h2>스크립트 만드는 법</h2></div>
+      <div class="guide">
+        <button class="choice" data-do="howAi"><span class="badge"><svg><use href="#wave"/></svg></span><span><b>링크로 자동 전사</b><small>공개 영상 · Gemini API 키 필요</small></span><svg><use href="#next"/></svg></button>
+        <button class="choice" data-do="howMic"><span class="badge"><svg><use href="#mic"/></svg></span><span><b>기기에서 받아쓰기</b><small>스피커와 마이크 · 지원 기기 한정</small></span><svg><use href="#next"/></svg></button>
+        <button class="choice" data-do="howImport"><span class="badge"><svg><use href="#file"/></svg></span><span><b>자막 가져오기</b><small>SRT, VTT 또는 시간 표시가 있는 텍스트</small></span><svg><use href="#next"/></svg></button>
+      </div>
+      <p class="foot">YouTube 앱에서 공유 → CueNote로 바로 열 수 있어요.</p>
+    </section>
+  </div>
+</main>
+<main id="viewer" hidden>
+  <header class="top">
+    <button class="icon" data-do="back" aria-label="홈으로"><svg><use href="#back"/></svg></button>
+    <b class="ellipsis" id="title">YouTube</b>
+    <button class="icon" data-do="export" id="saveButton" aria-label="대사 저장"><svg><use href="#save"/></svg></button>
+    <button class="icon" data-do="more" aria-label="추가 메뉴"><svg><use href="#more"/></svg></button>
+  </header>
+  <div class="workspace">
+    <div class="screen">
+      <div id="movie"></div>
+      <div id="videoError" hidden><span></span><button data-do="retry">재시도</button><button data-do="external">YouTube 열기</button></div>
+    </div>
+    <div class="script">
+      <div class="controls">
+        <h2>스크립트</h2><span id="amount"></span>
+        <div class="spacer"></div>
+        <button class="icon" id="findButton" data-do="search" aria-label="대사 검색"><svg><use href="#find"/></svg></button>
+        <button class="icon aa" data-do="font" aria-label="글자 크기">가<span>가</span></button>
+        <button class="icon" data-do="source" aria-label="스크립트 만들기"><svg><use href="#wave"/></svg></button>
+      </div>
+      <div id="searchBox" hidden>
+        <input type="search" id="search" placeholder="대사 검색" autocomplete="off" aria-label="검색어"><span id="matches"></span>
+        <button class="icon" data-do="closeSearch" aria-label="검색 닫기"><svg><use href="#close"/></svg></button>
+      </div>
+      <div id="progress" hidden><i></i><span role="status" id="status"></span><button data-do="stop">중지</button></div>
+      <div id="notice" role="status" hidden></div>
+      <div id="cues"></div>
+      <button id="follow" data-do="follow" hidden><svg><use href="#locate"/></svg>현재 대사</button>
+    </div>
+  </div>
+</main>
+<div id="shade" hidden>
+  <section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="heading"><h2 id="sheetTitle"></h2><button class="icon" data-do="close" aria-label="닫기"><svg><use href="#close"/></svg></button></div>
+    <div id="sheetContent"></div>
+  </section>
+</div>
+<div id="toast" role="status" hidden></div>
+</body></html>
