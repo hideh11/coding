@@ -104,11 +104,68 @@
     ['field', true, /^(?:시공을뒤틀었다|트릭룸이펼쳐졌다)$/, 'isTrickRoom'],
     ['field', false, /^(?:뒤틀린시공이원래대로(?:되)?돌아왔다|트릭룸이해제됐다)$/, 'isTrickRoom'],
   ];
+  const screens = [
+    ['isReflect', '리플렉터', '물리공격에강해졌다'],
+    ['isLightScreen', '빛의장막', '특수공격에강해졌다'],
+    ['isAuroraVeil', '오로라베일', '물리공격과특수공격에강해졌다'],
+    ['isTailwind', '순풍', '순풍이불기시작했다'],
+  ];
+  // A noisy glyph is tolerable only in a long, fixed result sentence.
+  // Never guess a team, allow a fuzzy move announcement or drop the verb.
+  function nearPhrase(s, target) {
+    if (s === target) return true;
+    if (Math.abs(s.length - target.length) > 1 || !/^[가-힣]+$/.test(s)) return false;
+    let i = 0;
+    while (s[i] === target[i]) i++;
+    if (s.length === target.length) return s.slice(i + 1) === target.slice(i + 1);
+    return s.length > target.length
+      ? s.slice(i + 1) === target.slice(i)
+      : s.slice(i) === target.slice(i + 1);
+  }
+  function sideEffect(s) {
+    if (/^(?:에게|에)순풍이불기시작했다$/.test(s)) return { key: 'isTailwind', value: true };
+    if (/^의순풍이(?:멈췄다|멈추었다|그쳤다)$/.test(s)) return { key: 'isTailwind', value: false };
+    const start = s.match(/^[은는](.+)로(.+강해졌다)$/);
+    const cast = s.match(/^(?:[은는](.+?)[을를]펼쳤다|(?:의|에)(.+?)[이가]펼쳐졌다)$/);
+    const end = s.match(/^의(.+?)[이가](?:없어졌다|사라졌다|깨졌다|해제됐다|해제되었다)$/);
+    if (!start && !cast && !end) return null;
+    for (const [key, label, result] of screens) {
+      if (key === 'isTailwind') continue;
+      if (start) {
+        const name = start[1].replace(/으$/, '');
+        if (
+          (name === label && nearPhrase(start[2], result)) ||
+          (start[2] === result && nearPhrase(name, label))
+        )
+          return { key, value: true };
+      }
+      if (cast && (cast[1] || cast[2]) === label) return { key, value: true };
+      if (end && nearPhrase(end[1], label)) return { key, value: false };
+    }
+    return null;
+  }
+  function source(input) {
+    if (Array.isArray(input)) input = input.filter((s) => typeof s === 'string').join('\n');
+    return typeof input === 'string' ? input : '';
+  }
+  // A failed move still counts as an action. Keep it out of the state changes.
+  function failed(input) {
+    const line = /^(?:그러나|그런데)?(?:[가-힣]{1,15}에게는|(?:오로라베일|리플렉터|빛의장막|순풍)[은는이가])?실패(?:하고말았다|했다|하였다)$/;
+    // Single-line notices can have an unrelated OCR line above them.
+    return source(input)
+      .slice(0, 4096)
+      .normalize('NFKC')
+      .split(/[!.。]+/)
+      .some((part) => line.test(clean(part)) || part.split(/[\r\n]+/).some((s) => line.test(clean(s))));
+  }
+  // A detached second line carries no team information. Match it only
+  // against a pending announcement that the caller can still attribute.
+  function screenResult(input, pending) {
+    if (pending?.kind !== 'side' || !pending.value || !['own', 'foe'].includes(pending.side)) return null;
+    const result = screens.find(([key]) => key === pending.key)?.[2];
+    return result && clean(source(input).slice(0, 4096)).replace(/[!.。]+$/, '') === result ? pending : null;
+  }
   const sides = [
-    ['isReflect', /^[은는]리플렉터로물리공격에강해졌다$/, /^의리플렉터가(?:없어|사라)졌다$/],
-    ['isLightScreen', /^[은는]빛의장막으로특수공격에강해졌다$/, /^의빛의장막이(?:없어|사라)졌다$/],
-    ['isAuroraVeil', /^[은는]오로라베일로물리공격과특수공격에강해졌다$/, /^의오로라베일이(?:없어|사라)졌다$/],
-    ['isTailwind', /^에게순풍이불기시작했다$/, /^의순풍이멈췄다$/],
     ['isSR', /^의?주변에뾰족한바위가떠다니기시작했다$/, /^주변의스텔스록이사라졌다$/],
     ['isStickyWeb', /^의?발밑에끈적끈적네트가펼쳐졌다$/, /^발밑의끈적끈적네트가사라졌다$/],
     ['spikes', /^의?발밑에압정이뿌려졌다$/, /^발밑의압정이사라졌다$/],
@@ -222,12 +279,14 @@
     if (/^(?:모든상태가원래대로(?:되)?돌아왔다|모든포켓몬의능력변화가사라졌다)$/.test(s))
       return [{ kind: 'clearBoosts', side: 'both', value: true }];
     for (const [kind, value, re, key] of globals) if (re.test(s)) return [{ kind, value, key: key || '' }];
-    const team = s.match(/^(우리편|상대편|상대)(.+)$/);
+    const team = s.match(/^(우리(?:편|팀|측)|아군|상대(?:편|팀|측|방)?)(.+)$/);
     if (team) {
+      const side = team[1].startsWith('상대') ? 'foe' : 'own';
+      const screen = sideEffect(team[2]);
+      if (screen) return [{ kind: 'side', side, ...screen }];
       for (const [key, on, off] of sides) {
         const value = on.test(team[2]);
-        if (value || off.test(team[2]))
-          return [{ kind: 'side', side: team[1] === '우리편' ? 'own' : 'foe', key, value }];
+        if (value || off.test(team[2])) return [{ kind: 'side', side, key, value }];
       }
     }
     const who = actor(s, roster);
@@ -356,8 +415,8 @@
     return result;
   }
   function parse(input, ctx = {}) {
-    if (Array.isArray(input)) input = input.filter((t) => typeof t === 'string').join('\n');
-    if (typeof input !== 'string' || !ctx) return [];
+    input = source(input);
+    if (!input || !ctx) return [];
     const roster = participants(ctx);
     const seen = new Set(),
       result = [];
@@ -443,5 +502,5 @@
     }
     return result;
   }
-  env.EventText = { parse };
+  env.EventText = { parse, failed, screenResult };
 })(window);

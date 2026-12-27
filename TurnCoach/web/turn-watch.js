@@ -1,5 +1,5 @@
-/* Local battle phase detector. Only two small observations survive between
- * frames. A timeout, a vanished HP bar or an elapsed animation alone is
+/* Local battle phase detector. Keep only transient HUD observations.
+ * A timeout, a vanished HP bar or an elapsed animation alone is
  * never counted as a completed turn. */
 (function (g) {
   'use strict';
@@ -25,13 +25,13 @@
     }
     return out.own || out.foe ? out : null;
   }
-  function difference(before, first, after) {
+  function difference(before, first, after, minHP = 2) {
     if (!before || !after) return '';
     for (const [id] of sides)
       if (before[id] && after[id] && before[id] !== after[id]) return '교체';
     for (const [id, hp] of sides)
       if (before[id] && before[id] === after[id] && healthy(before[hp]) && healthy(after[hp]) &&
-          Math.abs(before[hp] - first[hp]) >= 2 && Math.abs(before[hp] - after[hp]) >= 2)
+          Math.abs(before[hp] - first[hp]) >= minHP && Math.abs(before[hp] - after[hp]) >= minHP)
         return 'HP 변화';
     return '';
   }
@@ -62,18 +62,27 @@
       previousSecond,
       unseen,
       return1,
-      retries;
+      retries,
+      late,
+      idle;
     function reset() {
-      prior = current = return1 = null;
+      prior = current = return1 = late = null;
       lastTime = turn = size = undefined;
       clockBefore = previousSecond = null;
-      away = unseen = retries = 0;
+      away = unseen = retries = idle = 0;
       evidence = '';
     }
     reset();
-    function signal(reason) {
-      // In-menu edits and a move logged before the animation do not
-      // constitute evidence that a whole selection cycle has elapsed.
+    function signal(reason, action = reason === '기술 사용' || reason === '턴 종료 문구') {
+      // Sharing may start during the animation. Only an observed action
+      // (never an opening ability, a manual edit or time alone) can supply
+      // the missing selection. It still needs a confirmed menu afterwards.
+      if (!prior && idle && action) {
+        prior = { board: null, missed: true };
+        away = idle;
+        idle = 0;
+        return1 = current;
+      }
       if (!prior || !away) return false;
       evidence = reason;
       return true;
@@ -88,17 +97,44 @@
       turn = frame.turn;
       lastTime = time;
       size = frame.size;
-      const seconds = clock(frame.seconds);
+      // A replacement prompt can have a fresh timer while a fainted
+      // Pokémon is still active. Do not consume the previous turn there.
+      const seconds = frame.down ? null : clock(frame.seconds);
       // A quick tap can leave the two circular buttons visible for less
       // than a capture interval. The move picker also belongs to selection:
       // require both the COMMAND timer and a live, identified HP bar.
       const alternate = !menu && seconds !== null && visible(board);
-      if (!menu && !alternate) {
-        if (!prior && current?.menu && current.seconds !== null && visible(current.board)) {
+      if (frame.down || (!menu && !alternate)) {
+        late = null;
+        if (!prior && current?.menu && visible(current.board)) {
           // A single initial menu frame is provisional. An action or two
           // independent changes must corroborate the return.
           prior = { board: current.board, provisional: true };
           clockBefore = current.seconds;
+        }
+        if (!prior) idle++;
+        // At a short capture cadence only one real command frame can
+        // separate two animations. Require the actual circular buttons,
+        // an action in the outgoing turn and a corroborating HUD change.
+        // Commit on departure so a normal second frame can still verify it.
+        if (!frame.down && return1?.menu && away >= 2 && evidence && !prior.missed &&
+            visible(return1.board) && !prior.provisional) {
+          const changed = difference(prior.board, return1.board, return1.board, 5);
+          const restart = clockBefore !== null && return1.seconds !== null &&
+            return1.seconds >= clockBefore + 3;
+          if ((changed && return1.seconds !== null) || restart) {
+            const cause = evidence;
+            prior = { board: return1.board, provisional: true };
+            clockBefore = return1.seconds;
+            current = return1 = null;
+            evidence = '';
+            away = 1;
+            unseen = !board && seconds === null ? 1 : 0;
+            retries = 0;
+            previousSecond = seconds;
+            turn++;
+            return { next: turn, cause };
+          }
         }
         if (prior) {
           away++;
@@ -130,7 +166,11 @@
       }
       let result = null;
       if (return1) {
-        const restart = clockBefore !== null && latest !== null && latest >= clockBefore + 3;
+        // A fast selection can end only two seconds below the next
+        // countdown. Compare both readings, not just the second one.
+        const restart = clockBefore !== null && latest !== null &&
+          (latest >= clockBefore + 3 ||
+           (unseen >= 3 && first.seconds >= clockBefore + 2 && latest > clockBefore));
         const changed = difference(prior.board, first.board, stable);
         // For just one missing frame or an unpaired opening frame, do
         // not rely solely on the HP/clock reading of that frame.
@@ -150,6 +190,11 @@
             return null;
           } else if ((unseen >= 3 || retries > 0) && (clockBefore === null || latest === null))
             result = { check: true };
+          // Buttons sometimes appear with the old names and health for
+          // several frames. Keep a short grace period for a confirmed
+          // delayed change without incrementing on menu duration.
+          if (!result?.next && unseen >= 3 && !prior.provisional && !prior.missed)
+            late = { board: prior.board, seconds: clockBefore, left: 3 };
         }
         prior = { board: away < 2 && !result ? update(prior.board, stable) : stable };
         if (away >= 2 || result || latest !== null) clockBefore = latest;
@@ -159,6 +204,15 @@
         // Keep the two verified frames as the next turn's baseline.
         if (result?.next) turn = result.next;
       } else {
+        idle = 0;
+        if (late) {
+          const changed = difference(late.board, first.board, stable, 3);
+          const restart = late.seconds !== null && latest !== null && latest >= late.seconds + 3;
+          if (changed || restart) {
+            result = { next: ++turn, cause: changed || '선택 시간 갱신' };
+            late = null;
+          } else if (--late.left === 0) late = null;
+        }
         if (!prior) prior = { board: stable };
         prior.board = update(prior.board, stable);
         if (latest !== null) clockBefore = latest;

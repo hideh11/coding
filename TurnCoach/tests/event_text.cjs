@@ -253,6 +253,58 @@ for (const [key, start, end] of [
       side(id, key, false),
     ]);
 
+// Screen announcements name the caster. Only the following result sets
+// the effect, even if OCR captured both notices at once.
+const ice = {
+  team: [{ species: 'Abomasnow', moves: ['Aurora Veil'], selected: true }],
+  active: 0,
+  foe: { species: 'Ninetales-Alola' },
+};
+const veil = side('foe', 'isAuroraVeil', true);
+const usedVeil = ['move', 'foe', 'Ninetales-Alola', '', 'Aurora Veil'];
+const announced = '상대 나인테일의\n오로라 베일!';
+const resultLine = '물리공격과 특수공격에 강해졌다!';
+expect(announced, [usedVeil], ice);
+expect('눈설왕의 오로라베일!', [['move', 'own', 'Abomasnow', '', 'Aurora Veil']], ice);
+expect([announced, '상대는 오로라 베일로', resultLine], [usedVeil, veil], ice);
+expect(announced + '\n그러나 실패하고 말았다!!', [usedVeil], ice);
+expect('상대 측은 오로라 베일로\n물리공격과 특수공격 강해졌다！', [veil]);
+expect('상대는 오로라베일을 펼쳤다!', [veil]);
+expect('상대는 빚의장막으로\n특수공격에 강해졌다!', [side('foe', 'isLightScreen', true)]);
+expect('우리 팀의 리플렉터가 깨졌다!', [side('own', 'isReflect', false)]);
+expect('상대방의 오로라 베일이\n해제되었다!', [side('foe', 'isAuroraVeil', false)]);
+expect('아군의 순풍이 그쳤다!', [side('own', 'isTailwind', false)]);
+for (const text of [
+  resultLine,
+  '상대는 오로라베일로',
+  '상대의 오로라베일 3/5',
+  '오로라베일 상태',
+  '우리 편은 오로라베일로 강해지지 않았다!',
+  '상대는 오로라베일로 특수공격에 강해졌다!',
+  '상대의 오로라베일이 없어지지 않았다!',
+  '상대의 신비의 베일이 없어졌다!',
+  '상대는 오로라베일로\n그러나 실패하고 말았다!!',
+  '상대 나인테일의 오로라베일?',
+])
+  expect(text, [], ice);
+for (const line of [
+  '그러나 실패하고 말았다!!',
+  '송 +아[11\n그러나 실패하고 말았다!!',
+  ['그러나 상대 나인테일에게는', '실패하고 말았다!'],
+  ['그러나 실패하고', '말았다!!'],
+  announced + ' 그러나 실패하고 말았다!!',
+  '오로라베일이 실패했다!',
+])
+  assert.ok(EventText.failed(line), String(line));
+for (const line of [null, [], {}, announced, resultLine, '실패했을 때', '실패했다?', '캐시 삭제에 실패했습니다.'])
+  assert.ok(!EventText.failed(line), String(line));
+const pending = { kind: 'side', side: 'foe', key: 'isAuroraVeil', value: true, species: '' };
+assert.deepEqual(EventText.screenResult(resultLine, pending), pending);
+assert.equal(EventText.screenResult(resultLine, null), null);
+assert.equal(EventText.screenResult(resultLine, { ...pending, key: 'isReflect' }), null);
+assert.equal(EventText.screenResult('우리 편은 오로라베일로\n' + resultLine, pending), null);
+assert.equal(EventText.screenResult('그러나 실패하고 말았다!!', pending), null);
+
 // False positives can wrongly eliminate a replacement or consume an item.
 for (const text of [
   null,

@@ -50,9 +50,10 @@
       return symbol >= 16 && symbol <= 95 && label >= 10 && outline >= 8;
     }
     // The switch button is one radius left and just over two radii below
-    // Fight. Allow vertical safe-area insets and small shifts of the HUD.
+    // Fight. Some Android capture surfaces include a right-hand inset.
+    // Slide both controls together without weakening their shape tests.
     const center = h - 0.19 * scale - Math.max(0, h - (9 * scale) / 16) * 0.67;
-    for (let dx = 0; dx <= 6; dx++)
+    for (let dx = 0; dx <= 25; dx++)
       for (let dy = -8; dy <= 8; dy++) {
         const x = w - radius * (1.4 + 0.065 * dx),
           y = center + dy * 0.07 * radius;
@@ -152,9 +153,9 @@
   // independently of the circular buttons, then require the COMMAND label.
   function timer({ data: d, width: w }, scale) {
     if (scale < 660) return null;
-    const x0 = Math.floor(w - 0.09 * scale),
+    const x0 = Math.floor(w - 0.152 * scale),
       y0 = Math.floor(0.138 * scale),
-      width = Math.ceil(0.066 * scale),
+      width = Math.ceil(0.128 * scale),
       height = Math.ceil(0.09 * scale);
     function ink(x, y, amber = false) {
       const k = 4 * (w * y + x),
@@ -202,7 +203,7 @@
         if (dy > 0.01 * scale && dy < 0.016 * scale && dx > 0.28 * dy && dx < dy)
           boxes.push({ x: x0 + l, y: y0 + t, w: dx, h: dy });
       }
-      if (boxes.length > 10) return null;
+      if (boxes.length > 16) return null;
       for (const a of boxes)
         for (const b of boxes) {
           const cx = (a.x + b.x + b.w) / 2,
@@ -212,7 +213,7 @@
             b.x - a.x - a.w > 0.006 * scale ||
             Math.abs(a.y - b.y) > 0.002 * scale ||
             Math.abs(a.h - b.h) > 0.002 * scale ||
-            Math.abs(cx - (w - 0.056 * scale)) > 0.015 * scale
+            cx < w - 0.133 * scale || cx > w - 0.041 * scale
           )
             continue;
           const refs = fontSamples();

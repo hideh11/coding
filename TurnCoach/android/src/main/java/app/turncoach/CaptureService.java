@@ -36,6 +36,8 @@ public final class CaptureService extends Service {
   private boolean collapsed, large, editing;
   private volatile boolean ready, paused, closed, hidden;
   private volatile long next;
+  // Retain at most one queued live JPEG while the overlay thread is busy.
+  private volatile boolean liveQueued;
   private int width, height;
   // UI owns request lifetime. Only the image worker claims frames.
   private static final class PreviewRequest {
@@ -318,8 +320,8 @@ public final class CaptureService extends Service {
       if (image == null || !ready || hidden || closed || source != reader) return;
       PreviewRequest request = preview;
       if (request == null) {
-        if (paused || SystemClock.elapsedRealtime() < next) return;
-        next = SystemClock.elapsedRealtime() + 700;
+        if (paused || liveQueued || SystemClock.elapsedRealtime() < next) return;
+        next = SystemClock.elapsedRealtime() + 420;
       } else if (request.target != source || request.claimed) return;
       int w = image.getWidth(), h = image.getHeight();
       if (w < h) return;
@@ -348,11 +350,16 @@ public final class CaptureService extends Service {
           ui.post(() -> finishPreview(request, data));
           return;
         }
-        ui.post(
+        liveQueued = true;
+        if (!ui.post(
             () -> {
-              if (web != null && !paused && !hidden && !closed && preview == null && reader == source)
-                web.evaluateJavascript("window.liveFrame && liveFrame('" + data + "')", null);
-            });
+              try {
+                if (web != null && !paused && !hidden && !closed && preview == null && reader == source)
+                  web.evaluateJavascript("window.liveFrame && liveFrame('" + data + "')", null);
+              } finally {
+                liveQueued = false;
+              }
+            })) liveQueued = false;
       } finally {
         bmp.recycle();
       }

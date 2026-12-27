@@ -83,6 +83,7 @@
             item: p.item,
             ability: p.ability,
             moves: p.moves,
+            lastUsed: p.lastUsed,
             trapped: p.trapped,
             firstTurn: p.firstTurn,
             taunted: p.taunted,
@@ -94,7 +95,7 @@
       ...(p.item === 'none' ? { item: 'none' } : {}),
     });
     const field = ctx.field || {};
-    const asSet = (p) => ({ ...Coach.opponent(publicly(p), field).foe, selected: true });
+    const asSet = (p) => ({ ...Coach.opponent(publicly(p), field, ctx.seen).foe, selected: true });
     // Approximate the opponent's available choices using a public prior. No bench selection labels.
     const mirrored = Coach.rank({
       team: [asSet(foe), ...targets.map(asSet)],

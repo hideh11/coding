@@ -78,7 +78,7 @@
     }
     const unknownItem =
       !input.item &&
-      !dex.get(input.species)?.requiredItem &&
+      !dex.get(base.species)?.requiredItem &&
       !input.itemState &&
       !input.itemLost &&
       !input.itemConsumed;
@@ -101,7 +101,7 @@
     }
     // Don't silently assume every unrevealed Clefable or Dondozo has
     // Unaware. Compare the same legal spreads on both sides of that choice.
-    const possible = dex.get(input.species)?.abilities || [];
+    const possible = dex.get(base.species)?.abilities || [];
     const modified =
       a.boosts?.accuracy ||
       (m.name === 'Shell Side Arm' && a.boosts?.atk) ||

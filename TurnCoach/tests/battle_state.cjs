@@ -73,4 +73,103 @@ assert.equal(a.item, 'Life Orb');
 assert.ok(!a.itemState && !B.dead(a));
 for (let i = 0; i < 45; i++) B.note(s, String(i));
 assert.equal(s.tracker.log.length, 40);
+
+// The move is a proposal until a result arrives or the player confirms it.
+const ice = {
+  team: [{ species: 'Abomasnow', item: 'Light Clay', moves: ['Aurora Veil'], selected: true }],
+  active: 0,
+  foe: { species: 'Ninetales-Alola' },
+  field: { weather: 'Snow' },
+};
+B.init(ice);
+const event = (line) => EventText.parse(line, ice)[0];
+const announcement = event('상대 나인테일의 오로라베일!');
+const proposal = B.screenEvent(announcement);
+const ally = B.screenEvent(event('눈설왕의 오로라베일!'));
+const ours = 'attackerSide.isAuroraVeil';
+const theirs = 'defenderSide.isAuroraVeil';
+const timers = ice.tracker.timers;
+const success = event('상대는 오로라베일로\n물리공격과 특수공격에 강해졌다!');
+const removal = event('상대의 오로라베일이 없어졌다!');
+assert.equal(proposal.side, 'foe');
+assert.equal(ally.side, 'own');
+assert.equal(B.screenEvent(success), null);
+assert.equal(B.screenEvent({ ...announcement, side: '' }), null);
+assert.equal(B.screenEvent({ ...announcement, value: 'Blizzard' }), null);
+assert.equal(B.apply(ice, { ...success, side: '' }), false);
+assert.deepEqual(timers, {});
+assert.equal(B.apply(ice, ally), true);
+assert.equal(B.apply(ice, proposal), true);
+assert.deepEqual(timers[ours], { left: 8, estimate: true });
+assert.equal(timers[theirs].left, 5);
+assert.ok(timers[theirs].possibleClay);
+B.apply(ice, event('눈이 그쳤다!'));
+B.exit(ice.team[0]);
+B.advance(ice, 3);
+assert.equal(ice.field.weather, '');
+assert.equal(timers[ours].left, 6);
+assert.equal(B.apply(ice, success), false);
+assert.equal(timers[theirs].left, 3);
+const item = { kind: 'item', side: 'foe', species: ice.foe.species, value: 'removed', item: 'Light Clay' };
+B.checkClay(ice, { species: 'Abomasnow', item: 'Light Clay' });
+assert.equal(timers[theirs].left, 3);
+B.apply(ice, item);
+assert.deepEqual(timers[theirs], { left: 6, estimate: true });
+assert.equal(B.apply(ice, removal), true);
+assert.equal(timers[theirs], undefined);
+assert.equal(B.get(ice.field, ours), true);
+assert.equal(B.apply(ice, success), true);
+assert.deepEqual(timers[theirs], { left: 5, estimate: true });
+timers[theirs].left = 2;
+timers[theirs].estimate = false;
+assert.equal(B.apply(ice, success), false);
+assert.deepEqual(timers[theirs], { left: 2, estimate: false });
+B.advance(ice, 5);
+assert.equal(B.get(ice.field, theirs), false);
+assert.equal(timers[ours].left, 4);
+B.advance(ice, 9);
+assert.equal(B.get(ice.field, ours), false);
+assert.deepEqual(timers, {});
+
+for (const [value, key] of [
+  ['Aurora Veil', 'isAuroraVeil'],
+  ['Reflect', 'isReflect'],
+  ['Light Screen', 'isLightScreen'],
+  ['Tailwind', 'isTailwind'],
+]) {
+  const screen = B.screenEvent({ ...announcement, value });
+  const path = 'defenderSide.' + key;
+  assert.equal(screen.key, key);
+  for (const [attributes, duration] of [
+    [{}, 8],
+    [{ itemLost: true }, 5],
+    [{ itemConsumed: true }, 5],
+    [{ itemState: 'removed' }, 5],
+    [{ item: 'none' }, 5],
+    [{ ability: 'Klutz' }, 5],
+    [{ ability: 'Klutz', abilityState: 'suppressed' }, 8],
+  ]) {
+    ice.foe = { species: 'Ninetales-Alola', item: 'Light Clay', ...attributes };
+    B.apply(ice, screen);
+    const left = key === 'isTailwind' ? 4 : duration;
+    assert.deepEqual(timers[path], { left, estimate: true });
+    B.advance(ice, ice.tracker.turn + left);
+    assert.equal(B.get(ice.field, path), false);
+  }
+}
+ice.field.isMagicRoom = true;
+B.apply(ice, success);
+assert.deepEqual(timers[theirs], { left: 5, estimate: true });
+ice.field.isMagicRoom = false;
+B.apply(ice, removal);
+ice.foe = { species: item.species };
+B.apply(ice, success);
+B.apply(ice, { ...item, value: 'acquired' });
+assert.deepEqual(timers[theirs], { left: 5, estimate: true });
+B.apply(ice, removal);
+ice.foe = { species: item.species };
+B.apply(ice, success);
+timers[theirs].estimate = false;
+B.apply(ice, { ...item, value: 'revealed' });
+assert.deepEqual(timers[theirs], { left: 5, estimate: false });
 console.log('Battle state, Korean events, chip hazards, expiration, stale HP, switches and reset OK');

@@ -13,7 +13,7 @@ from upgrade_ui import ROOT, URL, session
 
 
 def run(browser):
-    apk = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.1.apk')
+    apk = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.2.apk')
     ctx, page, js, click, _, errors = session(browser, apk)
     ctx.add_init_script('window.Turn={expand:()=>{},pause:v=>window.paused=v,ready:()=>{},keyboard:()=>{}}')
     page.goto(URL + '?live')
@@ -58,14 +58,19 @@ def run(browser):
     failures = js("""()=>{
  const c=document.createElement('canvas'); c.width=1440; c.height=900;
  const g=c.getContext('2d',{willReadFrequently:true});
- function generate(value,font) {
+ function generate(value,font,dx=0,mode='latest') {
+   g.setTransform(1,0,0,1,0,0);
    g.fillStyle='#131448';g.fillRect(0,0,1440,900);
+   g.translate(dx,0);
    g.fillStyle='#534bad';g.fillRect(120,38,1200,57);
    const arrow=(side,on)=>{
     g.fillStyle=on?'#cec9f6':'#807ca1';
     g.beginPath();g.moveTo(720+side*138,66);g.lineTo(720+side*122,49);g.lineTo(720+side*122,82);g.fill();
    };
-   arrow(-1,value!==1);arrow(1,false);
+   arrow(-1,value!==1);
+   if (mode==='cover') {
+     g.fillStyle='#807ca1';g.fillRect(843,51,15,30);
+   } else arrow(1,mode==='older');
    g.font=font;
    const label=String(value); const x=720-(38+g.measureText(label).width)/2;
    g.fillStyle='white';g.fillRect(x,53,22,27);
@@ -78,10 +83,17 @@ def run(browser):
    const result=generate(n,font);
    if (!result?.latest || result?.turn!==n) fails.push([font,n,result?.turn]);
  }
+ for (const dx of [-50,-14,0,14,50]) {
+   const latest=generate(26,'35px sans-serif',dx);
+   const older=generate(26,'35px sans-serif',dx,'older');
+   const cover=generate(26,'35px sans-serif',dx,'cover');
+   if (!latest?.latest || latest.turn!==26 || older?.turn!==26 || older.latest || cover?.latest)
+     fails.push([dx,latest,older,cover]);
+ }
  return fails;
  }""")
     assert not failures, failures
-    print('81 synthetic turn headings across three fonts OK')
+    print('81 synthetic turn headings and 15 shifted or covered navigation cases OK')
 
     # A past page may still have a higher number than the stalled tracker.
     js("()=>{logPair(5,false);logPair(null);logHit(6)}")
@@ -155,7 +167,7 @@ def run(browser):
         assert found and found['turn'] == 6 and found['latest'] is True, found
         # Mirror the active left arrow to model an older browsable page.
         # Cover the arrow to model an unreadable page, not the latest one.
-        earlier, covered = js("""async name=>{
+        earlier, covered, rectangle, shifted = js("""async name=>{
             const img=new Image(); img.src='data:image/jpeg;base64,'+window[name]; await img.decode();
             const canvas=document.createElement('canvas');
             const w=canvas.width=img.width,h=canvas.height=img.height;
@@ -167,10 +179,23 @@ def run(browser):
             c.restore();
             const earlier=scan();
             c.fillStyle='#5147a9'; c.fillRect(.574*w,.052*h,.032*w,.045*h);
-            return [earlier,scan()];
+            const covered=scan();
+            c.fillStyle='#807ca1'; c.fillRect(.585*w,.0355*w,.010*w,.020*w);
+            const rectangle=scan(), shifted=[];
+            for (const width of [1440,960,640]) {
+                canvas.width=width; canvas.height=Math.round(h*width/w);
+                for (const delta of [-.035,-.01,.01,.035]) {
+                    c.clearRect(0,0,width,canvas.height);
+                    c.drawImage(img,Math.round(width*delta),0,width,canvas.height);
+                    shifted.push(HistoryVision.scan(c.getImageData(0,0,width,canvas.height)));
+                }
+            }
+            return [earlier,covered,rectangle,shifted];
         }""", history)
         assert earlier and earlier['turn'] == 6 and not earlier['latest'], earlier
         assert not covered or not covered['latest'], covered
+        assert not rectangle or not rectangle['latest'], rectangle
+        assert all(result == found for result in shifted), shifted
         js('setupHistory()')
         click('hold')
         frames(history, 3)

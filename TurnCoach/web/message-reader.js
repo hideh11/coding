@@ -3,11 +3,12 @@
  * outstanding reads too, so a late result cannot cross a match boundary. */
 (function (env) {
   'use strict';
-  const INTERVAL = 420,
+  const INTERVAL = 315,
     TIMEOUT = 15000,
     BACKOFF = 30000;
   let worker = null,
     pending = null,
+    queued = null,
     previous = null,
     next = 0,
     nextTerrain = 0,
@@ -213,8 +214,17 @@
     pending = null;
     env.clearTimeout(task.timeout);
     task.finish(value);
+    // A short success notice can appear while the move announcement
+    // or HUD is still being decoded. Keep only the last distinct strip.
+    const job = queued;
+    queued = null;
+    if (!job) return;
+    if (!worker || Date.now() - job.at > 1800) return job.finish(null);
+    submit(job.sample, job.finish);
   }
   function reset() {
+    if (queued) queued.finish(null);
+    queued = null;
     if (worker) worker.terminate();
     worker = null;
     previous = null;
@@ -280,10 +290,20 @@
     };
     return instance;
   }
-  async function read(canvas, manual = false) {
+  function submit(sample, finish, alternate = null, finalPass = null) {
+    previous = sample;
+    pending = { finish, history: sample.history, alternate, finalPass,
+      timeout: env.setTimeout(failed, TIMEOUT) };
+    try {
+      worker.postMessage(sample);
+    } catch {
+      failed();
+    }
+  }
+  async function read(canvas, manual = false, live = false) {
     const now = Date.now();
-    if (!env.HAS_MESSAGE_OCR || !env.Worker || pending || (!manual && (now < next || now < retry)))
-      return null;
+    if (!env.HAS_MESSAGE_OCR || !env.Worker || (pending && (!live || manual)) ||
+        (!manual && (now < next || now < retry))) return null;
     next = now + INTERVAL;
     try {
       const sample = strip(canvas, manual);
@@ -291,25 +311,17 @@
         previous = null;
         return null;
       }
-      if (!manual && same(sample, previous)) return null;
+      if (!manual && (same(sample, previous) || same(sample, queued?.sample))) return null;
+      if (pending) {
+        // Keep no frame or pixels outside this short, in-memory handoff.
+        if (queued) queued.finish(null);
+        return new Promise((finish) => { queued = { finish, sample, at: now }; });
+      }
       if (!worker) worker = createWorker();
-      previous = sample;
       return new Promise((finish) => {
         const alternate =
           sample.history || canvas.width / canvas.height >= 3.5 ? null : () => strip(canvas, manual, 675);
-        pending = {
-          finish,
-          history: sample.history,
-          alternate,
-          finalPass: alternate ? () => strip(canvas, manual, 956) : null,
-          timeout: env.setTimeout(failed, TIMEOUT),
-        };
-        // Structured clone leaves the small comparison strip in this worker's caller.
-        try {
-          worker.postMessage(sample);
-        } catch {
-          failed();
-        }
+        submit(sample, finish, alternate, alternate ? () => strip(canvas, manual, 956) : null);
       });
     } catch {
       failed();
@@ -372,9 +384,14 @@
         }
       });
       if (!out || out.conf < 86) return null;
-      const match = out.text
-        .replace(/\s/g, '')
-        .match(/^(그래스|일렉트릭|사이코|미스트)필드상태([1-8])\/([58])$/);
+      const label = out.text.replace(/\s/g, '');
+      const side = label.match(/^(우리편|우리팀|아군|상대방?|상대편)?(?:의)?(오로라베일|리플렉터|빛의장막|순풍)(?:상태)?([1-8])\/([458])$/);
+      if (side && +side[3] <= +side[4] && (side[2] === '순풍') === (side[4] === '4')) {
+        const keys = { 오로라베일: 'isAuroraVeil', 리플렉터: 'isReflect', 빛의장막: 'isLightScreen', 순풍: 'isTailwind' };
+        return { screen: keys[side[2]], side: !side[1] ? '' : side[1].startsWith('상대') ? 'foe' : 'own',
+          counter: side[3] + '/' + side[4] };
+      }
+      const match = label.match(/^(그래스|일렉트릭|사이코|미스트)필드상태([1-8])\/([58])$/);
       if (!match || +match[2] > +match[3]) return null;
       const types = { 그래스: 'Grassy', 일렉트릭: 'Electric', 사이코: 'Psychic', 미스트: 'Misty' };
       return { value: types[match[1]], counter: match[2] + '/' + match[3] };
@@ -382,5 +399,5 @@
       return null;
     }
   }
-  env.MessageReader = { read, reset, terrain };
+  env.MessageReader = { read, reset, terrain, get busy() { return !!pending; } };
 })(window);

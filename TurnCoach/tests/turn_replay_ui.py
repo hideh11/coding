@@ -15,7 +15,7 @@ from device_ui import ROOT, URL, TYPES
 class TurnReplay(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with ZipFile(os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.1.apk')) as apk:
+        with ZipFile(os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.2.apk')) as apk:
             cls.assets = {k[7:]: apk.read(k) for k in apk.namelist() if k.startswith('assets/')}
         pw = sync_playwright().start()
         cls.addClassCleanup(pw.stop)

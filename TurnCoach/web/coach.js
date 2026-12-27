@@ -221,22 +221,88 @@
       .map((x) => [x.name, x.power]);
   }
 
-  function opponent(input, field = {}) {
-    const s = species.get(input.species);
-    const prior = g.TURN_PRIOR?.[s.name === 'Aegislash-Blade' ? 'Aegislash-Shield' : s.name];
+  // Stone usage is a prior for the build, never evidence that evolution occurred.
+  // M-D singles, 2026-12-27. Sources, limitations and fallback in docs/prior.md.
+  const stoneRate = {
+    Salamence: 0.964, Gengar: 0.847, Metagross: 0.961, Gyarados: 0.413,
+    Baxcalibur: 0.387, Blaziken: 0.659, Swampert: 0.446, Clefable: 0.837,
+    Staraptor: 0.884, Golisopod: 0.985, Dragonite: 0.269,
+  };
+  const menceMoves = [
+    ['Earthquake', 0.791], ['Dragon Dance', 0.763], ['Double-Edge', 0.752],
+    ['Roost', 0.431], ['Fire Blast', 0.313], ['Draco Meteor', 0.258],
+    ['Thrash', 0.128], ['Flamethrower', 0.118], ['Temper Flare', 0.088], ['Substitute', 0.082],
+  ];
+  const forms = new Map();
+  for (const i of items.values()) {
+    for (const [base, to] of Object.entries(i.megaStone || {})) {
+      const target = species.get(to);
+      if (!target?.regulationEligible || !target.mega || target.num !== species.get(base)?.num ||
+          target.requiredItem !== i.name) continue;
+      if (!forms.has(base)) forms.set(base, new Set());
+      forms.get(base).add(to);
+    }
+  }
+  function usage(name) {
+    const rows = [];
+    let total = 0;
+    for (const form of [name, ...(forms.get(name) || [])]) {
+      const prior = g.TURN_PRIOR?.[form === 'Aegislash-Blade' ? 'Aegislash-Shield' : form];
+      if (!(prior?.count > 0)) continue;
+      rows.push({ name: form, prior, share: prior.count });
+      total += prior.count;
+    }
+    for (const row of rows) {
+      row.share = rows.length === 2 && rows[0].name === name && stoneRate[name] != null
+        ? row.name === name ? 1 - stoneRate[name] : stoneRate[name]
+        : row.share / total;
+    }
+    return rows.sort((a, b) => b.share - a.share);
+  }
+
+  function opponent(input, field = {}, seen = {}) {
+    const base = species.get(input.species);
+    const options = usage(base.name);
+    const lead = options[0];
+    const otherMega = Object.values(seen || {}).some((p) => {
+      const other = species.get(p?.species);
+      return other?.mega && other.num !== base.num;
+    });
+    const forced = items.get(input.item)?.megaStone?.[base.name];
+    const knownMoves = moveList(input);
+    const observed = input.lastUsed?.name;
+    const unconstrained = !input.item && !spent(input) && !noAbility(input) &&
+      !knownMoves.length && !input.lockedMove && !otherMega;
+    // Only project a specific transformation if the evidence strongly favours it.
+    // An observed out-of-profile attack takes precedence over a projected build.
+    const revealed = !input.item && !spent(input) && input.ability && !noAbility(input) &&
+      !base.abilities.includes(input.ability) && [...(forms.get(base.name) || [])]
+        .find((n) => species.get(n).abilities.includes(input.ability));
+    const project = unconstrained && lead?.share >= 0.8 && lead.name !== base.name &&
+      (!observed || lead.prior.moves.some(([n]) => n === observed) ||
+        (lead.name === 'Salamence-Mega' && menceMoves.some(([n]) => n === observed)));
+    const chosen = revealed || (!spent(input) && !otherMega && forced
+      ? forced : project ? lead.name : base.name);
+    const build = species.get(chosen) || base;
+    // A pre-evolution ability (e.g. Intimidate) is compatible with holding
+    // the stone. Retain the observed form and ability in that case.
+    const s = input.ability && !build.abilities.includes(input.ability) ? base : build;
+    const prior = options.find((x) => x.name === build.name)?.prior;
+    const inferredMega = build !== base;
+    const recent = build.name === 'Salamence-Mega';
     const ability = noAbility(input) ? '' : input.ability || prior?.ability || s.abilities[0];
     const item = spent(input)
       ? ''
       : s.requiredItem || (input.item === 'none' ? '' : input.item || prior?.item || '');
     const fixed = lockedMove(input, field);
-    const known = fixed && s.moves.includes(fixed) && moves.has(fixed) ? [fixed] : moveList(input);
+    const known = fixed && s.moves.includes(fixed) && moves.has(fixed) ? [fixed] : knownMoves;
     let opts = known.map((name) => [name, 1]),
       source = '입력';
     if (!opts.length) {
-      opts = (prior?.moves || [])
+      opts = (recent ? menceMoves : prior?.moves || [])
         .filter(
           ([name, rate]) =>
-            rate > 0 &&
+            rate >= (prior?.count < 100 ? 0.1 : 0.05) &&
             s.moves.includes(name) &&
             moves.has(name) &&
             moves.get(name).category !== 'Status' &&
@@ -244,24 +310,30 @@
             !['Fake Out', 'First Impression', 'Snore'].includes(name),
         )
         .slice(0, 4);
-      source = 'M-C 추정';
+      source = recent ? 'M-D 추정' : 'M-C 추정';
       if (!opts.length) {
         opts = plausibleMoves(s);
         source = '습득기 추정';
       }
+    }
+    if (!known.length && observed && s.moves.includes(observed) && moves.has(observed) &&
+        moves.get(observed).category !== 'Status' && !blocked.has(observed)) {
+      opts = [[observed, 1], ...opts.filter(([n]) => n !== observed)].slice(0, 4);
+      source = '관측 포함';
     }
     // Never infer an item lock from the usage prior. Only the player's
     // observations can establish which move the opponent already used.
     opts = opts.filter(([name]) => canUseMove(input, name, field));
     const foe = {
       ...input,
+      species: s.name,
       ability,
       item,
       moves: opts.map((x) => x[0]),
       nature: input.nature || prior?.nature || 'Serious',
       points: input.points || input.evs || prior?.points || {},
     };
-    const inferred = [];
+    const inferred = inferredMega ? [(build.ko || build.name) + (s === base ? ' 기술군' : '')] : [];
     if (!input.ability && !noAbility(input)) inferred.push(abilities.get(ability)?.ko || ability);
     if (!spent(input) && (!input.item || (input.item !== item && s.requiredItem)))
       inferred.push(items.get(item)?.ko || '도구 없음');
@@ -803,6 +875,7 @@
     team = [],
     active = 0,
     foe: input,
+    seen = {},
     field = {},
     model = null,
     unseenReserve = false,
@@ -818,7 +891,7 @@
     const selected = team.filter((p) => usable(p) && !fainted(p) && validHP(p));
     const mine = team[active],
       out = fainted(mine);
-    const ctx = opponent(input, field);
+    const ctx = opponent(input, field, seen);
     ctx.selected = selected;
     ctx.hasReserve = selected.length > 1 || unseenReserve;
     ctx.field = { ...field, beatUpParty: selected, previewOnly };
@@ -866,7 +939,7 @@
         ? '내 포켓몬 기절 · 다음 출전 후보' + ctx.inferred
         : (worst
             ? ctx.source +
-              ' · ' +
+              (ctx.opts.length > 1 ? ' · 최대 위협 ' : ' · ') +
               (worst.m.ko || worst.m.name) +
               ' 피해 ' +
               received(worst, mine) +
@@ -885,6 +958,7 @@
     rank,
     learn,
     opponent,
+    usage,
     attack,
     entry,
     trapped,

@@ -7,17 +7,11 @@
     moves = byName(g.CHAMPIONS_DATA.moves),
     items = byName(g.CHAMPIONS_DATA.items),
     dex = g.LocalPS.Dex.mod('champions');
-  const sets = new Map(), evolutions = new Map();
+  const sets = new Map();
   for (const team of [...g.LocalPS.teams, ...(g.TURN_TRAINING_POOL || [])]) {
     for (const set of team.sets) {
       if (!sets.has(set.species)) sets.set(set.species, []);
       sets.get(set.species).push(set);
-    }
-  }
-  for (const item of items.values()) {
-    for (const [from, to] of Object.entries(item.megaStone || {})) {
-      if (!evolutions.has(from)) evolutions.set(from, []);
-      evolutions.get(from).push(to);
     }
   }
 
@@ -36,6 +30,8 @@
   }
 
   function weighted(list, weight, random) {
+    if (!list.length) return null;
+    if (list.length === 1) return list[0];
     const weights = list.map(weight);
     let x = random() * weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < list.length; ++i) {
@@ -45,52 +41,81 @@
     return list[list.length - 1];
   }
 
-  function estimate({ base, name, stone }, used, random) {
-    // Prefer full, internally consistent builds in roughly half the trials.
-    // The pool is synthetic and its frequencies are not player probabilities.
+  function estimate({ base, name, stone: required }, used, random) {
+    // Sample the form first. Duplicating a training set must not change the
+    // probability of holding a Mega Stone. A shown Mega form is binding.
+    const shown = required ? name : base.name;
+    const profiles = g.Coach.usage(shown).filter(({ name: form, share }) =>
+      share > 0 && (!required || form === name) && !used.has(species.get(form).requiredItem));
+    const profile = weighted(profiles, (p) => p.share, random);
+    const form = species.get(profile?.name || shown);
+    const stone = form.mega ? form.requiredItem : '';
+    const prior = profile?.prior || g.TURN_PRIOR[form.name];
+    // These cutoffs are sampling safeguards, not inferred action odds.
+    // Smaller monthly pools need stronger support for a coverage move.
+    const floor = prior?.count < 100 ? 0.10 : 0.05;
+    const supported = new Set((prior?.moves || []).filter(([, rate]) => rate >= floor).map(([n]) => n));
     const builds = (sets.get(base.name) || []).filter(
-      (p) => (!stone || p.item === stone) && !used.has(p.item),
+      (p) => !used.has(p.item) &&
+        (stone ? p.item === stone : (!profile && !prior) || !items.get(p.item)?.megaStone) &&
+        (!prior || p.moves.every((n) => supported.has(n))),
     );
-    const forms = stone ? [name] : [base.name, ...(evolutions.get(base.name) || [])];
-    const priors = forms.map((n) => g.TURN_PRIOR[n]).filter(Boolean);
-    if (builds.length && (!priors.length || random() < 0.5)) {
+    if (builds.length && (!prior || random() < 0.5)) {
       const p = builds[Math.floor(random() * builds.length)];
       return { ...p, moves: p.moves.slice(), points: { ...p.points } };
     }
 
-    const prior = weighted(priors, (p) => p.count, random);
+    // The simulator starts before Mega Evolution, even if a Mega set was drawn.
     const typical = g.TURN_PRIOR[base.name];
     const ability = typical?.ability || base.abilities[0];
     const item = [stone, prior?.item, 'Sitrus Berry', 'Lum Berry', 'Leftovers', 'Focus Sash',
-      'Rocky Helmet', 'Expert Belt'].find((n) => items.has(n) && !used.has(n));
+      'Rocky Helmet', 'Expert Belt'].find((n) => items.has(n) && !used.has(n) &&
+        (!items.get(n).megaStone || n === stone));
     const legal = (n) => base.moves.includes(n) && moves.has(n);
     const attack = (n) => moves.get(n).category !== 'Status';
     const suitable = (n) => legal(n) && (attack(n) ||
       (item !== 'Assault Vest' && (!item.startsWith('Choice ') || ['Trick', 'Switcheroo', 'Transform'].includes(n))));
-    const options = (prior?.moves || []).filter(([n, rate]) => rate > 0 && suitable(n));
-    const guesses = g.Coach.opponent({ species: base.name, hpPercent: 100 }).foe.moves.filter(suitable);
-    // Keep a damaging move, then favour commonly used moves without replacement.
+    const legalMoves = (prior?.moves || []).filter(([n, rate]) => rate > 0 && suitable(n));
+    // Avoid splicing niche special coverage into a physically invested set
+    // (or vice versa). Complete training builds already retain any mixed set.
+    const points = prior?.points || {};
+    const offStat = points.atk >= 24 && (points.spa || 0) <= 4 ? 'Special' :
+      points.spa >= 24 && (points.atk || 0) <= 4 ? 'Physical' : '';
+    let options = legalMoves.filter(([n, rate]) => {
+      const m = moves.get(n);
+      return supported.has(n) && (rate >= 0.25 || m.category !== offStat || m.basePower < 80 ||
+        m.overrideOffensiveStat || m.overrideOffensivePokemon || m.selfSwitch || m.priority > 0);
+    });
+    if (options.length < 4 || !options.some(([n]) => attack(n)))
+      options = legalMoves.filter(([n]) => supported.has(n));
+    // Only fill an incomplete pool from less common moves of this same form.
+    if (options.length < 4 || !options.some(([n]) => attack(n)))
+      options = legalMoves.slice(0, Math.max(4, legalMoves.findIndex(([n]) => attack(n)) + 1));
+    // Use the most common legal attack of this form. Matching the base-form
+    // threat list here used to force different moves into the Mega set.
     const selected = new Set();
-    const first = options.find(([n]) => attack(n) && guesses.includes(n))?.[0] ||
-      options.find(([n]) => attack(n))?.[0] || guesses[0];
+    const first = options.find(([n]) => attack(n))?.[0];
     if (first) selected.add(first);
     while (selected.size < 4) {
       const pool = options.filter(([n]) => !selected.has(n));
       if (!pool.length) break;
       selected.add(weighted(pool, (p) => p[1] ** 2, random)[0]);
     }
-    for (const n of guesses) {
-      if (selected.size >= 4) break;
-      selected.add(n);
+    if (selected.size < 4 && base.name !== 'Ditto') {
+      const guesses = g.Coach.opponent({ species: form.name, item: stone || 'none', hpPercent: 100 });
+      for (const n of guesses.foe.moves.filter(suitable)) {
+        if (selected.size >= 4) break;
+        selected.add(n);
+      }
     }
     // Species with neither a pool build nor usage data use Coach's coverage
     // heuristic. Assign a legal attacking spread rather than zero investment.
     const physical = base.baseStats.atk >= base.baseStats.spa;
     const fast = base.baseStats.spe >= 85;
-    const points = { [physical ? 'atk' : 'spa']: 32, spe: fast ? 32 : 2, hp: fast ? 2 : 32 };
+    const spread = { [physical ? 'atk' : 'spa']: 32, spe: fast ? 32 : 2, hp: fast ? 2 : 32 };
     const nature = physical ? (fast ? 'Jolly' : 'Adamant') : (fast ? 'Timid' : 'Modest');
     return { species: base.name, ability, item, moves: [...selected],
-      nature: prior?.nature || nature, points: { ...(prior?.points || points) } };
+      nature: prior?.nature || nature, points: { ...(prior?.points || spread) } };
   }
 
   function opponent(preview, seed) {

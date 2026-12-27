@@ -17,7 +17,7 @@
   function speedPlans(me, raw, foe, field) {
     const base = B.battleSpeeds(me, foe, field);
     const hidden = !raw.nature || !(raw.points || raw.evs);
-    const allowScarf = !knownItem(raw) && !field.isMagicRoom && foe.ability !== 'Klutz';
+    const allowScarf = !species.get(foe.species)?.requiredItem && !knownItem(raw) && !field.isMagicRoom && foe.ability !== 'Klutz';
     const items = [allowScarf && foe.item === 'Choice Scarf' ? '' : foe.item];
     if (allowScarf) items.push('Choice Scarf');
     const scenarios = [{ foe, speed: base, tag: '', main: true }];

@@ -79,8 +79,125 @@ window.TrackPanel = (() => {
   // A log can show earlier turns. Keep agreement state only while the
   // latest page remains visible, independent of dialogue OCR.
   let historySample = null, blockedHeader = null;
-  function historyFrame(found) {
+  // Only confirmed effects belong to the persistent field. Retain an
+  // unresolved announcement separately over one command boundary.
+  const screens = ['isAuroraVeil', 'isReflect', 'isLightScreen', 'isTailwind'];
+  const paths = ['attackerSide', 'defenderSide'].flatMap((s) => screens.map((k) => s + '.' + k));
+  const screenPath = (e) => (e.side === 'own' ? 'attackerSide.' : 'defenderSide.') + e.key;
+  const isScreen = (e) => e.kind === 'side' && screens.includes(e.key);
+  const hints = new Map();
+  let lastCast = null, hud = null, historyRead = null;
+  function clearScreens() {
+    hints.clear();
+    lastCast = hud = historyRead = null;
+  }
+  function pruneScreens() {
+    const t = B.info(S);
+    for (const [path, hint] of hints) {
+      if (hint.tracker !== t || t.turn < hint.turn || t.turn > hint.turn + 1 ||
+          !!B.get(S.field, path) === hint.e.value) hints.delete(path);
+    }
+    if (lastCast && (hints.get(screenPath(lastCast.e)) !== lastCast ||
+        Date.now() - lastCast.at > 6500)) lastCast = null;
+    if (hud && (hud.tracker !== t || hud.turn !== t.turn)) hud = null;
+  }
+  function suggest(e, turn, origin, cast = false) {
+    const path = screenPath(e);
+    if (!!B.get(S.field, path) === e.value) {
+      hints.delete(path);
+      return;
+    }
+    const hint = { e, turn, origin, at: Date.now(), tracker: B.info(S), setter: target(e)?.species };
+    hint.initial = B.timerFor(S, path, e.value);
+    hints.set(path, hint);
+    if (cast) lastCast = hint;
+  }
+  function screenHud(found) {
+    if (!screens.includes(found.screen) || finished() || S.autoMessages === false) return;
+    // A fraction may be elapsed or remaining. Show it verbatim, without
+    // guessing a side, restarting a timer or setting an absolute turn.
+    const t = B.info(S);
+    const key = [t.turn, found.screen, found.side, found.counter].join('/');
+    if (hud?.id === key || paths.some((p) => p.endsWith('.' + found.screen) &&
+        (!found.side || p === screenPath({ side: found.side, key: found.screen })) && B.get(S.field, p))) return;
+    hud = { ...found, id: key, tracker: t, turn: t.turn };
+    render();
+  }
+  function ribbon() {
+    pruneScreens();
+    const hint = [...hints.keys()][0];
+    if (hint || (hud && !hud.dismissed))
+      return btn('track', h((hint ? B.fieldName(hint, true) : B.sideKeys[hud.screen] + ' ' + hud.counter) + ' 확인'), 'plain tc-ribbon');
+    const timers = B.info(S).timers;
+    const rows = paths.filter((p) => timers[p] && B.get(S.field, p)).map((p) =>
+      B.fieldName(p, true).replace('오로라베일', '베일').replace('빛의장막', '빛장막') +
+      ' ' + timers[p].left + '턴' + (timers[p].possibleClay ? '?' : ''));
+    if (!rows.length) return '';
+    return btn('track', h(rows.slice(0, 2).join(' · ') + (rows.length > 2 ? ' 외 ' + (rows.length - 2) : '')), 'plain tc-ribbon');
+  }
+  function screenControls() {
+    if (finished()) return '';
+    const prompts = [...hints].map(([path, hint]) =>
+      `<div class="tc-pending"><b>${h(B.fieldName(path, true))} ${hint.e.value ? '시작' : '종료'} 확인</b>
+      <small>${hint.turn}턴 · ${h(hint.origin)}</small><div class="pair">
+      ${btn('screenSkip', '아니요', 'soft', path)}${btn('screenYes', '반영', 'primary', path)}</div></div>`).join('');
+    const read = hud && !hud.dismissed ? `<div class="tc-pending"><b>${h(B.sideKeys[hud.screen] + ' ' + hud.counter)}</b>
+      <small>상단 표시를 읽었습니다. 진영을 선택한 뒤 남은 턴을 확인하세요.</small><div class="triple">
+      ${hud.side === 'foe' ? '' : btn('screenHud', '내 진영', 'sub', 'own')}
+      ${hud.side === 'own' ? '' : btn('screenHud', '상대 진영', 'sub', 'foe')}
+      ${btn('screenHud', '무시', 'soft', 'skip')}</div></div>` : '';
+    return prompts + read;
+  }
+  function screenButtons() {
+    if (finished()) return '';
+    return `<div class="tc-screens">${paths.map((path) => {
+      const active = !!B.get(S.field, path);
+      return btn('toggleScreen', h(B.fieldName(path, true)) + (active ? ' 해제' : ' 추가'), active ? 'sub' : 'soft', path);
+    }).join('')}</div>`;
+  }
+  function setScreen(path, hint) {
+    if (modal !== 'track' || !paths.includes(path) || finished()) return;
+    const t = B.info(S);
+    if (hint && (hint.tracker !== t || t.turn < hint.turn || t.turn > hint.turn + 1)) return show();
+    const value = hint ? hint.e.value : !B.get(S.field, path);
+    hints.delete(path);
+    record(() => {
+      if (!B.change(S, path, value, hint ? '메시지 확인' : '직접')) return;
+      if (value && hint) {
+        const timer = t.timers[path];
+        timer.left -= t.turn - hint.turn;
+        if (hint.setter !== target(hint.e)?.species && hint.initial) {
+          // A switch after an announcement must not lend the next
+          // Pokémon's Light Clay to the earlier setter.
+          t.timers[path] = { ...hint.initial, left: hint.initial.left - (t.turn - hint.turn) };
+        }
+      }
+    });
+    show();
+  }
+  // The log may contain many previous actions. Only surface explicit
+  // side results on the confirmed latest page, for user review only.
+  async function readLogScreens(canvas, turn, tracker) {
+    if (!canvas || S.autoMessages === false || !window.HAS_MESSAGE_OCR || MessageReader.busy ||
+        historyRead?.turn === turn && historyRead.tracker === tracker) return;
+    const job = historyRead = { tracker, turn };
+    try {
+      const out = await MessageReader.read(canvas, true);
+      if (historyRead !== job || historySample?.number !== turn || tracker !== B.info(S) ||
+          tracker.turn !== turn || S.autoMessages === false || !watchOn() || !live ||
+          held || modal || remoteState || page !== 0 || finished()) return;
+      if (!out?.text) return;
+      const changes = EventText.parse(out.text, ctx()).filter(isScreen);
+      if (!changes.length) return;
+      for (const e of changes) suggest(e, turn, '최신 대전 기록');
+      render();
+    } catch {
+      // The numeric turn correction is independent of the Korean OCR worker.
+    }
+  }
+  function historyFrame(found, canvas) {
     if (!found) {
+      historyRead = null;
       historySample = blockedHeader = null;
       return '';
     }
@@ -104,6 +221,7 @@ window.TrackPanel = (() => {
     historySample = { number: turn, at: now, tracker: t };
     if (!consistent) return '기록 ' + turn + '턴 · 다시 확인 중';
     if (turn === t.turn) {
+      void readLogScreens(canvas, turn, t);
       turnCheck = false;
       return turn + '턴 · 기록과 일치';
     }
@@ -112,6 +230,7 @@ window.TrackPanel = (() => {
     if (!advance(turn, '대전 기록 · 최신 턴 번호')) return '현재 ' + from + '턴 유지';
     if (undo) undo.history = turn;
     historySample = { number: turn, at: now, tracker: t };
+    void readLogScreens(canvas, turn, t);
     const text = from + '턴 → ' + turn + '턴 보정';
     tip(text + (skipped ? ' · 미확인 메시지 제외' : ''));
     return text;
@@ -179,6 +298,7 @@ window.TrackPanel = (() => {
       turn: t.turn,
       size: image.width + '/' + image.height,
       menu: observed.menu,
+      down,
       seconds: !observed.menu && down ? null : observed.seconds,
       board,
     });
@@ -200,6 +320,7 @@ window.TrackPanel = (() => {
 
   function reset() {
     blockedHeader = null;
+    clearScreens();
     interrupt();
     turnCheck = false;
     epoch++;
@@ -238,7 +359,8 @@ window.TrackPanel = (() => {
   function timed(path) {
     const t = B.info(S).timers[path];
     return (
-      B.fieldName(path, B.get(S.field, path)) + (t ? ' ' + (t.estimate ? '약 ' : '') + t.left + '턴' : '')
+      B.fieldName(path, B.get(S.field, path)) + (t ? ' ' + (t.estimate ? '약 ' : '') + t.left + '턴' : '') +
+      (t?.possibleClay && t.estimate ? ' (빛의점토면 ' + (t.left + 3) + '턴)' : '')
     );
   }
   function effects() {
@@ -285,7 +407,7 @@ window.TrackPanel = (() => {
   function mini() {
     prune();
     const t = B.info(S);
-    return btn('track', pending ? '확인' : t.turn + (turnCheck ? '턴?' : '턴'), 'plain tc-mini');
+    return btn('track', pending && !hints.size ? '확인' : t.turn + (turnCheck || hints.size ? '턴?' : '턴'), 'plain tc-mini');
   }
   function member(p, key, role) {
     if (!p?.species) return '';
@@ -316,7 +438,7 @@ window.TrackPanel = (() => {
     sheet(
       'track',
       '대전 추적 · ' + t.turn + '턴',
-      `<div class="tc-body">${preview}
+      `<div class="tc-body">${screenControls()}${preview}
    ${turnCheck ? `<div class="tc-pending"><b>다음 턴으로 넘어갔나요?</b><p>명령 화면이 돌아왔습니다. 턴이 그대로라면 현재 턴을 유지하세요.</p>${btn('turnDismiss', '현재 턴 유지', 'soft wide')}</div>` : ''}
    ${t.turnVia ? `<small>현재 턴 반영 근거 · ${h(t.turnVia)}</small>` : ''}
    <div class="pair">${btn('nextTurn', '다음 턴', 'primary')}${btn('field', '필드 수정', 'sub')}</div>
@@ -336,6 +458,7 @@ window.TrackPanel = (() => {
        .join(' · ') || (timers.length ? '남은 턴' : '날씨·필드 효과 없음'),
    )}
    ${timers.map((k) => `<div class="row"><span>${h(timed(k))}</span><span>${btn('timerDown', '−', 'soft', k)} ${btn('timerUp', '+', 'soft', k)}</span></div>`).join('')}</div>
+   ${screenButtons()}
    ${fieldNotes()}
    <small>현재 턴을 포함한 수치입니다. 연장 도구 등으로 다르면 ±로 보정하세요. 게임에서 턴이 지났는데 표시가 그대로라면 ‘다음 턴’을 누르세요.</small>
    <h3>내 선출 · 생존 ${team().filter((p) => !B.dead(p)).length}마리</h3>
@@ -364,6 +487,7 @@ window.TrackPanel = (() => {
     el('autoRead').onchange = (e) => {
       S.autoTurns ??= watchOn();
       S.autoMessages = e.target.checked;
+      if (!S.autoMessages) clearScreens();
       epoch++;
       MessageReader.reset();
       save();
@@ -376,8 +500,8 @@ window.TrackPanel = (() => {
       `<p class="desc">사용한 기술은 ‘한카리아스의 지진!’처럼 느낌표를 넣어 적으세요. 여러 문장은 줄바꿈으로 구분합니다.</p><textarea id="battleText" rows="5" maxlength="1500" placeholder="${h(pn(mine()?.species) || '한카리아스')}의 공격이 크게 올라갔다!&#10;비가 내리기 시작했다!"></textarea><div class="pair">${btn('track', '돌아가기', 'soft')}${btn('trackPreview', '내용 확인', 'primary')}</div>`,
     );
   }
-  function match() {
-    return JSON.stringify([S.spSlot, S.active, mine()?.species, activeFoe()?.species, B.info(S).turn]);
+  function match(turn = B.info(S).turn) {
+    return JSON.stringify([S.spSlot, S.active, mine()?.species, activeFoe()?.species, turn]);
   }
   const target = (e) => (e.side === 'own' ? mine() : activeFoe());
   const who = (e) => (e.side === 'own' ? '내 ' : '상대 ') + shortName(e.species);
@@ -386,6 +510,7 @@ window.TrackPanel = (() => {
   const rankId = (e) => [e.side, e.species, e.key].join(':');
   const stage = (e) => target(e)?.boosts?.[e.key] || 0;
   function prune() {
+    pruneScreens();
     if (!pending) return;
     if (pending.match !== match()) {
       pending = null;
@@ -483,6 +608,16 @@ window.TrackPanel = (() => {
           continue;
         }
         applied.push(e);
+        if (isScreen(e)) {
+          hints.delete(screenPath(e));
+          if (hud?.screen === e.key) hud = null;
+          if (e.value && e.elapsed === 1) B.info(S).timers[screenPath(e)].left--;
+        }
+        if (e.kind === 'move' && !e.failed && !e.screenHandled && via !== '화면') {
+          const effect = B.screenEvent(e);
+          if (effect && !events.some((z) => isScreen(z) && screenPath(z) === screenPath(effect)))
+            suggest(effect, B.info(S).turn, '사용 기술 · 성공 여부 미확인', true);
+        }
         if (e.kind === 'faint') recent.set(faintId(e), Date.now());
         if (e.kind === 'boost') markRank(e);
         if (e.kind === 'clearBoosts' || e.kind === 'faint') resetRanks(e.side);
@@ -497,6 +632,9 @@ window.TrackPanel = (() => {
     if (!changed) return [];
     if (via === '화면') {
       if (applied.some((e) => e.kind === 'move')) watch.signal('기술 사용');
+      else if (applied.some((e) => isScreen(e) && e.value && !e.elapsed)) watch.signal('장막·순풍 시작', true);
+      else if (applied.some((e) => !e.elapsed && ['side', 'field', 'terrain', 'weather'].includes(e.kind)))
+        watch.signal('진영·필드 변화');
       else if (applied.some((e) => ['boost', 'status', 'faint', 'clearBoosts'].includes(e.kind)))
         watch.signal('대전 상태 변화');
     }
@@ -504,6 +642,7 @@ window.TrackPanel = (() => {
       interrupt();
       turnCheck = false;
       pending = null;
+      clearScreens();
     }
     return applied;
   }
@@ -580,15 +719,53 @@ window.TrackPanel = (() => {
     }
     return out;
   }
-  function process(text, score, manual) {
+  function process(text, score, manual, late = false) {
     if (ReplayPanel.phase()) return;
     for (const [k, time] of recent) if (Date.now() - time > 7500) recent.delete(k);
     prune();
     let eventTurn = B.info(S).turn;
     const queued = new Set(pending?.events.map(eventId) || []);
     let duplicateRank;
-    const now = Date.now(),
-      events = normalizeTurns(EventText.parse(text, ctx()), manual, score).filter((e) => {
+    const now = Date.now();
+    let raw = EventText.parse(text, ctx());
+    const failed = EventText.failed(text);
+    if (failed) {
+      for (const e of raw) if (B.screenEvent(e)) e.failed = true;
+      if (!manual && lastCast) {
+        hints.delete(screenPath(lastCast.e));
+        lastCast = null;
+        render();
+      }
+    } else if (!manual && lastCast && !raw.length && lastCast.setter === target(lastCast.e)?.species) {
+      const partial = EventText.screenResult(text, lastCast.e);
+      if (partial) raw = [{ ...partial, elapsed: eventTurn - lastCast.turn }];
+    }
+    if (late) raw = raw.filter(isScreen).map((e) => ({ ...e, elapsed: 1 }));
+    if (!manual) {
+      for (const e of raw) {
+        const effect = B.screenEvent(e);
+        if (e.kind === 'move' && !effect) lastCast = null;
+        if (effect) e.screenHandled = true;
+        if (effect && !failed && !raw.some((z) => isScreen(z) && screenPath(z) === screenPath(effect))) {
+          const path = screenPath(effect);
+          if (!hints.has(path)) suggest(effect, eventTurn, '기술 사용 감지 · 성공 여부 미확인', true);
+        }
+        if (!isScreen(e)) continue;
+        const path = screenPath(e);
+        const hint = hints.get(path);
+        if (hint && hint.e.value === e.value && now - hint.at < 6500) e.elapsed = eventTurn - hint.turn;
+        if (score < 85) {
+          suggest(e, eventTurn - (e.elapsed || 0), '화면 판독 · 확인 필요');
+          render();
+        } else hints.delete(path);
+      }
+      if (score < 85) {
+        // The separate effect prompt is sufficient for an uncertain call.
+        if (raw.some((e) => B.screenEvent(e))) render();
+        raw = raw.filter((e) => !isScreen(e) && !B.screenEvent(e));
+      }
+    }
+    const events = normalizeTurns(raw, manual, score).filter((e) => {
         if (e.kind === 'turn') eventTurn = e.value;
         if (e.kind === 'boost') {
           const last = lastRanks.get(rankId(e));
@@ -607,12 +784,16 @@ window.TrackPanel = (() => {
           return false;
         }
         if (e.kind === 'faint' && score >= 92 && queued.has(eventId(e))) return true;
+        if (B.screenEvent(e) && score >= 85 && queued.has(eventId(e))) return true;
+        if (isScreen(e)) return !!B.get(S.field, screenPath(e)) !== e.value || raw.some((z) =>
+          isScreen(z) && screenPath(e) === screenPath(z) && z.value !== e.value);
         const id = eventTurn + ':' + eventId(e);
         const seen = recent.get(id);
         recent.set(id, now);
         return !seen || now - seen > 7500;
       });
     if (!events.length) {
+      if (!manual && raw.some(isScreen)) render();
       if (manual) tip(duplicateRank
         ? who(duplicateRank) + ' ' + B.stats[duplicateRank.key] + ' ' + signed(stage(duplicateRank)) + ' · 이번 턴 기록됨'
         : '확인할 변화가 없습니다. 이름과 문구를 확인해 주세요.');
@@ -664,13 +845,17 @@ window.TrackPanel = (() => {
     )
       return;
     const turn = match(),
+      number = B.info(S).turn,
+      tracker = B.info(S),
       id = epoch;
     try {
-      const out = await MessageReader.read(canvas, manual);
+      const out = await MessageReader.read(canvas, manual, !manual);
       if (remoteState) return;
-      if (id !== epoch || match() !== turn || (manual ? modal !== 'track' : !!modal || held || page !== 0))
-        return;
-      if (out?.text) process(out.text, out.conf || 0, manual);
+      if (id !== epoch || tracker !== B.info(S) ||
+          (manual ? modal !== 'track' : !!modal || held || page !== 0 || S.autoMessages === false)) return;
+      const late = !manual && tracker.turn === number + 1 && match(number) === turn;
+      if (match() !== turn && !late) return;
+      if (out?.text) process(out.text, out.conf || 0, manual, late);
       else if (manual) tip('읽을 수 있는 메시지가 없습니다.');
     } catch {
       if (manual) tip('메시지를 읽지 못했습니다. 직접 입력을 이용하세요.');
@@ -691,6 +876,8 @@ window.TrackPanel = (() => {
     record(() => {
       v.left = Math.max(1, Math.min(99, v.left + n));
       v.estimate = false;
+      delete v.possibleClay;
+      delete v.setter;
       B.note(S, timed(path) + ' 설정');
     });
     show();
@@ -719,6 +906,8 @@ window.TrackPanel = (() => {
   return {
     card,
     mini,
+    screenHud,
+    ribbon,
     health,
     details,
     reset,
@@ -734,6 +923,24 @@ window.TrackPanel = (() => {
     resetRanks,
     commands: {
       track: show,
+      toggleScreen: (path) => setScreen(path),
+      screenSkip: (path) => { hints.delete(path); pruneScreens(); render(); show(); },
+      screenYes: (path) => {
+        pruneScreens();
+        if (hints.has(path)) setScreen(path, hints.get(path));
+        else show();
+      },
+      screenHud: (side) => {
+        pruneScreens();
+        if (!hud || hud.dismissed) return;
+        hud.dismissed = true;
+        if (['own', 'foe'].includes(side)) {
+          const path = screenPath({ side, key: hud.screen });
+          if (!B.get(S.field, path)) return setScreen(path);
+        }
+        render();
+        show();
+      },
       pickUsedMove,
       usedMove: (i) => {
         const p = mine(),
@@ -783,6 +990,7 @@ window.TrackPanel = (() => {
         turnCheck = false;
         epoch++;
         lastRanks.clear();
+        clearScreens();
         blockedHeader = undo.history || null;
         Object.assign(S, undo.before);
         previousFoe = S.tracker?.lastFoe || null;

@@ -67,6 +67,16 @@ async ({ uri, widths }) => {
   expect(scan(), true, null, 'pair');
   timer(45);
   expect(scan(), true, 45, 'pair and seconds');
+  // All right-anchored controls can move together when a navigation
+  // rail or camera cutout reserves a strip along the edge.
+  plain();
+  g.save();
+  g.translate(-64, 0);
+  circle(1114, 447);
+  circle(1059, 582, true);
+  timer(42);
+  g.restore();
+  expect(scan(), true, 42, 'right inset');
   plain();
   circle(1114, 447, false, false);
   circle(1059, 582, false, false);
@@ -139,7 +149,7 @@ def main():
             if args.seconds is not None and (i == 0 or r['seconds'] is not None):
                 assert r['seconds'] == args.seconds, r
         browser.close()
-    print('Command vision OK | buttons, selection, timer, obscured text, abstention')
+    print('Command vision OK | buttons, right inset, selection, timer, obscured text, abstention')
 
 
 if __name__ == '__main__':

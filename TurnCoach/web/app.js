@@ -415,11 +415,12 @@ function compact() {
   }
   const a = rank().actions[0],
     inLog = waiting && !held && notice.startsWith('대전 기록 · '),
+    ribbon = !inLog && TrackPanel.ribbon(),
     problem = inLog || (waiting && !held && !result.forcedReplacement);
   return `<div class="compact"><div class="row smallNames">${btn('state', h(pn(mine()?.species)) + ' ' + TrackPanel.health(mine()), 'plain', 'own')}${TrackPanel.mini()}${btn('state', problem ? (reading?.foe?.formAmbiguous ? '폼 선택' : '상대 확인') : h(shortName(S.foe.species) || '상대') + ' ' + TrackPanel.health(S.foe), 'plain', 'foe')}</div>
  <button data-a="unfold" class="recommend"><b>${inLog ? '대전 기록' : problem ? '화면 확인 중' : h(a?.title || (result.forcedReplacement ? '출전 후보 없음' : '대전 정보 확인'))}</b><small>${h(inLog ? notice.slice('대전 기록 · '.length) : problem ? notice : compactReason(a))}</small></button>
  <div class="triple">${btn('hold', held ? '인식 재개' : '일시 정지', 'soft')}${btn('iconScan', '선출 인식', 'sub pv-trigger')}${held ? btn('finish', '대전 종료', 'soft tc-finish') : btn('unfold', '상세 · 수정', 'sub')}</div>
- <div class="foot">${!problem && a ? btn('log', '기록', 'plain pv-log', 0) : ''}${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : inLog ? '기록을 닫으면 대전 화면을 다시 읽습니다' : notice)}</div></div>`;
+ <div class="foot">${!problem && a ? btn('log', '기록', 'plain pv-log', 0) : ''}${ribbon || `${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : inLog ? '기록을 닫으면 대전 화면을 다시 읽습니다' : notice)}`}</div></div>`;
 }
 function party() {
   const n = team().length;
@@ -463,7 +464,7 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.14.1 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.14.2 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 추정은 11월 M-C 폼별 표본에 12월 27일 싱글 도구 통계 일부와 보만다의 기술 순위를 반영합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
  <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 파티와 대전 기록은 기기에 저장됩니다. 모델·평가 데이터와 복기 파일은 직접 내보낼 수 있습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
@@ -572,7 +573,6 @@ async function readTerrain(c, auto) {
     S.tracker === t &&
     t.turn === turn &&
     !t.ignoreHudTerrain &&
-    !S.field.terrain &&
     !remoteState &&
     !modal &&
     !ReplayPanel.phase() &&
@@ -582,7 +582,10 @@ async function readTerrain(c, auto) {
     S.active === active;
   if (!valid() || !foe || reading?.multiple || !okName(reading?.foe) || !okHp(reading.foe)) return;
   const found = await MessageReader.terrain(c, reading.regions.foeName, !auto);
-  if (found && valid()) TrackPanel.applyTerrain(found, auto);
+  if (found && valid()) {
+    if (found.screen) TrackPanel.screenHud(found);
+    else if (!S.field.terrain) TrackPanel.applyTerrain(found, auto);
+  }
 }
 async function loadFrame(url, auto) {
   if (
@@ -615,7 +618,7 @@ async function loadFrame(url, auto) {
         lastObserved = lastOwn = '';
         repeat = 0;
         const prior = notice;
-        notice = '대전 기록 · ' + TrackPanel.historyFrame(history);
+        notice = '대전 기록 · ' + TrackPanel.historyFrame(history, c);
         if (notice !== prior) render();
         return;
       }
@@ -624,7 +627,7 @@ async function loadFrame(url, auto) {
     analyze();
     if (auto) {
       TrackPanel.watchFrame(lastFrame, reading);
-      // Battle messages have first use of the OCR worker. Never queue frames.
+      // Dialogue takes priority. Only one additional text strip may wait for OCR.
       TrackPanel.frame(c);
       void readTerrain(c, true);
     } else await readTerrain(c, false);
@@ -1279,6 +1282,7 @@ function setState() {
     confirmForm(p.species);
     recall(p.species);
     S.foe = p;
+    BattleState.checkClay(S, p);
   } else {
     const entering = fieldOnly && i !== S.active;
     S.team[i] = p;
@@ -1394,7 +1398,7 @@ function openLive() {
   if (!native?.start) return tip('플로팅은 Android 앱에서 지원합니다.');
   ask(
     '화면 공유로 분석하기',
-    `${S.example ? '<b>현재 예시 파티입니다.</b><br>' : ''}다른 앱 위에 표시 권한을 허용하세요. 가능하면 공유할 앱으로 게임 하나만 선택하세요.<br><br>선출 화면에서 플로팅 창의 <b>선출 인식</b>을 누르면 상대 아이콘 6개를 읽고 선봉과 후속을 추천합니다.<br><br>이름과 HP, 한국어 대전 메시지를 약 0.7초 간격으로 확인합니다. 짧은 문구는 놓칠 수 있습니다. 이미지를 저장하거나 전송하지 않습니다.<br><br>허용된 연습에서만 사용하세요. 랭크배틀·대회에서 비인가 도구 사용은 제재 대상이 될 수 있습니다. 창의 ×를 누르면 공유가 끝납니다.`,
+    `${S.example ? '<b>현재 예시 파티입니다.</b><br>' : ''}다른 앱 위에 표시 권한을 허용하세요. 가능하면 공유할 앱으로 게임 하나만 선택하세요.<br><br>선출 화면에서 플로팅 창의 <b>선출 인식</b>을 누르면 상대 아이콘 6개를 읽고 선봉과 후속을 추천합니다.<br><br>이름과 HP, 한국어 대전 메시지를 빠르면 약 0.42초마다 확인합니다. 짧은 문구는 놓칠 수 있습니다. 이미지를 저장하거나 전송하지 않습니다.<br><br>허용된 연습에서만 사용하세요. 랭크배틀·대회에서 비인가 도구 사용은 제재 대상이 될 수 있습니다. 창의 ×를 누르면 공유가 끝납니다.`,
     'begin',
     '공유 요청',
   );
@@ -1691,6 +1695,11 @@ document.addEventListener('click', (e) => {
       'saveState',
       'applyField',
       'trackAccept',
+      'screenYes',
+      'toggleScreen',
+      'screenHud',
+      'timerDown',
+      'timerUp',
       'nextTurn',
       'syncTurn',
       'trackUndo',

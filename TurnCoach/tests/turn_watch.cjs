@@ -210,6 +210,78 @@ start();
 away(1);
 assert.equal(back({ ...board, hp: 40 }), null);
 assert.equal(turn, 1);
+// Sharing started between the first command and move animation. A confirmed
+// move, but not a send-out, weather, Intimidate or time alone, anchors it.
+for (const [event, action, expect] of [
+  ['기술 사용', undefined, 2], ['턴 종료 문구', undefined, 2], ['장막 설치', true, 2],
+  ['대전 상태 변화', undefined, 1], ['장막·필드 변화', undefined, 1], ['', undefined, 1],
+]) {
+  watch.reset();
+  turn = 1;
+  away(6);
+  if (event) assert.equal(watch.signal(event, action), expect === 2);
+  away(10);
+  back(board, 44);
+  assert.equal(turn, expect);
+  assert.equal(back(board, 42), null);
+}
+// The first return can arrive while a real action is being decoded.
+watch.reset();
+turn = 1;
+away(5);
+step(true, 45);
+assert.equal(watch.signal('기술 사용'), true);
+assert.equal(step(true, 44).next, 2);
+assert.equal(back(board, 43), null);
+// A switch timer at the point of a KO must not use up the old command.
+start();
+away(5);
+watch.signal('기술 사용');
+for (let n=0; n<6; n++)
+  assert.equal(step(true, 45-n, onlyFoe, {down:true}), null);
+away(8);
+assert.equal(back({ ...board, own:3 }, 45).next, 2);
+assert.equal(back({ ...board, own:3 }, 43), null);
+// Ended a selection at 43 seconds. The next two read 45 then 44. The old
+// '+3 at second frame' rule missed a full non-damaging turn.
+watch.reset();
+turn = 1;
+back(board, 44);
+away(8);
+assert.equal(back(board, 45).cause, '선택 시간 갱신');
+away(7);
+assert.equal(back(board, 45), null);
+assert.equal(turn, 2);
+// Two old bars on return, followed by a late stable change.
+start();
+away(4);
+assert.equal(back().check, true);
+assert.equal(back({ ...board, hp:57 }).next, 2);
+assert.equal(back({ ...board, hp:57 }), null);
+start();
+away(4);
+assert.equal(back().check, true);
+for (let j=0;j<6;j++) assert.equal(step(true), null);
+assert.equal(back({ ...board, hp:57 }), null);
+assert.equal(turn,1);
+// One real command frame between animations. Its own HP and the previous
+// action corroborate a fast tap even when the timer did not reset by +3.
+start();
+away(4);
+assert.equal(watch.signal('기술 사용'), true);
+assert.equal(step(true, 21, { ...board, hp:53 }), null);
+assert.equal(step(false, null, null).next, 2);
+assert.equal(watch.signal('기술 사용'), true);
+away(5);
+assert.equal(back({ ...board, hp:30 }, 43).next, 3);
+assert.equal(back({ ...board, hp:30 }, 41), null);
+start();
+away(4);
+watch.signal('기술 사용');
+step(true, 25);
+away(5);
+assert.equal(turn,1);
+assert.equal(back(board, 43).next, 2);
 console.log(
-  'Turn watch OK: command cycles, partial HUD, fast selections, switches, timers, noise, interruption, double count',
+  'Turn watch OK: command cycles, missed opener, partial HUD, fast selections, KO, late bars, timers and interruptions',
 );

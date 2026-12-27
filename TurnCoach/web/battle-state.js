@@ -127,6 +127,55 @@ window.BattleState = (() => {
     if (path in globalKeys || /\.(isReflect|isLightScreen|isAuroraVeil)$/.test(path)) return 5;
     return 0;
   }
+  const screenMoves = new Map([
+    ['Aurora Veil', 'isAuroraVeil'],
+    ['Reflect', 'isReflect'],
+    ['Light Screen', 'isLightScreen'],
+    ['Tailwind', 'isTailwind'],
+  ]);
+  // The announcement alone cannot establish success. Return a proposed
+  // change for explicit confirmation, without modifying the battle.
+  function screenEvent(e) {
+    if (e?.kind !== 'move' || !['own', 'foe'].includes(e.side) || !e.species) return null;
+    const key = screenMoves.get(e.value);
+    return key ? { kind: 'side', side: e.side, key, value: true, species: '' } : null;
+  }
+  // A reveal (even Knock Off) can identify what was held at setup.
+  // Receiving an item later must not extend existing screens.
+  function checkClay(s, p, acquired = false) {
+    if (!p?.species || !p.item) return;
+    for (const timer of Object.values(info(s).timers)) {
+      if (!timer.possibleClay || timer.setter !== p.species) continue;
+      if (!acquired && timer.estimate && p.item === 'Light Clay') timer.left += 3;
+      delete timer.possibleClay;
+      delete timer.setter;
+    }
+  }
+  function timerFor(s, path, v) {
+    const d = duration(path, v);
+    if (!d) return null;
+    const timer = { left: d, estimate: true };
+    // With a screen, we know which side set it. Weather messages omit the
+    // setter, so guessing the rock from either active would overstate its life.
+    if (d === 5 && path.includes('.')) {
+      const own = path.startsWith('attackerSide.');
+      const p = own ? s.team[s.active] : s.foe?.species ? s.foe : info(s).lastFoe;
+      if (
+        !p?.itemState &&
+        !p?.itemConsumed &&
+        !p?.itemLost &&
+        !s.field.isMagicRoom &&
+        (p?.ability !== 'Klutz' || p.abilityState === 'suppressed')
+      ) {
+        if (p?.item === 'Light Clay') timer.left += 3;
+        else if (!own && !p?.item) {
+          timer.possibleClay = true;
+          if (p?.species) timer.setter = p.species;
+        }
+      }
+    }
+    return timer;
+  }
   function change(s, path, v, via, restart = false) {
     if (!paths.includes(path)) return false;
     const old = get(s.field, path);
@@ -135,21 +184,8 @@ window.BattleState = (() => {
     if (path === 'terrain') delete t.hudTerrain;
     put(s.field, path, v);
     delete t.timers[path];
-    let d = duration(path, v);
-    // With a screen, we know which side set it. Weather messages omit the
-    // setter, so guessing the rock from either active would overstate its life.
-    if (d === 5 && path.includes('.')) {
-      const p = path.startsWith('attackerSide.') ? s.team[s.active] : s.foe?.species ? s.foe : t.lastFoe;
-      if (
-        p?.item === 'Light Clay' &&
-        !p.itemState &&
-        !p.itemConsumed &&
-        !s.field.isMagicRoom &&
-        (p.ability !== 'Klutz' || p.abilityState === 'suppressed')
-      )
-        d = 8;
-    }
-    if (d) t.timers[path] = { left: d, estimate: true };
+    const timer = timerFor(s, path, v);
+    if (timer) t.timers[path] = timer;
     note(s, fieldName(path, v || old) + (v ? ' 시작' : ' 종료'), via);
     return true;
   }
@@ -246,15 +282,13 @@ window.BattleState = (() => {
     if (e.kind === 'weather' || e.kind === 'terrain' || e.kind === 'field')
       return change(s, e.kind === 'field' ? key : e.kind, v, via, true);
     if (e.kind === 'side') {
+      if (!['own', 'foe'].includes(e.side)) return false;
       const path = (e.side === 'own' ? 'attackerSide.' : 'defenderSide.') + key;
       const levels = key === 'spikes' ? 3 : key === 'toxicSpikes' ? 2 : 0;
-      return change(
-        s,
-        path,
-        levels ? (v ? Math.min(levels, 1 + (get(s.field, path) || 0)) : 0) : v,
-        via,
-        !levels,
-      );
+      // A second read, including a delayed result after confirmation,
+      // cannot refresh an active screen or overwrite a manual countdown.
+      const next = levels ? (v ? Math.min(levels, 1 + (get(s.field, path) || 0)) : 0) : v;
+      return change(s, path, next, via);
     }
     if (e.kind === 'clearBoosts' && e.side === 'both') {
       for (const p of [own, foe]) if (p) p.boosts = {};
@@ -308,6 +342,7 @@ window.BattleState = (() => {
         p.itemState = v === 'used' || v === 'removed' ? v : '';
         delete p.itemConsumed;
         window.Coach?.observeItem?.(p, v);
+        if (e.side === 'foe') checkClay(s, p, v === 'acquired');
         if (e.item === 'White Herb' && v === 'used')
           for (const k of Object.keys(stats)) if (p.boosts?.[k] < 0) p.boosts[k] = 0;
         break;
@@ -345,6 +380,9 @@ window.BattleState = (() => {
     get,
     put,
     change,
+    screenEvent,
+    timerFor,
+    checkClay,
     fieldName,
     paths,
     duration,

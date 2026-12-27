@@ -160,6 +160,27 @@ def run(browser):
     js("() => {reader.reset();window.Worker=original;window.HAS_MESSAGE_OCR=false}")
     assert js("reader.read(frame,true)") is None
     js("window.HAS_MESSAGE_OCR=true")
+    js("""()=>{
+      window.Worker=class {
+        constructor(){window.worker=this}
+        postMessage(){}
+        terminate(){}
+        deliver(text){this.onmessage({data:{text,conf:94}})}
+      };
+      window.first=reader.read(draw('상대 나인테일의/오로라베일!'),false,true);
+    }""")
+    page.wait_for_timeout(440)
+    js("""()=>{
+      window.second=reader.read(draw('상대는 오로라베일로/물리공격과 특수공격에 강해졌다!'),false,true);
+      worker.deliver('상대 나인테일의 오로라베일!');
+      worker.deliver('상대는 오로라베일로 물리공격과 특수공격에 강해졌다!');
+    }""")
+    assert js("first.then(v=>v.text.includes('나인테일'))")
+    assert js("second.then(v=>EventText.parse(v.text,ctx)[0].key==='isAuroraVeil')")
+    js("()=>{reader.reset();window.first=reader.read(frame,false,true)}")
+    page.wait_for_timeout(440)
+    js("()=>{window.second=reader.read(draw('비가 내리기 시작했다!'),false,true);reader.reset();window.Worker=original}")
+    assert js("Promise.all([first,second])") == [None, None]
     print("OCR lifecycle, duplication, review, failure and battle reset checks passed")
     if APK or OCR:
         messages = [
