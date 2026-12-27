@@ -1,0 +1,216 @@
+"""Check turn-log synchronization in an isolated APK overlay.
+
+QA_APK and CHROME select the build and browser. Optional local inputs are
+QA_HISTORY_FRAME (latest turn 6), QA_GRASS_FRAME (command menu), and
+QA_SELECTION_FRAME (team selection). No input images are persisted.
+"""
+import base64
+import os
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+from upgrade_ui import ROOT, URL, session
+
+
+def run(browser):
+    apk = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.1.apk')
+    ctx, page, js, click, _, errors = session(browser, apk)
+    ctx.add_init_script('window.Turn={expand:()=>{},pause:v=>window.paused=v,ready:()=>{},keyboard:()=>{}}')
+    page.goto(URL + '?live')
+    page.set_viewport_size({'width': 258, 'height': 187})
+    js("""()=>{
+        window.setupHistory=()=>{
+            S.team=exampleTeam(); S.active=0; resetBattle(); expanded=false;
+            S.team[1]=S.team[0];
+            S.team[0]={species:'Rillaboom', ability:'Grassy Surge', moves:['Grassy Glide','Wood Hammer',
+                'Knock Off','U-turn'], item:'Choice Band', selected:true, points:{hp:28,atk:32,spe:6},
+                nature:'Adamant', hpPercent:100, boosts:{atk:1}};
+            S.foe=blank('Umbreon',80); S.seen.Dragonite=blank('Dragonite',65);
+            S.example=false; S.source='직접 입력'; waiting=false;
+            S.autoMessages=false; S.autoTurns=true;
+            BattleState.change(S,'weather','Rain','직접');
+            S.tracker.timers.weather.left=8;
+            BattleState.change(S,'attackerSide.isTailwind',true,'직접');
+            save(); render();
+        };
+        window.logHit=(turn,latest=true)=>{TrackPanel.historyFrame({turn,latest})};
+        window.logPair=(turn,latest=true)=>{logHit(turn,latest); logHit(turn,latest)};
+        setupHistory();
+    }""")
+
+    def state(turn):
+        actual = js("""[S.tracker.turn, S.tracker.timers.weather?.left,
+            !!S.field.attackerSide.isTailwind, JSON.parse(localStorage.getItem(key)).tracker.turn]""")
+        assert actual == [turn, 9 - turn, turn < 5, turn], actual
+        assert not errors, errors
+
+    def undo():
+        click('track')
+        page.set_viewport_size({'width': 348, 'height': 305})
+        click('trackUndo')
+        click('back')
+        page.set_viewport_size({'width': 258, 'height': 187})
+        state(1)
+
+    # Synthetic headers cover one-, two- and three-digit values independently
+    # of the optional photographic fixture. The leading rectangle stands for
+    # the bounding box of the Korean turn label.
+    failures = js("""()=>{
+ const c=document.createElement('canvas'); c.width=1440; c.height=900;
+ const g=c.getContext('2d',{willReadFrequently:true});
+ function generate(value,font) {
+   g.fillStyle='#131448';g.fillRect(0,0,1440,900);
+   g.fillStyle='#534bad';g.fillRect(120,38,1200,57);
+   const arrow=(side,on)=>{
+    g.fillStyle=on?'#cec9f6':'#807ca1';
+    g.beginPath();g.moveTo(720+side*138,66);g.lineTo(720+side*122,49);g.lineTo(720+side*122,82);g.fill();
+   };
+   arrow(-1,value!==1);arrow(1,false);
+   g.font=font;
+   const label=String(value); const x=720-(38+g.measureText(label).width)/2;
+   g.fillStyle='white';g.fillRect(x,53,22,27);
+   g.fillText(label,x+38,79);
+   return HistoryVision.scan(g.getImageData(0,0,1440,900));
+ }
+ const fails=[];
+ for (const font of ['35px sans-serif','bold 33px sans-serif','32px sans-serif'])
+ for (const n of [1,2,3,4,5,6,7,8,9,10,11,12,17,21,26,36,42,50,64,74,99,100,101,118,148,212,999]) {
+   const result=generate(n,font);
+   if (!result?.latest || result?.turn!==n) fails.push([font,n,result?.turn]);
+ }
+ return fails;
+ }""")
+    assert not failures, failures
+    print('81 synthetic turn headings across three fonts OK')
+
+    # A past page may still have a higher number than the stalled tracker.
+    js("()=>{logPair(5,false);logPair(null);logHit(6)}")
+    state(1)
+    js("()=>{logHit(7);logHit(6)}")
+    state(1)
+    js("logHit(6)")
+    state(6)
+    stamp = js('S.tracker.seq')
+    js("()=>{logPair(6);logPair(2);logPair(7,false)}")
+    state(6)
+    assert js("S.tracker.seq") == stamp
+    undo()
+    js("logPair(6)")
+    state(1)
+    js("()=>{TrackPanel.historyFrame(null);logPair(6)}")
+    state(6)
+    js("""()=>{
+        setupHistory();
+        TrackPanel.process('고릴타의 공격이 크게 올라갔다!',65,false);
+        logPair(6);
+    }""")
+    state(6)
+    assert js("mine().boosts.atk===1 && !TrackPanel.mini().includes('확인')")
+    js("()=>{setupHistory();S.autoTurns=false;S.autoMessages=true;logPair(6)}")
+    state(1)
+    js("()=>{setupHistory();delete S.autoTurns;logPair(6)}")
+    state(6)
+    js("()=>{setupHistory();logHit(6);TrackPanel.interrupt();logHit(6)}")
+    state(1)
+    click('hold')
+    assert js('held && paused')
+    js('logPair(6)')
+    state(1)
+    click('hold')
+    js("()=>{setupHistory();TrackPanel.process('승부에서 이겼다!',99,false);logPair(6)}")
+    state(1)
+    assert js("ReplayPanel.phase() && S.tracker.book.result==='win'")
+    print('Latest page, agreement, no rewind, timers, undo, pause, opt-out and battle end OK')
+
+    # Reproduce the Android capture path before calling the normal live bridge.
+    def load_frame(name):
+        data = base64.b64encode(Path(os.environ[name]).read_bytes()).decode('ascii')
+        return js("""async ([name,data])=>{
+            const img=new Image(); img.src='data:image/webp;base64,'+data; await img.decode();
+            const canvas=document.createElement('canvas');
+            const scale=Math.min(1,1440/Math.max(img.width,img.height));
+            canvas.width=Math.round(scale*img.width); canvas.height=Math.round(scale*img.height);
+            const c=canvas.getContext('2d',{willReadFrequently:true});
+            c.drawImage(img,0,0,canvas.width,canvas.height);
+            const url=canvas.toDataURL('image/jpeg',.95);
+            window[name]=url.split(',')[1];
+            const copy=new Image(); copy.src=url; await copy.decode();
+            c.drawImage(copy,0,0);
+            return HistoryVision.scan(c.getImageData(0,0,canvas.width,canvas.height));
+        }""", [name, data])
+
+    def frames(name, count):
+        js("""async ([name,count])=>{for(let i=0;i<count;i++)await liveFrame(window[name])}""",
+           [name, count])
+        assert not errors, errors
+
+    menu = 'QA_GRASS_FRAME'
+    selection = 'QA_SELECTION_FRAME'
+    history = 'QA_HISTORY_FRAME'
+    for name in [menu, selection]:
+        if os.getenv(name):
+            assert load_frame(name) is None, name
+    if os.getenv(history):
+        found = load_frame(history)
+        assert found and found['turn'] == 6 and found['latest'] is True, found
+        # Mirror the active left arrow to model an older browsable page.
+        # Cover the arrow to model an unreadable page, not the latest one.
+        earlier, covered = js("""async name=>{
+            const img=new Image(); img.src='data:image/jpeg;base64,'+window[name]; await img.decode();
+            const canvas=document.createElement('canvas');
+            const w=canvas.width=img.width,h=canvas.height=img.height;
+            const c=canvas.getContext('2d',{willReadFrequently:true});
+            c.drawImage(img,0,0);
+            const scan=()=>HistoryVision.scan(c.getImageData(0,0,w,h));
+            c.save(); c.translate(w,0); c.scale(-1,1);
+            c.drawImage(img,.394*w,.052*h,.032*w,.045*h,.394*w,.052*h,.032*w,.045*h);
+            c.restore();
+            const earlier=scan();
+            c.fillStyle='#5147a9'; c.fillRect(.574*w,.052*h,.032*w,.045*h);
+            return [earlier,scan()];
+        }""", history)
+        assert earlier and earlier['turn'] == 6 and not earlier['latest'], earlier
+        assert not covered or not covered['latest'], covered
+        js('setupHistory()')
+        click('hold')
+        frames(history, 3)
+        state(1)
+        click('hold')
+        js('()=>{setupHistory();S.autoTurns=false}')
+        frames(history, 3)
+        state(1)
+        js('setupHistory()')
+        if os.getenv(menu):
+            frames(menu, 3)
+            state(1)
+        before = js("""[mine().species, mine().hpPercent, mine().boosts.atk, S.team[1].hpPercent,
+            S.seen.Dragonite.hpPercent, TrackPanel.activeFoe().species, TrackPanel.activeFoe().hpPercent]""")
+        frames(history, 1)
+        state(1)
+        frames(history, 1)
+        state(6)
+        assert '6턴' in page.inner_text('.tc-mini')
+        assert '대전 기록' in page.inner_text('.compact')
+        stamp = js('S.tracker.seq')
+        frames(history, 4)
+        state(6)
+        assert js('S.tracker.seq') == stamp
+        assert before == js("""[mine().species, mine().hpPercent, mine().boosts.atk, S.team[1].hpPercent,
+            S.seen.Dragonite.hpPercent, TrackPanel.activeFoe().species, TrackPanel.activeFoe().hpPercent]""")
+        assert js("!S.field.terrain && !ReplayPanel.phase()")
+        if os.getenv(menu):
+            frames(menu, 5)
+            state(6)
+            assert js("!waiting && S.foe.species==='Rotom-Heat'")
+        print('Local turn-6 capture through liveFrame, state isolation and repeated-frame checks OK')
+    assert not errors, errors
+    ctx.close()
+
+
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv('CHROME'), args=['--disable-gpu'])
+        try:
+            run(browser)
+        finally:
+            browser.close()

@@ -414,11 +414,12 @@ function compact() {
     </div>`;
   }
   const a = rank().actions[0],
-    problem = waiting && !held && !result.forcedReplacement;
+    inLog = waiting && !held && notice.startsWith('대전 기록 · '),
+    problem = inLog || (waiting && !held && !result.forcedReplacement);
   return `<div class="compact"><div class="row smallNames">${btn('state', h(pn(mine()?.species)) + ' ' + TrackPanel.health(mine()), 'plain', 'own')}${TrackPanel.mini()}${btn('state', problem ? (reading?.foe?.formAmbiguous ? '폼 선택' : '상대 확인') : h(shortName(S.foe.species) || '상대') + ' ' + TrackPanel.health(S.foe), 'plain', 'foe')}</div>
- <button data-a="unfold" class="recommend"><b>${problem ? '화면 확인 중' : h(a?.title || (result.forcedReplacement ? '출전 후보 없음' : '대전 정보 확인'))}</b><small>${h(problem ? notice : compactReason(a))}</small></button>
+ <button data-a="unfold" class="recommend"><b>${inLog ? '대전 기록' : problem ? '화면 확인 중' : h(a?.title || (result.forcedReplacement ? '출전 후보 없음' : '대전 정보 확인'))}</b><small>${h(inLog ? notice.slice('대전 기록 · '.length) : problem ? notice : compactReason(a))}</small></button>
  <div class="triple">${btn('hold', held ? '인식 재개' : '일시 정지', 'soft')}${btn('iconScan', '선출 인식', 'sub pv-trigger')}${held ? btn('finish', '대전 종료', 'soft tc-finish') : btn('unfold', '상세 · 수정', 'sub')}</div>
- <div class="foot">${!problem && a ? btn('log', '기록', 'plain pv-log', 0) : ''}${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : notice)}</div></div>`;
+ <div class="foot">${!problem && a ? btn('log', '기록', 'plain pv-log', 0) : ''}${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : inLog ? '기록을 닫으면 대전 화면을 다시 읽습니다' : notice)}</div></div>`;
 }
 function party() {
   const n = team().length;
@@ -462,7 +463,7 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.14.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.14.1 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
  <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 파티와 대전 기록은 기기에 저장됩니다. 모델·평가 데이터와 복기 파일은 직접 내보낼 수 있습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
@@ -604,6 +605,22 @@ async function loadFrame(url, auto) {
     ctx.drawImage(img, 0, 0, c.width, c.height);
     lastFrame = ctx.getImageData(0, 0, c.width, c.height);
     lastStamp = Date.now();
+    if (auto) {
+      const history = HistoryVision.scan(lastFrame);
+      if (history) {
+        // The log hides both HP bars. Do not clear the previous combatants
+        // or feed old messages into the ordinary battle/turn detector.
+        waiting = true;
+        reading = null;
+        lastObserved = lastOwn = '';
+        repeat = 0;
+        const prior = notice;
+        notice = '대전 기록 · ' + TrackPanel.historyFrame(history);
+        if (notice !== prior) render();
+        return;
+      }
+      TrackPanel.historyFrame(null);
+    }
     analyze();
     if (auto) {
       TrackPanel.watchFrame(lastFrame, reading);

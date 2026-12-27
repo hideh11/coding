@@ -378,13 +378,26 @@ public final class CaptureService extends Service {
     return t;
   }
 
+  private String panelTitle() {
+    String name = "⠿  턴코치 랩";
+    try {
+      String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+      return version == null || version.isEmpty() ? name : name + " " + version;
+    } catch (android.content.pm.PackageManager.NameNotFoundException ex) {
+      return name;
+    }
+  }
+
   private void makePanel() {
     panel = new LinearLayout(overlayContext);
     panel.setOrientation(LinearLayout.VERTICAL);
     panel.setBackgroundColor(0xfff5f6fa);
     LinearLayout bar = new LinearLayout(overlayContext);
     panel.addView(bar, new LinearLayout.LayoutParams(-1, dp(35)));
-    TextView handle = control(bar, "⠿  턴코치 랩", "드래그하여 이동", 0);
+    String title = panelTitle();
+    TextView handle = control(bar, title, title + " · 드래그하여 이동", 0);
+    handle.setSingleLine();
+    handle.setEllipsize(android.text.TextUtils.TruncateAt.END);
     TextView fold = control(bar, "−", "접기 또는 펼치기", 40);
     TextView close = control(bar, "×", "화면 공유 종료", 40);
     web = LocalPage.create(overlayContext, new Bridge());
@@ -424,6 +437,7 @@ public final class CaptureService extends Service {
     fold.setOnClickListener(
         v -> {
           collapsed = !collapsed;
+          handle.setText(collapsed ? "⠿  턴코치 랩" : title);
           fold.setText(collapsed ? "+" : "−");
           if (collapsed) new Bridge().keyboard(false);
           web.setVisibility(collapsed ? View.GONE : View.VISIBLE);

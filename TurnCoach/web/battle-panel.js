@@ -75,8 +75,49 @@ window.TrackPanel = (() => {
   // Never persist camera observations, menu state or countdown readings.
   const watch = TurnWatch.create();
   let turnCheck = false;
-  const watchOn = () => S.autoTurns ?? S.autoMessages !== false;
+  const watchOn = () => S.autoTurns !== false;
+  // A log can show earlier turns. Keep agreement state only while the
+  // latest page remains visible, independent of dialogue OCR.
+  let historySample = null, blockedHeader = null;
+  function historyFrame(found) {
+    if (!found) {
+      historySample = blockedHeader = null;
+      return '';
+    }
+    watch.reset();
+    epoch++; // discard a previous dialogue job that returns over the log
+    const t = B.info(S);
+    const { turn, latest } = found;
+    if (!live || !watchOn() || held || modal || remoteState || page !== 0 || finished()) {
+      historySample = null;
+      return '턴 자동 추적 중지됨';
+    }
+    if (!Number.isInteger(turn) || turn < 1 || turn > 999 || !latest || turn < t.turn || turn === blockedHeader) {
+      historySample = null;
+      if (turn === blockedHeader && turn) return '되돌린 턴 유지 · 기록을 닫아 주세요';
+      if (turn && (!latest || turn < t.turn)) return '이전 기록 ' + turn + '턴 · 현재 ' + t.turn + '턴 유지';
+      return '턴 번호와 양쪽 화살표를 확인 중';
+    }
+    const now = Date.now();
+    const consistent = historySample?.number === turn && historySample.tracker === t &&
+      now >= historySample.at && now - historySample.at < 4000;
+    historySample = { number: turn, at: now, tracker: t };
+    if (!consistent) return '기록 ' + turn + '턴 · 다시 확인 중';
+    if (turn === t.turn) {
+      turnCheck = false;
+      return turn + '턴 · 기록과 일치';
+    }
+    const from = t.turn;
+    const skipped = !!pending;
+    if (!advance(turn, '대전 기록 · 최신 턴 번호')) return '현재 ' + from + '턴 유지';
+    if (undo) undo.history = turn;
+    historySample = { number: turn, at: now, tracker: t };
+    const text = from + '턴 → ' + turn + '턴 보정';
+    tip(text + (skipped ? ' · 미확인 메시지 제외' : ''));
+    return text;
+  }
   function interrupt() {
+    historySample = null;
     watch.reset();
   }
   function finished() {
@@ -124,37 +165,41 @@ window.TrackPanel = (() => {
     const o = scan?.own,
       f = scan?.foe,
       t = B.info(S);
-    const valid =
-      okName(o) &&
-      okName(f) &&
-      okHp(o) &&
-      okHp(f) &&
-      o.hp > 0 &&
-      f.hp > 0 &&
-      team().some((p) => p.species === o.name);
-    const board = valid ? { own: sp(o.name)?.num, foe: sp(f.name)?.num, hp: o.hp, other: f.hp } : null;
+    const own = okName(o) && team().some(p => p.species === o.name) ? sp(o.name)?.num : null;
+    const foe = okName(f) ? sp(f.name)?.num : null;
+    const board = own || foe ? {
+      own, foe,
+      hp: own && okHp(o) && o.hp > 0 ? o.hp : null,
+      other: foe && okHp(f) && f.hp > 0 ? f.hp : null,
+    } : null;
+    const down = B.dead(mine()) || B.dead(activeFoe());
     const observed = CommandVision.scan(image);
     const hit = watch.step({
       time: Date.now(),
       turn: t.turn,
       size: image.width + '/' + image.height,
       menu: observed.menu,
-      seconds: observed.seconds,
+      seconds: !observed.menu && down ? null : observed.seconds,
       board,
     });
     if (!hit || t.turn >= 999) return;
     prune();
-    if (hit.check || pending || B.dead(mine()) || B.dead(activeFoe())) {
-      // Never discard an unconfirmed battle message to make a turn advance.
+    if (hit.check || down || pending?.events.some(e => e.kind === 'end')) {
+      // A possible match end or an unfinished forced switch needs review.
       if (hit.next) interrupt();
       turnCheck = true;
       render();
       return;
     }
-    if (advance(hit.next, '명령 복귀 · ' + hit.cause, true)) tip(hit.next + '턴 · ' + hit.cause);
+    // Uncertain messages belong to the previous turn. They cannot veto
+    // an independently confirmed turn or be replayed on a different matchup.
+    const skipped = !!pending;
+    if (advance(hit.next, '명령 복귀 · ' + hit.cause, true))
+      tip(hit.next + '턴 · ' + hit.cause + (skipped ? ' · 미확인 메시지 제외' : ''));
   }
 
   function reset() {
+    blockedHeader = null;
     interrupt();
     turnCheck = false;
     epoch++;
@@ -304,7 +349,7 @@ window.TrackPanel = (() => {
    }
    <h3>최근 변화</h3><ol>${log || '<li>아직 기록이 없습니다.</li>'}</ol>
    ${toggle('autoTurns', '플로팅 중 턴 자동 추적', watchOn())}
-   <small>명령 화면이 돌아오면 HP, 교체, 기술 메시지 또는 선택 시간 변화를 확인합니다. 근거가 부족하면 턴 번호에 ?를 표시합니다.</small>
+   <small>명령 화면이 돌아오면 HP, 교체, 기술 메시지와 선택 시간을 비교합니다. 턴이 어긋나면 게임의 최신 대전 기록을 열어 상단 번호와 양쪽 화살표가 2초 정도 보이게 하세요. 같은 번호를 두 번 읽으면 앞으로 맞춥니다.</small>
    ${toggle('autoRead', '플로팅 중 한국어 메시지 자동 인식', S.autoMessages !== false)}
    <small>실험 기능입니다. 화면 하단의 짧은 문구는 놓칠 수 있습니다. 확실하지 않은 결과는 확인 후 적용합니다. 기절을 잘못 읽었다면 직접 HP를 수정하세요.</small></div>`,
     );
@@ -679,6 +724,7 @@ window.TrackPanel = (() => {
     reset,
     frame,
     watchFrame,
+    historyFrame,
     interrupt,
     applyTerrain,
     process,
@@ -737,6 +783,7 @@ window.TrackPanel = (() => {
         turnCheck = false;
         epoch++;
         lastRanks.clear();
+        blockedHeader = undo.history || null;
         Object.assign(S, undo.before);
         previousFoe = S.tracker?.lastFoe || null;
         undo = null;

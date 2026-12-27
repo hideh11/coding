@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from upgrade_ui import ROOT, URL, session
 
-APK = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.0.apk')
+APK = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.1.apk')
 
 
 def run(browser):
@@ -99,12 +99,16 @@ def run(browser):
     js("threads[0].emit({type:'game',index:0,outcome:'W'})")
     click('trioSim')
     assert js("threads[0].closed && el('tsBar').value===1")
+    assert page.locator('.trio-tabs span').first.inner_text() == '1승 · 1전'
+    assert '100%' not in page.inner_text('#tsDetail') and '1승 0무 0패' in page.inner_text('#tsDetail')
     page.select_option('#tsRounds','30')
     click('trioSim')
     js("threads[0].emit({type:'done'})")
     assert js("threads[1].payload.rounds===30 && el('tsBar').value===0 && el('tsBar').max===90")
     js("threads[1].finish([0,15,16])")
     assert js("threads[1].closed && el('tsBar').value===90 && el('tsList').hidden")
+    assert page.locator('.trio-tabs span').all_text_contents() == ['0% · 30전','50% · 30전','53.3% · 30전']
+    assert '모의 승률' in page.inner_text('#tsDetail')
     page.select_option('#tsRounds','10')
     click('trioSim')
     js("threads[2].finish([5,5,5,0,0,0,9])")

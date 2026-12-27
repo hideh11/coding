@@ -8,12 +8,47 @@
     if (a == null || b == null || b > a || a - b > 3) return null;
     return b;
   }
-  function difference(before, after) {
+  const sides = [['own', 'hp'], ['foe', 'other']];
+  const healthy = (n) => Number.isFinite(n) && n > 0 && n <= 100;
+  const visible = (board) => sides.some(([id, hp]) => board?.[id] && healthy(board[hp]));
+  // A name or HP bar obscured by an animation on one side does not make
+  // the independent observation on the other side unusable. Never coerce
+  // a missing HP reading to zero or infer a switch from a missing name.
+  function stableBoard(a, b) {
+    if (!a || !b) return null;
+    const out = {};
+    for (const [id, hp] of sides) {
+      if (!a[id] || a[id] !== b[id]) continue;
+      out[id] = b[id];
+      if (healthy(a[hp]) && healthy(b[hp]) && Math.abs(a[hp] - b[hp]) <= 1)
+        out[hp] = b[hp];
+    }
+    return out.own || out.foe ? out : null;
+  }
+  function difference(before, first, after) {
     if (!before || !after) return '';
-    if (before.own !== after.own || before.foe !== after.foe) return '교체';
-    // A one-point fluctuation can be a slanted or animated bar.
-    if (Math.abs(before.hp - after.hp) >= 2 || Math.abs(before.other - after.other) >= 2) return 'HP 변화';
+    for (const [id] of sides)
+      if (before[id] && after[id] && before[id] !== after[id]) return '교체';
+    for (const [id, hp] of sides)
+      if (before[id] && before[id] === after[id] && healthy(before[hp]) && healthy(after[hp]) &&
+          Math.abs(before[hp] - first[hp]) >= 2 && Math.abs(before[hp] - after[hp]) >= 2)
+        return 'HP 변화';
     return '';
+  }
+  function incomplete(before, after) {
+    return before && sides.some(([id, hp]) =>
+      (before[id] && !after?.[id]) || (healthy(before[hp]) && !healthy(after?.[hp])));
+  }
+  function update(before, stable) {
+    if (!before || !stable) return stable || before;
+    const next = { ...before };
+    for (const [id, hp] of sides) {
+      if (!stable[id]) continue;
+      if (before[id] !== stable[id]) delete next[hp];
+      next[id] = stable[id];
+      if (healthy(stable[hp])) next[hp] = stable[hp];
+    }
+    return next;
   }
   function create() {
     let prior,
@@ -54,7 +89,17 @@
       lastTime = time;
       size = frame.size;
       const seconds = clock(frame.seconds);
-      if (!menu) {
+      // A quick tap can leave the two circular buttons visible for less
+      // than a capture interval. The move picker also belongs to selection:
+      // require both the COMMAND timer and a live, identified HP bar.
+      const alternate = !menu && seconds !== null && visible(board);
+      if (!menu && !alternate) {
+        if (!prior && current?.menu && current.seconds !== null && visible(current.board)) {
+          // A single initial menu frame is provisional. An action or two
+          // independent changes must corroborate the return.
+          prior = { board: current.board, provisional: true };
+          clockBefore = current.seconds;
+        }
         if (prior) {
           away++;
           if (!board && seconds === null) unseen++;
@@ -68,7 +113,7 @@
         previousSecond = seconds;
         return null;
       }
-      const hit = { board, seconds };
+      const hit = { board, seconds, menu };
       if (prior && away > 0 && !return1) {
         return1 = hit;
         return null;
@@ -77,16 +122,20 @@
       current = hit;
       previousSecond = seconds;
       if (!first) return null;
-      const stable = first.board && board && !difference(first.board, board) ? board : null;
+      const stable = stableBoard(first.board, board);
       const latest = pair(first.seconds, seconds);
+      if (!first.menu && !menu && (latest === null || !visible(stable))) {
+        if (return1) return1 = hit;
+        return null;
+      }
       let result = null;
       if (return1) {
-        if (away >= 2) {
-          const restart = clockBefore !== null && latest !== null && latest >= clockBefore + 3;
-          const changed =
-            stable && difference(prior.board, first.board) === difference(prior.board, board)
-              ? difference(prior.board, board)
-              : '';
+        const restart = clockBefore !== null && latest !== null && latest >= clockBefore + 3;
+        const changed = difference(prior.board, first.board, stable);
+        // For just one missing frame or an unpaired opening frame, do
+        // not rely solely on the HP/clock reading of that frame.
+        const corroborated = (changed && restart) || (evidence && (changed || restart));
+        if ((away >= 2 && (!prior.provisional || evidence)) || corroborated) {
           // Never infer the absolute turn from seconds, terrain counters or HP.
           const cause = evidence || changed || (restart ? '선택 시간 갱신' : '');
           if (cause) result = { next: turn + 1, cause };
@@ -94,7 +143,7 @@
           // Keep the old board while readings settle, with a bounded wait.
           else if (
             retries < 2 &&
-            ((!stable && prior.board) || (latest === null && clockBefore !== null && seconds !== null))
+            (incomplete(prior.board, stable) || (latest === null && clockBefore !== null && seconds !== null))
           ) {
             retries++;
             return1 = hit;
@@ -102,8 +151,8 @@
           } else if ((unseen >= 3 || retries > 0) && (clockBefore === null || latest === null))
             result = { check: true };
         }
-        prior = { board: stable };
-        clockBefore = latest;
+        prior = { board: away < 2 && !result ? update(prior.board, stable) : stable };
+        if (away >= 2 || result || latest !== null) clockBefore = latest;
         away = unseen = retries = 0;
         return1 = null;
         evidence = '';
@@ -111,7 +160,7 @@
         if (result?.next) turn = result.next;
       } else {
         if (!prior) prior = { board: stable };
-        if (stable) prior.board = stable;
+        prior.board = update(prior.board, stable);
         if (latest !== null) clockBefore = latest;
       }
       return result;

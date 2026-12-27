@@ -136,6 +136,80 @@ step(true, 44);
 turn++;
 assert.equal(step(true, 43), null);
 assert.equal(turn, 2);
+// Either side can establish an independent baseline. Do not convert an
+// obscured HP bar to 0%, or an obscured name to a different Pokémon.
+const onlyOwn = { own: board.own, hp: board.hp, foe: null, other: null };
+const onlyFoe = { own: null, hp: null, foe: board.foe, other: board.other };
+start();
+away();
+assert.equal(back({ ...onlyOwn, hp: 69 }).cause, 'HP 변화');
+away();
+assert.equal(back({ ...onlyOwn, own: 3 }).cause, '교체');
+start();
+away();
+assert.equal(back({ ...onlyFoe, other: 80 }).cause, 'HP 변화');
+start();
+away();
+assert.equal(back(onlyFoe), null);
+assert.equal(step(true, null, onlyFoe), null);
+assert.equal(step(true, null, onlyFoe).check, true);
+assert.equal(turn, 1);
+start();
+away();
+assert.equal(back({ ...board, hp: null }), null);
+assert.equal(step(true, null, { ...board, hp: 79 }), null);
+assert.equal(step(true, null, { ...board, hp: 79 }).next, 2);
+start();
+// A temporarily unreadable side in a contiguous selection stays known.
+assert.equal(back(onlyFoe), null);
+away();
+assert.equal(back({ ...onlyOwn, hp: 64 }).next, 2);
+// The circular buttons can be missing throughout a move selection. A
+// countdown together with a live nameplate confirms the selection phase.
+watch.reset();
+turn = 1;
+assert.equal(step(false, 39, onlyFoe), null);
+assert.equal(step(false, 38, onlyFoe), null);
+away(26);
+assert.equal(step(false, 45, onlyFoe), null);
+assert.equal(step(false, 44, onlyFoe).cause, '선택 시간 갱신');
+assert.equal(back(board, 42), null);
+assert.equal(turn, 2);
+// Entering and leaving the move picker or another submenu is not a turn.
+start();
+for (const seconds of [25, 24, 23, 22]) assert.equal(step(false, seconds, onlyOwn), null);
+assert.equal(back(board, 20), null);
+away();
+assert.equal(step(false, 18, onlyOwn), null);
+assert.equal(step(false, 17, onlyOwn), null);
+assert.equal(back(board, 16), null);
+assert.equal(turn, 1);
+// A countdown on its own or an unidentified bar cannot confirm a menu.
+start();
+away();
+for (const seconds of [45, 44, 43, 42])
+  assert.equal(step(false, seconds, { own: null, hp: 50, foe: null, other: null }), null);
+assert.equal(turn, 1);
+// A single opening frame + independent evidence may rescue a fast selection.
+watch.reset();
+turn = 1;
+assert.equal(step(true, 35), null);
+away();
+assert.equal(back(board, 44), null);
+assert.equal(turn, 1);
+watch.reset();
+assert.equal(step(true, 35), null);
+away();
+assert.equal(back({ ...board, hp: 30 }, 44).next, 2);
+start();
+away(1);
+assert.equal(back({ ...board, other: 32 }, 44).next, 2);
+assert.equal(back({ ...board, other: 32 }, 41), null);
+assert.equal(turn, 2);
+start();
+away(1);
+assert.equal(back({ ...board, hp: 40 }), null);
+assert.equal(turn, 1);
 console.log(
-  'Turn watch OK: command cycles, no-damage turn, switches, timers, noise, interruption, double count',
+  'Turn watch OK: command cycles, partial HUD, fast selections, switches, timers, noise, interruption, double count',
 );

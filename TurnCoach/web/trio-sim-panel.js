@@ -3,6 +3,9 @@
 'use strict';
 window.TrioSimPanel = (() => {
   const percent = (r) => r.n ? +(100 * r.w / r.n).toFixed(1) + '%' : '대기';
+  // A single win should never be presented as a 100% prediction.
+  // The minimum selectable batch is ten games, including draws.
+  const summary = (r) => !r.n ? '대기' : r.n < 10 ? r.w + '승' : percent(r);
   const record = (r) => r.w + '승 ' + r.d + '무 ' + (r.n - r.w - r.d) + '패';
   function create(c) {
     const first = Math.min(3, c.rows.length);
@@ -11,7 +14,7 @@ window.TrioSimPanel = (() => {
     const names = (i) => c.rows[i].pick.map((p) => pn(c.team[p].species));
     const markup = () =>
       '<section class="ts-box" aria-label="선출 모의대전">' +
-        '<div class="ts-head"><b id="tsTitle">모의대전</b>' +
+        '<div class="ts-head"><b id="tsTitle">현재 상대 · 모의대전</b>' +
         '<label>조합당 <select id="tsRounds" aria-label="조합당 경기 수">' +
         '<option value="10">10전</option><option value="30">30전</option></select></label></div>' +
         '<div id="tsNote"></div><progress id="tsBar" aria-label="모의대전 진행률" hidden></progress>' +
@@ -124,7 +127,7 @@ window.TrioSimPanel = (() => {
       for (const row of node.children) {
         const r = run.records[+row.dataset.i];
         row.setAttribute('aria-pressed', String(c.selected === r.i));
-        row.lastChild.firstChild.textContent = percent(r);
+        row.lastChild.firstChild.textContent = summary(r);
         row.lastChild.lastChild.textContent = r.n + '전';
       }
     }
@@ -154,7 +157,7 @@ window.TrioSimPanel = (() => {
           tab.appendChild(info);
         }
         const r = run.records[i];
-        info.textContent = percent(r) + (r.n ? ' · ' + r.n + '전' : '');
+        info.textContent = summary(r) + (r.n ? ' · ' + r.n + '전' : '');
       });
       const count = run.expanded ? c.rows.length : first;
       const total = count * run.rounds;
@@ -167,10 +170,12 @@ window.TrioSimPanel = (() => {
       const r = run.records[c.selected];
       const detail = el('tsDetail');
       detail.hidden = false;
-      detail.textContent = label(r.i) + ' · ' + (r.n ? percent(r) + ' (' + record(r) + ')' :
+      detail.textContent = label(r.i) + ' · ' + (r.n ? (r.n < 10
+        ? record(r) + ' · 10전부터 승률 표시'
+        : '모의 승률 ' + percent(r) + ' (' + record(r) + ')') :
         r.i >= count ? '이번 검사 대상 밖' : '계산 대기');
       const report = run.games + '/' + total + '전';
-      note.textContent = report + (run.expanded ? ' · 추천 조합 모두 50% 이하' : ' · 추정한 상대 세팅 기준');
+      note.textContent = report + (run.expanded ? ' · 추천 조합 모두 50% 이하' : ' · 현재 상대 6마리의 세팅 추정');
       const issues = [run.error,
         run.caps && '턴 제한 무승부 ' + run.caps + '전',
         run.fallback && '자동 행동 대체 ' + run.fallback + '전'].filter(Boolean);
@@ -181,11 +186,10 @@ window.TrioSimPanel = (() => {
       if (run.expanded) {
         button.setAttribute('aria-expanded', String(opened));
         button.textContent = opened ? '목록 접기' : worker ? '전체 조합 보기' : '전체 조합 · 승률순 보기';
-        if (!worker && !opened) {
+        if (!worker && !opened && run.state !== 'done') button.textContent = '중간 전적 · 전체 조합 보기';
+        if (run.state === 'done' && !opened) {
           const top = run.records.filter(r => r.n).sort((a,b) => b.w * a.n - a.w * b.n || b.n - a.n)[0];
-          if (top) button.textContent = run.state === 'done'
-            ? '최고 ' + percent(top) + ' · ' + label(top.i) + ' 외 전체 보기'
-            : '잠정 1위 ' + percent(top) + ' (' + top.n + '전) · 전체 보기';
+          if (top) button.textContent = '최고 ' + percent(top) + ' · ' + label(top.i) + ' 외 전체 보기';
         }
         standings();
       } else el('tsRows').hidden = true;
