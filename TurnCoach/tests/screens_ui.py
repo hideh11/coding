@@ -5,7 +5,7 @@ from upgrade_ui import ROOT, URL, session
 
 
 def run(browser):
-    ctx, page, js, click, _, errors = session(browser, os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.3.apk'))
+    ctx, page, js, click, _, errors = session(browser, os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.4.apk'))
     ctx.add_init_script('window.Turn={expand:()=>{},pause:()=>{},ready:()=>{},keyboard:()=>{}}')
     page.goto(URL + '?live')
     page.set_viewport_size({'width': 258, 'height': 187})
@@ -83,9 +83,9 @@ def run(browser):
     state(1, 5)
     assert js("timers()['defenderSide.isReflect']===5 && timers()['attackerSide.isLightScreen']===8")
     js("()=>{TrackPanel.historyFrame({turn:6,latest:true});TrackPanel.historyFrame({turn:6,latest:true})}")
-    state(6, 0)
-    assert js("timers()['attackerSide.isLightScreen']===3 && !S.field.defenderSide.isReflect")
-    print('Announcement, failure, detached result, two damage categories, extension, explicit edits and turn-6 sync OK')
+    state(7, 0)
+    assert js("timers()['attackerSide.isLightScreen']===2 && !S.field.defenderSide.isReflect")
+    print('Announcement, failure, detached result, two damage categories, extension, explicit edits and completed turn 6 → command 7 OK')
     js("""()=>{
       start(); CommandVision.scan=x=>x;
       for(let i=0;i<3;i++) TrackPanel.watchFrame({menu:false,seconds:null,width:1200,height:750},{});
@@ -109,10 +109,39 @@ def run(browser):
     assert not js('TrackPanel.ribbon()')
     js("""async()=>{
       TrackPanel.historyFrame({turn:4,latest:true},{});TrackPanel.historyFrame({turn:4,latest:true},{});
+      await Promise.resolve();
+    }""")
+    state(5, 0)
+    assert '확인' in js('TrackPanel.ribbon()') and js('S.foe.hpPercent') == 100
+    # This veil started during the fourth turn. The fifth command is already open.
+    track()
+    assert '4턴' in page.locator('.tc-pending').inner_text()
+    click('screenYes', 'defenderSide.isAuroraVeil')
+    state(5, 4)
+    assert js("S.tracker.log[0].turn===4")
+    back()
+    js("""async()=>{
+      TrackPanel.historyFrame(null);
+      TrackPanel.historyFrame({turn:4,latest:true},{});TrackPanel.historyFrame({turn:4,latest:true},{});
       await Promise.resolve();MessageReader.read=reader;
     }""")
-    state(4, 0)
-    assert '확인' in js('TrackPanel.ribbon()') and js('S.foe.hpPercent') == 100
+    state(5, 4)
+    assert '확인' not in js('TrackPanel.ribbon()') and js('S.foe.hpPercent') == 100
+    js("()=>{TrackPanel.historyFrame(null);next()}")
+    state(6, 3)
+    # A screen revealed by the completed turn's log has already spent one
+    # turn, including when Light Clay determines its initial duration.
+    js("""async()=>{
+      start();BattleState.advance(S,6);S.foe.item='Light Clay';
+      MessageReader.read=async()=>({text:success,conf:98});
+      for(let i=0;i<2;i++) TrackPanel.historyFrame({turn:6,latest:true},{});
+      await Promise.resolve();MessageReader.read=reader;
+    }""")
+    track()
+    click('screenYes','defenderSide.isAuroraVeil')
+    state(7, 7)
+    assert js("S.tracker.log[0].turn===6")
+    back()
     js("()=>{start();TrackPanel.screenHud({screen:'isAuroraVeil',side:'',counter:'3/5'})}")
     state(1, 0)
     track()

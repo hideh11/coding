@@ -56,10 +56,13 @@ window.BattleState = (() => {
   function info(s) {
     return (s.tracker ??= { turn: 1, timers: {}, log: [] });
   }
-  function note(s, text, via = '직접', action = '') {
+  function note(s, text, via = '직접', action = '', sourceTurn) {
     const t = info(s);
+    // Confirmation can occur one command after the recorded event.
+    // Keep the original turn on the entry without moving the live clock.
+    const turn = sourceTurn === t.turn - 1 && sourceTurn > 0 ? sourceTurn : t.turn;
     t.seq = (t.seq || 0) + 1;
-    t.log.unshift({ turn: t.turn, text, via, seq: t.seq, ...(action ? { action } : {}) });
+    t.log.unshift({ turn, text, via, seq: t.seq, ...(action ? { action } : {}) });
     t.log.length = Math.min(t.log.length, 40);
   }
   function exit(p) {
@@ -180,7 +183,7 @@ window.BattleState = (() => {
     }
     return timer;
   }
-  function change(s, path, v, via, restart = false) {
+  function change(s, path, v, via, restart = false, sourceTurn) {
     if (!paths.includes(path)) return false;
     const old = get(s.field, path);
     if ((!old && !v) || (old === v && !restart)) return false;
@@ -190,7 +193,7 @@ window.BattleState = (() => {
     delete t.timers[path];
     const timer = timerFor(s, path, v);
     if (timer) t.timers[path] = timer;
-    note(s, fieldName(path, v || old) + (v ? ' 시작' : ' 종료'), via);
+    note(s, fieldName(path, v || old) + (v ? ' 시작' : ' 종료'), via, '', sourceTurn);
     return true;
   }
   function advance(s, to, via) {
@@ -372,7 +375,7 @@ window.BattleState = (() => {
       default:
         return false;
     }
-    note(s, describe(e) + extra, via, e.kind === 'move' ? e.side : '');
+    note(s, describe(e) + extra, via, e.kind === 'move' ? e.side : '', e.kind === 'boost' ? e.sourceTurn : undefined);
     return true;
   }
   return {

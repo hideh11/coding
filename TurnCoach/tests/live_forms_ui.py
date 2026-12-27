@@ -11,7 +11,7 @@ from upgrade_ui import ROOT, URL, session
 
 
 def run(browser):
-    ctx, page, js, click, _, errors = session(browser, os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.3.apk'))
+    ctx, page, js, click, _, errors = session(browser, os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.4.apk'))
     ctx.add_init_script('window.Turn={expand:()=>{},pause:()=>{},ready:()=>{},keyboard:()=>{}}')
     page.goto(URL + '?live')
     page.set_viewport_size({'width': 258, 'height': 187})
@@ -110,6 +110,38 @@ def run(browser):
       MessageReader.read=read;
     }""")
     assert js("!S.foe.boosts?.spa")
+    # A log page describes a finished turn. An already processed drop must not
+    # be offered twice. A missed drop can be confirmed without changing turn 7.
+    js("""async()=>{
+      window.readSix=async()=>{
+        const read=MessageReader.read;
+        try {
+          TrackPanel.historyFrame(null);
+          MessageReader.read=async()=>({text:downSpA,conf:94});
+          for(let i=0;i<2;i++) TrackPanel.historyFrame({turn:6,latest:true},{});
+          await Promise.resolve();
+        } finally { MessageReader.read=read; }
+      };
+      window.rankTurns=()=>S.tracker.log.filter(e=>e.text.includes(BattleState.stats.spa)).map(e=>e.turn);
+      setup();BattleState.advance(S,6);say(downSpA);await readSix();
+    }""")
+    assert js("S.tracker.turn===7 && S.foe.boosts.spa===-2 && !TrackPanel.mini().includes('확인')")
+    assert js('rankTurns()') == [6]
+    js("async()=>{setup();BattleState.advance(S,7);await readSix()}")
+    assert js("S.tracker.turn===7 && !S.foe.boosts.spa && TrackPanel.mini().includes('확인')")
+    click('track')
+    page.set_viewport_size({'width':348,'height':305})
+    assert '최신 기록' in page.locator('.tc-pending').inner_text()
+    assert not page.is_checked('#event0')
+    page.check('#event0')
+    click('trackAccept')
+    assert js('rankTurns()') == [6]
+    click('back')
+    page.set_viewport_size({'width':258,'height':187})
+    js('()=>readSix()')
+    assert js("S.tracker.turn===7 && S.foe.boosts.spa===-2 && !TrackPanel.mini().includes('확인')")
+    assert js('rankTurns()') == [6]
+    print('Completed-turn rank deduplication, opt-in correction and repeated log review OK')
     js("""()=>{
       setup(); CommandVision.scan=x=>x;
       window.feed=(menu,count=2)=>{for(let i=0;i<count;i++)

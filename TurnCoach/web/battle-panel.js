@@ -166,7 +166,7 @@ window.TrackPanel = (() => {
     const value = hint ? hint.e.value : !B.get(S.field, path);
     hints.delete(path);
     record(() => {
-      if (!B.change(S, path, value, hint ? '메시지 확인' : '직접')) return;
+      if (!B.change(S, path, value, hint ? '메시지 확인' : '직접', false, hint?.turn)) return;
       if (value && hint) {
         const timer = t.timers[path];
         timer.left -= t.turn - hint.turn;
@@ -179,31 +179,33 @@ window.TrackPanel = (() => {
     });
     show();
   }
-  // Only propose side and rank changes on a confirmed latest page.
-  async function readLogScreens(canvas, turn, tracker) {
+  // A latest log contains the *completed* turn. Its body and undo key
+  // keep that number. Only the command clock uses its successor.
+  async function readLogScreens(canvas, completed, tracker) {
     if (!canvas || S.autoMessages === false || !window.HAS_MESSAGE_OCR || MessageReader.busy ||
-        historyRead?.turn === turn && historyRead.tracker === tracker) return;
-    const job = historyRead = { tracker, turn };
+        historyRead?.turn === completed && historyRead.tracker === tracker) return;
+    const job = historyRead = { tracker, turn: completed };
     try {
       const out = await MessageReader.read(canvas, true);
-      if (historyRead !== job || historySample?.number !== turn || tracker !== B.info(S) ||
-          tracker.turn !== turn || S.autoMessages === false || !watchOn() || !live ||
+      if (historyRead !== job || historySample?.number !== completed || tracker !== B.info(S) ||
+          tracker.turn !== completed + 1 || S.autoMessages === false || !watchOn() || !live ||
           held || modal || remoteState || page !== 0 || finished()) return;
       if (!out?.text) return;
       const parsed = EventText.parse(out.text, ctx());
       const changes = parsed.filter(isScreen);
-      // Scrollback never replays deltas automatically. Offer only a
-      // currently active actor's as-yet unrecorded changes for review.
+      // Never replay a log automatically. Only propose unrecorded changes
+      // for an active combatant and keep each proposal on its source turn.
       const ranks = parsed.filter((e) => e.kind === 'boost' &&
         e.species === target(e)?.species && !B.dead(target(e)) &&
-        lastRanks.get(rankId(e))?.turn !== turn &&
-        !tracker.log.some((line) => line.turn === turn && line.text.includes(B.stats[e.key]) &&
-          (e.side === 'foe') === line.text.startsWith('상대')));
+        lastRanks.get(rankId(e))?.turn !== completed &&
+        !tracker.log.some((line) => line.turn === completed && line.text.includes(' ' + B.stats[e.key] + ' ') &&
+          (e.side === 'foe' ? line.text.startsWith('상대 ') : line.text.startsWith('내 '))));
       if (ranks.length && !pending) pending = {
-        events: ranks.map((e) => ({ ...e, baseline: stage(e), review: true })), match: match(), history: true,
+        events: ranks.map((e) => ({ ...e, baseline: stage(e), review: true, sourceTurn: completed })),
+        match: match(), history: true,
       };
       if (!changes.length && !ranks.length) return;
-      for (const e of changes) suggest(e, turn, '최신 대전 기록');
+      for (const e of changes) suggest(e, completed, '최신 대전 기록');
       render();
     } catch {
       // The numeric turn correction is independent of the Korean OCR worker.
@@ -220,35 +222,40 @@ window.TrackPanel = (() => {
     watch.reset();
     epoch++; // discard a previous dialogue job that returns over the log
     const t = B.info(S);
-    const { turn, latest } = found;
+    const { turn: completed, latest } = found;
     if (!live || !watchOn() || held || modal || remoteState || page !== 0 || finished()) {
-      historySample = null;
+      historySample = historyRead = null;
       return '턴 자동 추적 중지됨';
     }
-    if (!Number.isInteger(turn) || turn < 1 || turn > 999 || !latest || turn < t.turn || turn === blockedHeader) {
-      historySample = null;
-      if (turn === blockedHeader && turn) return '되돌린 턴 유지 · 기록을 닫아 주세요';
-      if (turn && (!latest || turn < t.turn)) return '이전 기록 ' + turn + '턴 · 현재 ' + t.turn + '턴 유지';
+    if (!Number.isInteger(completed) || completed < 1 || completed > 999 || !latest ||
+        completed + 1 < t.turn || completed === blockedHeader || completed === 999) {
+      historySample = historyRead = null;
+      if (completed && completed === blockedHeader) return '되돌린 턴 유지 · 기록을 닫아 주세요';
+      if (completed && (!latest || completed + 1 < t.turn)) return '이전 기록 ' + completed + '턴 · 현재 ' + t.turn + '턴 유지';
+      if (completed === 999) return '추적 한도 999턴 · 현재 턴 유지';
       return '턴 번호와 양쪽 화살표를 확인 중';
     }
+    const current = completed + 1;
     const now = Date.now();
-    const consistent = historySample?.number === turn && historySample.tracker === t &&
+    const consistent = historySample?.number === completed && historySample.tracker === t &&
       now >= historySample.at && now - historySample.at < 4000;
-    historySample = { number: turn, at: now, tracker: t };
-    if (!consistent) return '기록 ' + turn + '턴 · 다시 확인 중';
-    if (turn === t.turn) {
-      void readLogScreens(canvas, turn, t);
-      turnCheck = false;
-      return turn + '턴 · 기록과 일치';
+    historySample = { number: completed, at: now, tracker: t };
+    if (!consistent) {
+      historyRead = null;
+      return '기록 ' + completed + '턴 · 다시 확인 중';
     }
     const from = t.turn;
-    const skipped = !!pending;
-    if (!advance(turn, '대전 기록 · 최신 턴 번호')) return '현재 ' + from + '턴 유지';
-    if (undo) undo.history = turn;
-    historySample = { number: turn, at: now, tracker: t };
-    void readLogScreens(canvas, turn, t);
-    const text = from + '턴 → ' + turn + '턴 보정';
-    tip(text + (skipped ? ' · 미확인 메시지 제외' : ''));
+    const text = completed + '턴 종료 · 현재 ' + current + '턴';
+    if (current > from) {
+      const skipped = !!pending;
+      if (!advance(current, '최신 기록 · ' + completed + '턴 종료', false, true)) return '현재 ' + from + '턴 유지';
+      if (undo) undo.history = completed;
+      // Advancing clears transient camera observations, including agreement.
+      historySample = { number: completed, at: now, tracker: t };
+      tip(from + '턴 → ' + current + '턴 보정' + (skipped && !pending ? ' · 미확인 메시지 제외' : ''));
+    }
+    turnCheck = false;
+    void readLogScreens(canvas, completed, t);
     return text;
   }
   // The fraction belongs to an effect, never to the match. Compare two
@@ -319,13 +326,13 @@ window.TrackPanel = (() => {
     if (attach) undo.after = signature();
     if (auto) render();
   }
-  function advance(to, via, fromMenu = false) {
+  function advance(to, via, fromMenu = false, fromLog = false) {
     const t = B.info(S);
     if (finished() || !Number.isInteger(to) || to <= t.turn || to > 999) return false;
     if (!fromMenu) interrupt();
     // Keep just the immediately preceding turn's rank corrections. Other
     // pending events are not safe to carry into a new command.
-    const carry = fromMenu && to === t.turn + 1 && pending && pending.match === match() && !pending.history
+    const carry = (fromMenu || fromLog) && to === t.turn + 1 && pending && pending.match === match() && !pending.history
       ? pending.events.filter((e) => e.kind === 'boost' && !e.carried &&
           e.species === target(e)?.species && !B.dead(target(e)) && e.baseline === stage(e)) : [];
     pending = null;
@@ -333,7 +340,7 @@ window.TrackPanel = (() => {
     const changed = record(() => {
       if (B.advance(S, to, via)) {
         B.note(S, to + '턴 시작', via);
-        if (carry.length) pending = { events: carry.map((e) => ({ ...e, carried: true })), match: match() };
+        if (carry.length) pending = { events: carry.map((e) => ({ ...e, carried: true, sourceTurn: to - 1 })), match: match() };
       }
     });
     if (changed && undo) undo.turn = true;
@@ -510,7 +517,7 @@ window.TrackPanel = (() => {
       .map((e) => `<li><b>${e.turn}턴</b> ${h(e.text)} <small>${h(e.via)}</small></li>`)
       .join('');
     const preview = pending
-      ? `<div class="tc-pending"><b>${pending.history ? '최신 기록 · 아직 적용되지 않은 변화만 선택' : pending.events.some((e) => e.carried) ? '직전 턴 랭크 확인' : '메시지 확인'}</b>${pending.events.map((e, i) => toggle('event' + i, h(B.describe(e)), !pending.history)).join('')}<div class="pair">${btn('trackDismiss', '무시', 'soft')}${btn('trackAccept', '반영', 'primary')}</div></div>`
+      ? `<div class="tc-pending"><b>${pending.history ? '최신 기록 ' + pending.events[0].sourceTurn + '턴 · 아직 적용되지 않은 변화만 선택' : pending.events.some((e) => e.carried) ? '직전 턴 랭크 확인' : '메시지 확인'}</b>${pending.events.map((e, i) => toggle('event' + i, h(B.describe(e)), !pending.history)).join('')}<div class="pair">${btn('trackDismiss', '무시', 'soft')}${btn('trackAccept', '반영', 'primary')}</div></div>`
       : '';
     sheet(
       'track',
@@ -549,7 +556,7 @@ window.TrackPanel = (() => {
    }
    <h3>최근 변화</h3><ol>${log || '<li>아직 기록이 없습니다.</li>'}</ol>
    ${toggle('autoTurns', '플로팅 중 턴 자동 추적', watchOn())}
-   <small>명령 화면이 돌아오면 HP, 교체, 기술 메시지와 선택 시간을 비교합니다. 턴이 어긋나면 게임의 최신 대전 기록을 열어 상단 번호와 양쪽 화살표가 2초 정도 보이게 하세요. 같은 번호를 두 번 읽으면 앞으로 맞춥니다.</small>
+   <small>명령 화면이 돌아오면 HP, 교체, 기술 메시지와 선택 시간을 비교합니다. 턴이 밀렸다면 게임의 ‘로그 확인’에서 최신 페이지를 약 2초간 보여 주세요. 마지막으로 끝난 턴을 두 번 확인해 다음 턴으로 맞춥니다. 예를 들어 로그가 6턴이면 현재는 7턴입니다.</small>
    ${toggle('autoRead', '플로팅 중 한국어 메시지 자동 인식', S.autoMessages !== false)}
    <small>실험 기능입니다. 화면 하단의 짧은 문구는 놓칠 수 있습니다. 확실하지 않은 결과는 확인 후 적용합니다. 기절을 잘못 읽었다면 직접 HP를 수정하세요.</small></div>`,
     );
@@ -842,7 +849,7 @@ window.TrackPanel = (() => {
       raw = raw.filter((e) => isScreen(e) || (e.kind === 'boost' &&
         e.species === target(e)?.species && !B.dead(target(e)) &&
         lastRanks.get(rankId(e))?.turn !== B.info(S).turn))
-        .map((e) => ({ ...e, elapsed: 1, carried: true }));
+        .map((e) => ({ ...e, elapsed: 1, carried: true, sourceTurn: eventTurn }));
     }
     if (!manual) {
       for (const e of raw) {
@@ -917,7 +924,7 @@ window.TrackPanel = (() => {
       // Do not concatenate unrelated turn boundaries or past log sections.
       // Keep independent pending observations from this same matchup.
       const standalone = (e) => !['turn', 'end'].includes(e.kind);
-      const keep = pending && pending.events.every(standalone) && events.every(standalone);
+      const keep = pending && !pending.history && pending.events.every(standalone) && events.every(standalone);
       const merged = keep ? pending.events.concat(events.filter((e) => !queued.has(eventId(e)))) : events;
       pending = { events: merged.slice(-32), match: match() };
       if (manual) show();
@@ -967,6 +974,11 @@ window.TrackPanel = (() => {
   }
   function read() {
     if (!lastFrame) return tip('캡처를 불러오거나 화면 공유를 시작하세요.');
+    // Manual dialogue recognition must not replay an entire previous turn.
+    const log = HistoryVision.scan(lastFrame);
+    if (log) return tip(log.latest && log.turn && log.turn < 999
+      ? log.turn + '턴 종료 · 현재 ' + (log.turn + 1) + '턴입니다. 자동 보정은 추적 창을 닫고 로그를 유지하세요.'
+      : '지난 대전 기록입니다. 최신 페이지의 턴 번호를 확인하세요.');
     const c = document.createElement('canvas');
     c.width = lastFrame.width;
     c.height = lastFrame.height;

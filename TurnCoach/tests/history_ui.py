@@ -1,7 +1,7 @@
 """Check turn-log synchronization in an isolated APK overlay.
 
 QA_APK and CHROME select the build and browser. Optional local inputs are
-QA_HISTORY_FRAME (latest turn 6), QA_GRASS_FRAME (command menu), and
+QA_HISTORY_FRAME (completed turn 6, current turn 7), QA_GRASS_FRAME (command menu), and
 QA_SELECTION_FRAME (team selection). No input images are persisted.
 """
 import base64
@@ -13,7 +13,7 @@ from upgrade_ui import ROOT, URL, session
 
 
 def run(browser):
-    apk = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.3.apk')
+    apk = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.4.apk')
     ctx, page, js, click, _, errors = session(browser, apk)
     ctx.add_init_script('window.Turn={expand:()=>{},pause:v=>window.paused=v,ready:()=>{},keyboard:()=>{}}')
     page.goto(URL + '?live')
@@ -40,17 +40,18 @@ def run(browser):
 
     def state(turn):
         actual = js("""[S.tracker.turn, S.tracker.timers.weather?.left,
-            !!S.field.attackerSide.isTailwind, JSON.parse(localStorage.getItem(key)).tracker.turn]""")
-        assert actual == [turn, 9 - turn, turn < 5, turn], actual
+            !!S.field.attackerSide.isTailwind, S.tracker.timers['attackerSide.isTailwind']?.left,
+            JSON.parse(localStorage.getItem(key)).tracker.turn]""")
+        assert actual == [turn, 9 - turn, turn < 5, 5 - turn if turn < 5 else None, turn], actual
         assert not errors, errors
 
-    def undo():
+    def undo(previous=1):
         click('track')
         page.set_viewport_size({'width': 348, 'height': 305})
         click('trackUndo')
         click('back')
         page.set_viewport_size({'width': 258, 'height': 187})
-        state(1)
+        state(previous)
 
     # Synthetic headers cover one-, two- and three-digit values independently
     # of the optional photographic fixture. The leading rectangle stands for
@@ -95,33 +96,92 @@ def run(browser):
     assert not failures, failures
     print('81 synthetic turn headings and 15 shifted or covered navigation cases OK')
 
+    # The scanner returns the completed turn. Only a confirmed latest log
+    # advances to its successor, including the very first completed turn.
+    js("logPair(1)")
+    state(2)
+    js("()=>{logPair(3);logPair(3)}")
+    state(4)
+    js("logPair(4)")
+    state(5)
+    js("setupHistory()")
+
+    # Pair a range of lagging, matching and leading counters with repeated log
+    # visits. The remaining weather depends on the actual forward delta only.
+    failures = js("""()=>{
+        const misses=[];
+        for(const from of [1,5,6,7,8,93,998,999]) for(const done of [1,4,5,6,7,99,101,998]){
+            setupHistory();
+            BattleState.advance(S,from,'direct');
+            BattleState.change(S,'weather','Rain','direct',true);
+            S.tracker.timers.weather.left=8;
+            logPair(done);logPair(done);TrackPanel.historyFrame(null);logPair(done);
+            const expected=Math.max(from,done+1),left=S.tracker.timers.weather?.left||0;
+            if(S.tracker.turn!==expected || left!==Math.max(0,8-(expected-from)))
+                misses.push([from,done,S.tracker.turn,left]);
+        }
+        setupHistory();
+        return misses;
+    }""")
+    assert not failures, failures
+    print('64 turn and timer combinations including repeat visits OK')
+
     # A past page may still have a higher number than the stalled tracker.
-    js("()=>{logPair(5,false);logPair(null);logHit(6)}")
+    # Ignore invalid headers and don't clamp an unsupported command 1000.
+    js("()=>{logPair(5,false);logPair(null);logPair(0);logPair(999)}")
+    assert '한도' in js("TrackPanel.historyFrame({turn:999,latest:true})")
+    state(1)
+    js('logHit(6)')
     state(1)
     js("()=>{logHit(7);logHit(6)}")
     state(1)
     js("logHit(6)")
-    state(6)
+    state(7)
     stamp = js('S.tracker.seq')
     js("()=>{logPair(6);logPair(2);logPair(7,false)}")
-    state(6)
+    state(7)
     assert js("S.tracker.seq") == stamp
     undo()
     js("logPair(6)")
     state(1)
     js("()=>{TrackPanel.historyFrame(null);logPair(6)}")
+    state(7)
+
+    # An explicitly entered current turn already uses command numbering.
+    # With that same number on the log we are exactly one turn behind.
+    js('setupHistory()')
+    click('track')
+    page.set_viewport_size({'width': 348, 'height': 305})
+    page.locator('.tc-jump summary').click()
+    page.fill('#syncTurnValue', '6')
+    click('syncTurn')
+    click('back')
+    page.set_viewport_size({'width': 258, 'height': 187})
     state(6)
+    js("()=>{logPair(5);logPair(6,false);logHit(6)}")
+    state(6)
+    js("logHit(6)")
+    state(7)
+    undo(6)
+    js("logPair(6)")
+    state(6)
+    js("()=>{TrackPanel.historyFrame(null);logPair(6)}")
+    state(7)
+    stamp = js('S.tracker.seq')
+    js("()=>{TrackPanel.historyFrame(null);logPair(6);logPair(5);logPair(7,false)}")
+    state(7)
+    assert js('S.tracker.seq') == stamp
     js("""()=>{
         setupHistory();
         TrackPanel.process('고릴타의 공격이 크게 올라갔다!',65,false);
         logPair(6);
     }""")
-    state(6)
+    state(7)
     assert js("mine().boosts.atk===1 && !TrackPanel.mini().includes('확인')")
     js("()=>{setupHistory();S.autoTurns=false;S.autoMessages=true;logPair(6)}")
     state(1)
     js("()=>{setupHistory();delete S.autoTurns;logPair(6)}")
-    state(6)
+    state(7)
     js("()=>{setupHistory();logHit(6);TrackPanel.interrupt();logHit(6)}")
     state(1)
     click('hold')
@@ -132,7 +192,7 @@ def run(browser):
     js("()=>{setupHistory();TrackPanel.process('승부에서 이겼다!',99,false);logPair(6)}")
     state(1)
     assert js("ReplayPanel.phase() && S.tracker.book.result==='win'")
-    print('Latest page, agreement, no rewind, timers, undo, pause, opt-out and battle end OK')
+    print('Completed N → current N+1, manual current turn, no rewind, timers, undo, pause, opt-out and battle end OK')
 
     # Reproduce the Android capture path before calling the normal live bridge.
     def load_frame(name):
@@ -213,21 +273,43 @@ def run(browser):
         frames(history, 1)
         state(1)
         frames(history, 1)
-        state(6)
-        assert '6턴' in page.inner_text('.tc-mini')
+        state(7)
+        assert '7턴' in page.inner_text('.tc-mini')
         assert '대전 기록' in page.inner_text('.compact')
+        assert '6턴 종료 · 현재 7턴' in page.inner_text('.compact')
         stamp = js('S.tracker.seq')
         frames(history, 4)
-        state(6)
+        state(7)
         assert js('S.tracker.seq') == stamp
         assert before == js("""[mine().species, mine().hpPercent, mine().boosts.atk, S.team[1].hpPercent,
             S.seen.Dragonite.hpPercent, TrackPanel.activeFoe().species, TrackPanel.activeFoe().hpPercent]""")
         assert js("!S.field.terrain && !ReplayPanel.phase()")
+        # Manual reading of the last capture must not parse log events as live dialogue.
+        click('track')
+        page.set_viewport_size({'width': 348, 'height': 305})
+        js("""()=>{
+            window.oldRead=MessageReader.read;window.manualReads=0;
+            MessageReader.read=async()=>{manualReads++;return {text:'고릴타의 공격이 크게 올라갔다!',conf:98}};
+        }""")
+        click('trackRead')
+        assert '6턴 종료 · 현재 7턴' in page.inner_text('#toast')
+        assert js("manualReads===0 && S.tracker.seq===%d" % stamp)
+        assert js("mine().boosts.atk===1")
+        js("()=>{MessageReader.read=oldRead}")
+        click('back')
+        page.set_viewport_size({'width': 258, 'height': 187})
+        state(7)
         if os.getenv(menu):
             frames(menu, 5)
-            state(6)
+            state(7)
             assert js("!waiting && S.foe.species==='Rotom-Heat'")
-        print('Local turn-6 capture through liveFrame, state isolation and repeated-frame checks OK')
+            stamp = js('S.tracker.seq')
+            frames(history, 3)
+            state(7)
+            assert js('S.tracker.seq') == stamp
+            frames(menu, 4)
+            state(7)
+        print('Local completed-turn-6 capture → command 7, combatants, repeated frames and menu return OK')
     assert not errors, errors
     ctx.close()
 
