@@ -64,7 +64,7 @@ python3 tests/sheet_ui.py --ability ability.webp --stats stats.webp --expected t
 ```sh
 node tests/turn_watch.cjs
 node tests/event_text.cjs
-export QA_APK=local-build/TurnCoach-1.13.0.apk
+export QA_APK=local-build/TurnCoach-1.13.1.apk
 python3 -B tests/command_vision.py
 python3 -B tests/turn_ui.py
 python3 -B tests/turn_replay_ui.py

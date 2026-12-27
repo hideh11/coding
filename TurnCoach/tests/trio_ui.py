@@ -106,9 +106,9 @@ def run(browser):
         for detail in panel.locator('details').all():
             if detail.get_attribute('open') is None:
                 detail.locator('summary').click()
-        assert panel.locator('.trio-trials tbody tr').count() == 3
-        for r in js('Object.values(LEAGUE.report)'):
-            assert f"{r['w']}승 {r['d']}무 {r['l']}패" in panel.inner_text()
+        assert panel.locator('table').count() == 0
+        assert panel.locator('summary').all_text_contents() == ['상대 6마리별 대응', '선출 추천 기준']
+        assert not re.search(r'576전|승률|고정 선출|모의대전 결과|\d+승\s*\d+무\s*\d+패', panel.inner_text())
         visible = normalize(panel.inner_text())
         assert normalize(row['synergy']) in visible and normalize(row['caution']) in visible, visible
         assert ('60개조합' if len(names) == 6 else '3개조합') in visible
@@ -275,6 +275,26 @@ def run(browser):
     applied(rows[1], NEW_OPPONENT, expected)
     assert not errors, errors
     print('Quota rollback, alternate lineup, HP reset, six saved opponents and party switching OK')
+    # Enter the same overlay path used after a successful icon scan.
+    # Supply the six labels directly so no private screenshot is required.
+    context.add_init_script('window.Turn={ready:()=>{},expand:()=>{},pause:()=>{},keyboard:()=>{}}')
+    page.set_viewport_size({'width': 348, 'height': 305})
+    page.goto(URL + '?live')
+    previous = snapshot()
+    js('names=>TrioPanel.open(names,true,()=>{},true)', NEW_OPPONENT)
+    page.locator('.pv-result').wait_for()
+    for index in range(3):
+        if index:
+            click('trioSelect', index)
+        panel = page.locator('.pv-result')
+        assert panel.locator('.pv-line b').count() == 3
+        assert panel.locator('li strong').all_text_contents() == js('xs=>xs.map(pn)', NEW_OPPONENT)
+        assert panel.locator('table').count() == 0
+        assert not re.search(r'576전|승률|고정 선출|모의대전 결과', panel.text_content())
+        assert panel.locator('summary').last.inner_text() == '선출 추천 기준'
+        assert js('document.querySelector(".sheetBody").scrollWidth <= innerWidth + 1')
+    assert previous == snapshot() and not errors, errors
+    print('Overlay after icon recognition: all three recommendations and six responses, no aggregate rates OK')
     context.close()
 
 

@@ -11,6 +11,10 @@
 5. 유사도 0.64 초과, 서로 다른 후보의 점수 차 0.036 초과가 자동 판독 조건이다. 같은 도감 번호가 겹치면 두 칸 모두 확인을 요청한다. 약한 신호만 있으면 화면 전체를 거부한다. 이 수치는 개발 표본에 맞춘 판정 기준이며 확률이 아니다. 일부 칸만 불확실하면 `web/preview-panel.js`가 확인 화면과 대체 후보를 표시한다.
 6. 여섯 칸을 모두 읽으면 `Trio.rank`에 현재 파티의 세트와 상대 종명 여섯 개를 전달한다. 세 조합과 근거를 표시하고 사용자가 적용을 확인해야 대전 상태를 갱신한다. 캡처와 확인용 썸네일은 메모리에서만 처리한다. 앱에는 인터넷 권한이 없다.
 
+## 선출 추천과 모의대전
+
+1.13.1부터 선출 결과에는 현재 파티와 상대 여섯 마리의 대면을 바탕으로 한 세 조합을 표시한다. 선출 단계에서 대전 전체를 시뮬레이션하지 않는다. [별도 시간 측정](TurnCoach-1.13.1-KO.md)은 실전의 상대 선출과 세팅을 모르는 상황에서의 예측 정확도를 검증한 결과로 사용할 수 없다.
+
 ## 분류 자료
 
 도감 이름과 외형의 대응표는 [preview-labels.json](../tools/preview-labels.json)에 들어 있다. 기준 이미지는 [KevinToodlepoot/pokemon-champions-sprites의 고정 리비전](https://github.com/KevinToodlepoot/pokemon-champions-sprites/tree/fcec89878b963d58f6d0185df4a6847c09e55bde)의 sprites 디렉터리와 하위 shiny 디렉터리에서 읽는다. 원본 자료의 출처 표기는 해당 저장소를 참조한다. 포켓몬과 원화의 권리는 각 권리자에게 있으며 프로젝트의 코드 라이선스가 원화에 적용되지는 않는다. 이 앱은 비공식 도구다.
@@ -25,7 +29,7 @@ Python 3.10 이상, Pillow, Python Playwright와 Chromium을 준비한다. 프�
 curl -fL https://codeload.github.com/KevinToodlepoot/pokemon-champions-sprites/zip/fcec89878b963d58f6d0185df4a6847c09e55bde -o /tmp/preview-source.zip
 echo 'f1faf3dbb23ead42c9f11cd6829dfe3a827f2052955f81d71f217d04e096cbce  /tmp/preview-source.zip' | sha256sum --check
 python3 tools/make_preview_features.py /tmp/preview-source.zip --check
-export QA_APK=dist/TurnCoach-1.7.0.apk
+export QA_APK=dist/TurnCoach-1.13.1.apk
 python3 tests/icon_catalog.py /tmp/preview-source.zip
 ```
 

@@ -72,8 +72,7 @@ window.SquadPanel = (() => {
   function list(next) {
     if (modal !== 'spPreview') listOffset = 0;
     mode = Object.prototype.hasOwnProperty.call(methods, next) ? next : 'auto';
-    const report = window.LEAGUE?.report;
-    if (!report) return tip('최신 추천 기록이 없습니다. 앱을 업데이트하세요.');
+    if (!entries().length) return tip('최신 추천 기록이 없습니다. 앱을 업데이트하세요.');
     const options = Object.entries(methods)
       .map(
         ([k, v]) =>
@@ -113,7 +112,6 @@ window.SquadPanel = (() => {
       <section class="sp-strategy"><small>싱글 M-D · 도구 효과와 교체 예측 반영</small>
         <h3>${methods[mode]} 모의 승률 순</h3>
         <p>새 후보 120팀에서 고른 12팀입니다. 각 팀은 최종 시험에서 새로운 상대 24팀과 양쪽 진영으로 48경기를 치렀습니다.</p>
-        <b>12팀 합산 · ${h(precise(report[mode]))} (${report[mode].w}승 / 576전)</b>
       </section>
       <details><summary>검증 방법과 한계</summary><p>후보별 8전으로 36팀을 남기고 다시 16전씩 치러 12팀을 골랐습니다. 최종 시험에는 도구 효과와 기절 후 교체를 학습한 새 행동·상대 교체 모델을 사용했습니다. 세 방식은 상대 선출·진영·시드가 같습니다. 상대가 24팀이어서 작은 차이로도 순위가 바뀔 수 있습니다. 실제 승률은 다를 수 있습니다.</p></details>
       <div class="triple lg-modes">${options}</div>${cards}</div>`,

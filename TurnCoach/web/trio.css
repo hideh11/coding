@@ -189,22 +189,3 @@
     padding: 8px;
   }
 }
-
-.trio-trials {
-  width: 100%;
-  margin: 12px 0;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-variant-numeric: tabular-nums;
-}
-.trio-trials td,
-.trio-trials th {
-  font-size: 13px;
-  text-align: center;
-  border-bottom: 1px solid var(--line);
-  padding: 6px 0;
-}
-.trio-trials thead th {
-  background: var(--light);
-  color: var(--violet);
-}

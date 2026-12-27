@@ -150,8 +150,8 @@ def run(browser):
         total = Counter(r['outcome'] for t in rows for r in games[t['origin'],tag])
         assert sum(total.values())==576
         assert all(total[k]==report[tag][k.lower()] for k in 'WDL')
-        if tag=='auto':
-            assert f"{100*total['W']/576:.2f}%" in overview
+    assert '12팀합산' not in overview and '576전' not in overview
+    assert '48경기' in overview
     listing.locator('details > summary').click()
     no_overflow('overview')
     for i, row in enumerate(rows):

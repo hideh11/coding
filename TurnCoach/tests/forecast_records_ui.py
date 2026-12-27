@@ -39,7 +39,8 @@ with sync_playwright() as pw:
         ordered=sorted(teams,key=sortkey)
         assert ids()==[r['id'] for r in ordered] and js("JSON.stringify(S)")==initial
         assert page.locator('.lg-modes [aria-pressed=true]').get_attribute('data-i')==mode
-        assert '576전' in page.inner_text('.sp-list')
+        assert '576전' not in page.inner_text('.sp-list')
+        assert page.locator('.sp-choice').count() == len(teams)
         capture('party-comparison-'+mode)
         first=ordered[0]
         click('spPreview',first['id'])
