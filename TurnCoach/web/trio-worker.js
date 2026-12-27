@@ -5,7 +5,7 @@ self.onmessage = ({ data: { team, preview } }) => {
   try {
     BattleEngine.setData(CHAMPIONS_DATA);
     const all = Trio.rank(team, preview);
-    postMessage({ total: all.length, rows: all.slice(0, 3) });
+    postMessage({ total: all.length, rows: all });
   } catch (e) {
     postMessage({ error: e.message });
   }

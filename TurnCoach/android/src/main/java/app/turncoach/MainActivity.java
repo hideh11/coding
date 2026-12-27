@@ -214,7 +214,7 @@ public final class MainActivity extends Activity {
   @Override
   protected void onStop() {
     // Android may hide a WebView before it dispatches visibilitychange.
-    if (page != null) page.evaluateJavascript("window.DevicePanel && DevicePanel.pause()", null);
+    if (page != null) page.evaluateJavascript("window.DevicePanel && DevicePanel.pause();window.TrioPanel && TrioPanel.pause()", null);
     super.onStop();
   }
 

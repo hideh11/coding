@@ -1,4 +1,4 @@
-/* Offline self-play for training only. Runs inside the dedicated worker. */
+/* Offline battles for training and team preview, each in its own worker. */
 (function (g) {
   'use strict';
   const { Battle, Dex, toID, teams, random, preview, toSet, observation, mon } = g.LocalPS;
@@ -12,6 +12,9 @@
   function checkParty(party) {
     if (!Array.isArray(party) || ![3, 6].includes(party.length))
       throw Error('내 파티 학습에는 포켓몬을 세 마리 또는 여섯 마리 등록하세요.');
+    return validatedSets(party);
+  }
+  function validatedSets(party) {
     const numbers = new Set(),
       items = new Set();
     return party.map((p, i) => {
@@ -109,14 +112,24 @@
     return [order[i], order[i < half ? i + half : (i - half + 1) % half]];
   }
 
-  function player(team, opponent, salt, name, policy, forecast, baseline) {
+  function player(team, opponent, salt, name, policy, forecast, baseline, forcedPick) {
     // The shared six-slot preview averages matchup scores over six entries.
     // Repeating each public species twice gives all three equal weight.
     // The actual simulator and the forecast still see exactly three Pokémon.
-    const visible = opponent.sets.length === 3 ? { sets: opponent.sets.concat(opponent.sets) } : opponent;
+    let visible = opponent;
+    const n = opponent.sets.length;
+    if (n === 3) visible = { sets: opponent.sets.concat(opponent.sets) };
+    else if (n < 6) {
+      // Only the built-in preview scorer needs six slots. Rotate the extra
+      // weights over the registered members, independently of the chosen trio.
+      const start = Math.floor(random(salt + 'padding')() * n);
+      const sets = opponent.sets.slice();
+      for (let i = 0; i < 6 - n; i++) sets.push(sets[(start + i) % n]);
+      visible = { sets };
+    }
     return {
       opts: { name, team: team.sets.map(toSet) },
-      pick: team.sets.length === 3 ? '123' : preview(team, visible, random(salt + name), 'match'),
+      pick: forcedPick || (team.sets.length === 3 ? '123' : preview(team, visible, random(salt + name), 'match')),
       rng: random(salt + 'choice' + name),
       // Only species on team preview and publicly observed opponents enter the policy.
       preview: opponent.sets.map((s) => s.species),
@@ -313,10 +326,32 @@
     if (!Number.isSafeInteger(seed) || !Number.isFinite(epsilon) || epsilon < 0 || epsilon > 1)
       throw Error('시드 또는 탐색률을 확인하세요.');
     const [t, o] = matchup({ seed, position, wide, party });
+    return simulate(t, o, { seed, policy, otherPolicy, forecast, otherForecast, baseline, epsilon });
+  }
+
+  // One explicit preview matchup. No random training-pool draw, feedback,
+  // policy update or persistent state. Even three-member teams can change lead.
+  function previewGame({ party, opponent, pick, seed, policy, forecast }) {
+    if (!Array.isArray(party) || party.length < 3 || party.length > 6)
+      throw Error('내 파티에 포켓몬을 3~6마리 등록하세요.');
+    if (!Array.isArray(opponent) || opponent.length !== 6)
+      throw Error('상대 여섯 마리를 확인하세요.');
+    if (!Number.isSafeInteger(seed) || !Array.isArray(pick) || pick.length !== 3 ||
+        new Set(pick).size !== 3 || pick.some(i => !Number.isInteger(i) || i < 0 || i >= party.length))
+      throw Error('모의대전 선출을 확인하세요.');
+    const t = { id: 'own', sets: validatedSets(party) };
+    const o = { id: 'opponent', sets: validatedSets(opponent) };
+    return simulate(t, o, {
+      seed, policy, otherPolicy: policy, forecast, otherForecast: forecast, baseline: forecast,
+      epsilon: 0, forcedPick: pick.map(i => i + 1).join(''),
+    });
+  }
+
+  function simulate(t, o, { seed, policy, otherPolicy, forecast, otherForecast, baseline, epsilon, forcedPick }) {
     const salt = [t.id, o.id, seed].join('-');
     const rng = random(salt + 'field');
     const players = [
-      player(t, o, salt, 'A', policy, forecast, baseline),
+      player(t, o, salt, 'A', policy, forecast, baseline, forcedPick),
       player(o, t, salt, 'B', otherPolicy, otherForecast, baseline),
     ];
     const predictions = [],
@@ -362,5 +397,5 @@
       b.destroy();
     }
   }
-  g.LocalPlay = Object.freeze({ game, checkParty, matchup });
+  g.LocalPlay = Object.freeze({ game, checkParty, matchup, previewGame });
 })(self);

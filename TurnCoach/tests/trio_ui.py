@@ -108,7 +108,7 @@ def run(browser):
                 detail.locator('summary').click()
         assert panel.locator('table').count() == 0
         assert panel.locator('summary').all_text_contents() == ['상대 6마리별 대응', '선출 추천 기준']
-        assert not re.search(r'576전|승률|고정 선출|모의대전 결과|\d+승\s*\d+무\s*\d+패', panel.inner_text())
+        assert not re.search(r'576전|12팀 합산|고정 선출|모의대전 결과|\d+승\s*\d+무\s*\d+패', panel.inner_text())
         visible = normalize(panel.inner_text())
         assert normalize(row['synergy']) in visible and normalize(row['caution']) in visible, visible
         assert ('60개조합' if len(names) == 6 else '3개조합') in visible
@@ -290,7 +290,7 @@ def run(browser):
         assert panel.locator('.pv-line b').count() == 3
         assert panel.locator('li strong').all_text_contents() == js('xs=>xs.map(pn)', NEW_OPPONENT)
         assert panel.locator('table').count() == 0
-        assert not re.search(r'576전|승률|고정 선출|모의대전 결과', panel.text_content())
+        assert not re.search(r'576전|12팀 합산|고정 선출|모의대전 결과', panel.text_content())
         assert panel.locator('summary').last.inner_text() == '선출 추천 기준'
         assert js('document.querySelector(".sheetBody").scrollWidth <= innerWidth + 1')
     assert previous == snapshot() and not errors, errors

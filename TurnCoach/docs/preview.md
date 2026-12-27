@@ -13,7 +13,11 @@
 
 ## 선출 추천과 모의대전
 
-1.13.1부터 선출 결과에는 현재 파티와 상대 여섯 마리의 대면을 바탕으로 한 세 조합을 표시한다. 선출 단계에서 대전 전체를 시뮬레이션하지 않는다. [별도 시간 측정](TurnCoach-1.13.1-KO.md)은 실전의 상대 선출과 세팅을 모르는 상황에서의 예측 정확도를 검증한 결과로 사용할 수 없다.
+1.14.0에서는 먼저 대면 평가를 통해 선봉과 후속 두 마리를 추천한다. [모의대전](TurnCoach-1.14.0-KO.md)은 사용자가 버튼을 누를 때만 별도 워커에서 실행한다. 상대 명단 여섯 마리를 유지하고 경기마다 세팅과 선출을 추정한다. 같은 회차의 모든 후보는 동일한 상대와 난수 시드를 사용한다.
+
+추천 세 조합을 차례로 한 경기씩 진행한다. 조합당 10전 또는 30전을 모두 마치고 세 조합의 승수가 각각 경기 수의 절반 이하일 때만 남은 조합을 계산한다. 승률의 분모에는 무승부도 포함한다. 전체 검사 중에는 목록 순서를 고정하고, 중지하거나 완료하면 승률순으로 보여 준다. 재실행하면 첫 세 조합부터 새로 계산한다.
+
+추천 결과는 확인 창에서 확정해야 실제 대전에 적용된다. 모의대전은 실전 기록이나 기기 학습에 추가하지 않는다. `tests/trio_sim_plan.cjs`로 경계 조건을, `tests/trio_sim_ui.py`와 `tests/trio_sim_expansion.py`로 APK의 실행·중지·확장 및 선출 적용을 점검한다.
 
 ## 분류 자료
 
@@ -29,7 +33,7 @@ Python 3.10 이상, Pillow, Python Playwright와 Chromium을 준비한다. 프�
 curl -fL https://codeload.github.com/KevinToodlepoot/pokemon-champions-sprites/zip/fcec89878b963d58f6d0185df4a6847c09e55bde -o /tmp/preview-source.zip
 echo 'f1faf3dbb23ead42c9f11cd6829dfe3a827f2052955f81d71f217d04e096cbce  /tmp/preview-source.zip' | sha256sum --check
 python3 tools/make_preview_features.py /tmp/preview-source.zip --check
-export QA_APK=dist/TurnCoach-1.13.1.apk
+export QA_APK=dist/TurnCoach-1.14.0.apk
 python3 tests/icon_catalog.py /tmp/preview-source.zip
 ```
 

@@ -189,3 +189,117 @@
     padding: 8px;
   }
 }
+
+/* Live estimates stay attached to their original recommendation tabs. */
+.trio-tabs button {
+  flex-direction: column;
+  gap: 2px;
+}
+.trio-tabs button span {
+  display: block;
+  font-size: 12px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.ts-box {
+  background: #f5f4ff;
+  border: 1px solid #e2dffd;
+  color: #322974;
+  border-radius: 14px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.ts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.sheetBody .ts-head label:not(.toggle) {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  font-weight: 500;
+  font-size: 12px;
+  gap: 5px;
+  white-space: nowrap;
+}
+.sheetBody .ts-head select {
+  width: auto;
+  height: 32px;
+  min-height: 32px;
+  padding: 2px 6px;
+  font-weight: 650;
+  font-size: 13px;
+  border-radius: 8px;
+  border: 1px solid #ccc6f8;
+  background: white;
+  opacity: 1;
+}
+#tsNote, #tsIssue {
+  font-size: 12px;
+  color: #57557a;
+  line-height: 1.5;
+  margin-top: 3px;
+}
+#tsIssue { color: #88400b; }
+#tsDetail { font-weight: 670; }
+#tsBar {
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+  height: 5px;
+  accent-color: var(--violet);
+  border: none;
+  border-radius: 5px;
+  overflow: hidden;
+}
+#tsBar::-webkit-progress-bar { background: #e0ddf7; }
+#tsBar::-webkit-progress-value { background: var(--violet); }
+#tsList {
+  width: 100%;
+  margin-top: 8px;
+  min-height: 35px;
+  background: #fff;
+  border: 1px solid #dad5fa;
+  color: #4a39b3;
+}
+#tsRows { margin-top: 5px; }
+.ts-row {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px;
+  text-align: left;
+  border-radius: 9px;
+}
+.ts-row span:last-child { text-align: right; flex-shrink: 0; }
+.ts-row small { font-weight: 500; }
+.ts-row[aria-pressed=true] { background: #e5e2ff; }
+.trio-result .trio-actions {
+  gap: 5px;
+  z-index: 2;
+}
+.trio-result .trio-actions button {
+  min-width: 0;
+  padding-inline: 3px;
+  font-size: 13px;
+}
+.trio-result .ts-toggle {
+  color: #4533bd;
+  background: #eeeaff;
+  border: 1px solid #d2cbff;
+}
+.trio-result .ts-running {
+  color: #b22a40;
+  background: #ffe8ec;
+  border-color: #ffc2cd;
+}
+.live .trio-result .trio-actions { bottom: -8px; padding: 6px 0; }
+.live .trio-result .trio-actions button { min-height: 35px; padding: 6px 3px; }
+.live .ts-box { padding: 6px 9px; }
+@media (max-width: 315px) {
+  .trio-result .trio-actions button, .trio-tabs button span { font-size: 11px; }
+  .trio-tabs button { padding-inline: 0; }
+}
