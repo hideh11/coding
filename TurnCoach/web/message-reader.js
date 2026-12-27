@@ -249,6 +249,30 @@
       }
       const text = data.text.trim();
       const out = text ? review(text, data.conf, pending.history) : null;
+      if (pending.rankPass) {
+        // Compare the same short rank sentence on two pixel grids. A
+        // change in actor, sign, degree or stat always needs review.
+        const stripSpace = (s) => s.normalize('NFKC').replace(/\s/g, '');
+        const first = pending.rankPass;
+        if (out && stripSpace(first.text) === stripSpace(out.text))
+          resolve(out.conf > first.conf ? out : first);
+        else resolve({ ...first, conf: Math.min(79, first.conf) });
+        return;
+      }
+      if (out && !pending.first && pending.alternate && out.conf < 85 &&
+          /(?:올라갔|떨어졌|상승했|하락했)/.test(out.text.replace(/\s/g, ''))) {
+        try {
+          const next = pending.alternate();
+          if (next && !next.history) {
+            pending.rankPass = out;
+            pending.alternate = null;
+            instance.postMessage(next);
+            return;
+          }
+        } catch {
+          pending.rankPass = null;
+        }
+      }
       if (pending.first) {
         const second =
           out &&
@@ -344,7 +368,7 @@
     const scale = Math.min(canvas.width, (canvas.height * 16) / 9);
     const top = Math.round(foeName.y * canvas.height - 0.009 * scale);
     if (scale < 640 || top < 0 || top > canvas.height / 5) return null;
-    nextTerrain = now + 1800;
+    nextTerrain = now + 1050;
     try {
       const c = env.document.createElement('canvas');
       c.width = 1275;

@@ -54,9 +54,15 @@
     // These cutoffs are sampling safeguards, not inferred action odds.
     // Smaller monthly pools need stronger support for a coverage move.
     const floor = prior?.count < 100 ? 0.10 : 0.05;
-    const supported = new Set((prior?.moves || []).filter(([, rate]) => rate >= floor).map(([n]) => n));
+    // A special Garchomp Z spread should not inherit Earthquake and
+    // Swords Dance from the physical subset of the same form's marginals.
+    const matchesBuild = (n) => form.name !== 'Garchomp-Mega-Z' ||
+      (moves.get(n)?.category !== 'Physical' && n !== 'Swords Dance');
+    const supported = new Set((prior?.moves || [])
+      .filter(([n, rate]) => rate >= floor && matchesBuild(n)).map(([n]) => n));
     const builds = (sets.get(base.name) || []).filter(
       (p) => !used.has(p.item) &&
+        (form.name !== 'Garchomp-Mega-Z' || (p.points?.spa || 0) > (p.points?.atk || 0)) &&
         (stone ? p.item === stone : (!profile && !prior) || !items.get(p.item)?.megaStone) &&
         (!prior || p.moves.every((n) => supported.has(n))),
     );
@@ -73,7 +79,7 @@
         (!items.get(n).megaStone || n === stone));
     const legal = (n) => base.moves.includes(n) && moves.has(n);
     const attack = (n) => moves.get(n).category !== 'Status';
-    const suitable = (n) => legal(n) && (attack(n) ||
+    const suitable = (n) => legal(n) && matchesBuild(n) && (attack(n) ||
       (item !== 'Assault Vest' && (!item.startsWith('Choice ') || ['Trick', 'Switcheroo', 'Transform'].includes(n))));
     const legalMoves = (prior?.moves || []).filter(([n, rate]) => rate > 0 && suitable(n));
     // Avoid splicing niche special coverage into a physically invested set

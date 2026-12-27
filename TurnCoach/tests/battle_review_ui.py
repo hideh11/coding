@@ -7,7 +7,7 @@ from zipfile import ZipFile
 from playwright.sync_api import sync_playwright
 from device_ui import ROOT, URL, TYPES
 
-with ZipFile(os.getenv("QA_APK", ROOT / "dist/TurnCoach-1.14.2.apk")) as z:
+with ZipFile(os.getenv("QA_APK", ROOT / "dist/TurnCoach-1.14.3.apk")) as z:
     assets = {k[7:]: z.read(k) for k in z.namelist() if k.startswith('assets/')}
 errors = []
 
@@ -130,16 +130,28 @@ with sync_playwright() as pw:
         check_width()
         js("()=>{S.preview=['Rotom-Wash'];S.foe.moves=['Overheat'];S.foe.item='Choice Scarf'}")
         js('(f)=>liveFrame(f)',jpg)
-        assert js('waiting && !S.foe.species && reading.foe.formAmbiguous')
+        # A conflicting preview must not stop a known matchup or erase observations.
+        assert js("!waiting && S.foe.species==='Rotom-Heat' && reading.foe.formSource==='retained'")
+        assert js("S.foe.moves[0]==='Overheat' && S.foe.item==='Choice Scarf'")
+        # Conflicting evidence without prior sightings remains tentative. Manual correction wins.
+        js(setup)
+        js("()=>{S.preview=['Rotom-Wash']}")
+        for i in range(2):
+            js('(f)=>liveFrame(f)',jpg)
+        assert js("!waiting && S.foe.species==='Rotom-Heat' && reading.foe.formSource==='estimate' && S.foe.formGuess")
+        js("()=>{S.foe.boosts={spa:-2}; S.foe.status='brn'}")
         click('state','foe')
         check_width()
-        ix=js('reading.foe.candidates.indexOf("Rotom-Heat")')
-        click('candidate','foe:'+str(ix))
-        assert js("held && S.foe.species==='Rotom-Heat'")
+        click('foeSpecies')
+        page.fill('#search','Rotom-Wash')
+        click('pick',js('chooser.names.indexOf("Rotom-Wash")'))
+        click('saveState')
+        assert js("held && S.foe.species==='Rotom-Wash' && S.foe.hpPercent===68 && S.foe.boosts.spa===-2 && S.foe.status==='brn'")
+        js("()=>{S.preview=[]}")
         click('hold')
         for i in range(2):
             js('(f)=>liveFrame(f)', jpg)
-        assert js("!waiting && !held && S.foe.species==='Rotom-Heat' && reading.foe.formSource==='confirmed'")
+        assert js("!waiting && !held && S.foe.species==='Rotom-Wash' && reading.foe.formSource==='confirmed'")
         print('Manual and two-frame live recognition, terrain scope and conflict resolution OK')
     assert not errors,errors
     browser.close()

@@ -1,5 +1,6 @@
 """Local HUD form regression. CHROME and QA_APK select Chromium and optional APK assets.
 
+QA_Z_FRAME optionally supplies a local Mega Garchomp Z command frame.
 The synthetic plates reuse the shipped feature grids to test classification and
 abstention. They are not an independent accuracy benchmark. A private screenshot
 may be checked in memory with --image PATH --expect FOE FOE_HP OWN OWN_HP.
@@ -53,7 +54,7 @@ SYNTHETIC = r"""
         g.fillRect(x + 1 + i, y - (foe ? 30 : 27) + j, 1, 1);
       }
     if (name) {
-      const icon = atob(PREVIEW_FEATURES.samples.filter(([n]) => n === name)[color][1]);
+      const icon = atob((name.includes('-Mega') ? MEGA_FEATURES : PREVIEW_FEATURES).samples.filter(([n]) => n === name)[color][1]);
       const px = x - (foe ? 45 : 40) - 33,
         py = y - (foe ? 3 : 0) - 33;
       const buf = g.getImageData(px, py, 66, 66);
@@ -95,6 +96,46 @@ SYNTHETIC = r"""
         );
         total++;
       }
+  }
+  // The name on the plate often stays at the pre-evolution species.
+  // The roster stores the registered form. The badge supplies the change.
+  const mappings = CHAMPIONS_DATA.items.flatMap((i) => Object.entries(i.megaStone || {}));
+  const labels = [...new Set(MEGA_FEATURES.samples.map(([n]) => n))];
+  check(labels.length === 88, 'Mega catalog', labels.length);
+  let evolved = 0;
+  for (const name of labels) {
+    const [base] = mappings.find(([, form]) => form === name);
+    const ko = CHAMPIONS_DATA.species.find((p) => p.name === base).ko.split(' (')[0];
+    for (const side of ['own', 'foe']) {
+      for (const color of [0, 1]) {
+        const plate = frame(ko, name, side === 'foe', color);
+        const r = Vision.scan(plate, { team: [base], preview: [base] })[side];
+        check(r.name === name && r.formSource === 'icon' && r.candidates[0] === name &&
+          r.confidence >= 0.72, [name, side, color], r);
+        evolved++;
+      }
+    }
+  }
+  const z = frame('한카리아스', 'Garchomp-Mega-Z');
+  const normal = frame('한카리아스', 'Garchomp');
+  for (const r of [
+    Vision.scan(z).foe,
+    Vision.scan(z, Vision.scan(z).regions).foe,
+    Vision.scan(z, { preview: ['Garchomp'] }).foe,
+    Vision.scan(frame('한카리아스', 'Garchomp-Mega-Z', false), { team: ['Garchomp-Mega-Z'] }).own,
+  ]) check(r.name === 'Garchomp-Mega-Z' && r.formSource === 'icon', 'Mega Z', r);
+  check(Vision.learn(z, {}, 'foe', 'Garchomp-Mega-Z'), 'learned common spelling');
+  for (const [plate, name] of [
+    [normal, 'Garchomp'], [frame('한카리아스', 'Garchomp-Mega'), 'Garchomp-Mega'],
+    [frame('한카리아스'), 'Garchomp'], [z, 'Garchomp-Mega-Z'],
+  ]) {
+    const r = Vision.scan(plate).foe;
+    check(r.name === name, 'common spelling must not pin evolution', r);
+  }
+  Vision.clear();
+  for (const [ko, name] of [['냐오닉스', 'Meowstic-F-Mega'], ['싸리용', 'Tatsugiri-Curly-Mega']]) {
+    const r = Vision.scan(frame(ko, name)).foe;
+    check(r.formAmbiguous && !r.name, 'identical badges need registration', r);
   }
   const hidden = frame('로토무'),
     heat = frame('로토무', 'Rotom-Heat');
@@ -149,7 +190,7 @@ SYNTHETIC = r"""
   check(learned.name === 'Rotom-Heat' && learned.learned, 'spelling must not force form', learned);
   check(Vision.scan(heat, manual).foe.name === 'Rotom-Heat', 'manual with learned spelling');
   Vision.clear();
-  return total;
+  return [total, evolved];
 };
 """
 
@@ -175,6 +216,46 @@ async ({uri, widths}) => {
 """
 
 
+Z_CAPTURE = r"""
+async uri => {
+  const image = new Image();
+  image.src = uri;
+  await image.decode();
+  const rows = [];
+  for (const width of new Set([image.naturalWidth, 1440, 1280, 1024, 960, 840, 720, 640])) {
+    for (const margin of [0, 0.02, 0.05]) {
+      const c = document.createElement('canvas');
+      c.width = width;
+      c.height = Math.round(width * image.naturalHeight / image.naturalWidth);
+      const ctx = c.getContext('2d', {willReadFrequently: true});
+      const pixels = Math.round(width * (1 - margin));
+      ctx.fillStyle = '#111';
+      ctx.fillRect(0, 0, width, c.height);
+      ctx.drawImage(image, 0, 0, pixels, Math.round(c.height * (1 - margin)));
+      if (margin) {
+        const compressed = new Image();
+        compressed.src = c.toDataURL('image/jpeg', 0.95);
+        await compressed.decode();
+        ctx.drawImage(compressed, 0, 0);
+      }
+      const img = ctx.getImageData(0, 0, width, c.height);
+      const read = Vision.scan(img, {preview: ['Garchomp'], team: ['Rillaboom']});
+      const manual = Vision.scan(img, read.regions);
+      const checked = [read.foe, manual.foe].every((f) =>
+        f.name === 'Garchomp-Mega-Z' && f.formSource === 'icon' && f.confidence >= 0.72);
+      if (!checked || read.own.name !== 'Rillaboom' || read.multiple)
+        throw Error('Unexpected form ' + JSON.stringify([width, margin, read, manual]));
+      if (width === 1440 && !margin && (Math.abs(read.foe.hp - 67) > 1 ||
+          Math.abs(read.own.hp - 20) > 1 || read.foe.hpConfidence < 0.65 || read.own.hpConfidence < 0.65))
+        throw Error('Unexpected HP ' + JSON.stringify(read));
+      rows.push([width, margin, read.foe.confidence]);
+    }
+  }
+  return rows;
+}
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--image', type=Path)
@@ -183,7 +264,7 @@ def main():
     args = parser.parse_args()
     if args.expect and not args.image:
         parser.error('--expect needs --image')
-    filenames = ['data.js', 'glyphs.js', 'vision.js', 'preview-features.js']
+    filenames = ['data.js', 'glyphs.js', 'vision.js', 'preview-features.js', 'mega-features.js']
     if os.getenv('QA_APK'):
         with ZipFile(os.environ['QA_APK']) as apk:
             scripts = [apk.read('assets/' + name).decode() for name in filenames]
@@ -197,8 +278,12 @@ def main():
         page.goto('https://turncoach.invalid/')
         for script in scripts:
             page.add_script_tag(content=script)
-        count = page.evaluate(SYNTHETIC)
-        print(f'HUD forms OK | {count} synthetic badges, team, preview, conflicts, ambiguity, learning')
+        count, mega = page.evaluate(SYNTHETIC)
+        print(f'HUD forms OK | {count} ordinary and {mega} Mega synthetic badges, team, preview, conflicts, ambiguity, learning')
+        if os.getenv('QA_Z_FRAME'):
+            data = Path(os.environ['QA_Z_FRAME']).read_bytes()
+            rows = page.evaluate(Z_CAPTURE, 'data:image/*;base64,' + base64.b64encode(data).decode())
+            print(f'Mega Garchomp Z OK | {len(rows)} local frame layouts, automatic and manual regions')
         if args.image:
             uri = 'data:image/*;base64,' + base64.b64encode(args.image.read_bytes()).decode()
             for result in page.evaluate(CAPTURE, {'uri': uri, 'widths': args.widths}):

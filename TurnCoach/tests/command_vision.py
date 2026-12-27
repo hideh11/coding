@@ -2,7 +2,8 @@
 
 Use CHROME for the Chromium executable, QA_APK for a packaged build.
 Pass --image PATH --seconds VALUE to verify a local menu screenshot.
-Add --moves for a move selector. Source images stay in memory.
+Add --moves for a move selector, or set QA_Z_FRAME to the optional
+28-second battle screenshot. Source images stay in memory.
 """
 import argparse
 import base64
@@ -15,7 +16,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 
 CHECK = r"""
-async ({ uri, widths }) => {
+async ({ uri, widths, z }) => {
   const c = document.createElement('canvas');
   const g = c.getContext('2d', { willReadFrequently: true });
   function scan() {
@@ -95,6 +96,23 @@ async ({ uri, widths }) => {
   g.fillStyle = 'black';
   g.fillRect(1131, 180, 45, 38);
   expect(scan(), false, null, 'one digit');
+  // Exercise the timer after tablet-style resampling. In particular, 2
+  // and 3 frequently have diagonal strokes at small raster sizes.
+  if (!uri || z) {
+    const scaled = document.createElement('canvas');
+    const ctx = scaled.getContext('2d', { willReadFrequently: true });
+    for (const w of [1440, 1200, 960, 720, 640]) {
+      scaled.width = w;
+      scaled.height = Math.round(w * 0.625);
+      for (let n = 0; n <= 45; n++) {
+        plain();
+        timer(n);
+        ctx.drawImage(c, 0, 0, w, scaled.height);
+        const r = CommandVision.scan(ctx.getImageData(0, 0, w, scaled.height));
+        expect(r, false, n, w + 'px countdown ' + n);
+      }
+    }
+  }
   if (!uri) return [];
   const image = new Image();
   image.src = uri;
@@ -117,6 +135,17 @@ async ({ uri, widths }) => {
       expect(r, false, result.seconds, 'one button covered');
     for (const r of [cover(0.18, 0.13, 0.09, 0.1), cover(0.08, 0.13, 0.06, 0.1)])
       expect(r, result.menu, null, 'timer or label covered');
+    if (z) {
+      expect(result, true, 28, width + 'px live timer');
+      if (width >= 1200) {
+        for (const [dx, dy] of [[-60, 0], [25, 0], [0, -42], [0, 40]]) {
+          g.fillStyle = '#121324';
+          g.fillRect(0, 0, c.width, c.height);
+          g.drawImage(image, dx * scale / 1440, dy * scale / 1440, c.width, c.height);
+          expect(scan(), true, 28, width + 'px inset ' + dx + '/' + dy);
+        }
+      }
+    }
     return { width, ...result };
   });
 };
@@ -132,6 +161,10 @@ def main():
     args = parser.parse_args()
     if not args.image and (args.seconds is not None or args.moves):
         parser.error('--seconds and --moves require --image')
+    z = not args.image and bool(os.getenv('QA_Z_FRAME'))
+    if z:
+        args.image = Path(os.environ['QA_Z_FRAME'])
+        args.seconds = 28
     if os.getenv('QA_APK'):
         with ZipFile(os.environ['QA_APK']) as apk:
             script = apk.read('assets/command-vision.js').decode()
@@ -142,7 +175,7 @@ def main():
         browser = pw.chromium.launch(executable_path=os.getenv('CHROME'))
         page = browser.new_page()
         page.add_script_tag(content=script)
-        results = page.evaluate(CHECK, {'uri': uri, 'widths': args.widths})
+        results = page.evaluate(CHECK, {'uri': uri, 'widths': args.widths, 'z': z})
         for i, r in enumerate(results):
             print(r)
             assert r['menu'] == (not args.moves), r

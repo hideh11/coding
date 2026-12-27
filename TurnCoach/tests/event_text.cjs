@@ -451,5 +451,94 @@ assert.deepEqual(
   parse('테스트닉네임과의\n승부에서 이겼다!', ctx).map((e) => e.text),
   ['승리'],
 );
+// Names stay short during battle even when the HUD resolves a Mega or
+// regional form. The event must point to the active form, not its base.
+const z = {
+  team: [{ species: 'Rillaboom', selected: true }],
+  active: 0,
+  foe: { species: 'Garchomp-Mega-Z' },
+};
+const specialDrop = [['boost', 'foe', 'Garchomp-Mega-Z', 'spa', -2]];
+for (const name of ['한카리아스', '메가한카리아스Z', '한카리아스Z', '메가 한카리아스 2', '한카리아스ｚ']) {
+  expect('상대 ' + name + '의\n특수 공격이 크게 떨어졌다!', specialDrop, z);
+}
+expect('상대 한카리아스2의 특수공격이 크게 떨어졌다!', [], { ...z, foe: { species: 'Garchomp' } });
+expect('상대 한카리아스Z의 특공이 하락했다!', [], { ...z, foe: { species: 'Garchomp-Mega' } });
+expect('상대 메가한카리아스Z의 용성군!', [['move', 'foe', 'Garchomp-Mega-Z', '', 'Draco Meteor']], z);
+expect('상대 메가한카리아스Z의 용성군! 그러나 실패하고 말았다!!',
+  [['move', 'foe', 'Garchomp-Mega-Z', '', 'Draco Meteor']], z);
+expect('상대 메가한카리아스Z의 용성군! 상대 한카리아스의 특공이 ２랭크 내려갔다!',
+  [['move', 'foe', 'Garchomp-Mega-Z', '', 'Draco Meteor'], ...specialDrop], z);
+expect('상대 한카리아스는 특수공격이 크게 떨어지고 스피드가 상승했다!',
+  [...specialDrop, ['boost', 'foe', 'Garchomp-Mega-Z', 'spe', 1]], z);
+expect('상대 한카리아스의 특수공격이 최저치까지 떨어졌다!',
+  [['boost', 'foe', 'Garchomp-Mega-Z', 'spa', -6, 'absolute']], z);
+for (const [label, name] of [
+  ['히트로토무', 'Rotom-Heat'], ['워시로토무', 'Rotom-Wash'],
+  ['알로라 나인테일', 'Ninetales-Alola'], ['리자몽X', 'Charizard-Mega-X'],
+]) {
+  expect('상대 ' + label + '의 스피드가 1랭크 하락하였다!',
+    [['boost', 'foe', name, 'spe', -1]], { ...z, foe: { species: name } });
+}
+for (const [label, stat] of [
+  ['공격', 'atk'], ['방어', 'def'], ['특수공격', 'spa'], ['특수방어', 'spd'],
+  ['스피드', 'spe'], ['명중률', 'accuracy'], ['회피율', 'evasion'],
+]) {
+  for (const [step, modifier] of [[1, ''], [2, '크게 '], [3, '매우 크게 ']]) {
+    for (const [end, direction] of [['올라갔다', 1], ['떨어졌다', -1]]) {
+      const particle = /방어|스피드/.test(label) ? '가' : '이';
+      const msg = label + particle + ' ' + modifier + end + '!';
+      expect('한카리아스의\n' + msg, [own('boost', step * direction, stat)]);
+      expect('상대 팬텀의\n' + msg, [foe('boost', step * direction, stat)]);
+    }
+  }
+}
+// Incomplete labels and results can meet only when the active actor
+// matches the retained first line, never by consulting the last move.
+const prefix = EventText.rankPrefix('상대 한카리아스의', z);
+assert.deepEqual(EventText.rankResult('특수공격이 크게 떨어졌다!', z, prefix).map(
+  (e) => [e.kind, e.side, e.species, e.key, e.value]), specialDrop);
+const ours = EventText.rankPrefix('고릴타의', z);
+assert.deepEqual(EventText.rankResult('공격과 스피드가 올라갔다!', z, ours).map(
+  (e) => [e.side, e.key, e.value]), [['own', 'atk', 1], ['own', 'spe', 1]]);
+for (const line of ['상대 한카리아스', '상대 한카리아스의 용성군!', '한카리아스의',
+  '상대 한카리아스의 특수공격이', '고릴타의 공격이 떨어졌다!', '상대 팬텀의', '상대의']) {
+  assert.equal(EventText.rankPrefix(line, z), null);
+}
+for (const line of ['떨어졌다!', '공격이 더 올라가지 않는다!', '방어가 떨어졌다?',
+  '상대 고릴타의 공격이 올라갔다!', '용성군!', '상대 한카리아스의 특공이 떨어졌다!',
+  '특수공격이 크게 떨어졌다! 그러나 실패했다!', '공격이 아마 내려갔다!']) {
+  assert.deepEqual(EventText.rankResult(line, z, prefix), []);
+}
+for (const changed of [
+  { ...z, foe: { species: 'Garchomp' } }, { ...z, foe: { species: 'Dragonite' } },
+  { ...z, foe: { ...z.foe, hpPercent: 0 } }, { ...z, foe: {}, seen: { 'Garchomp-Mega-Z': z.foe } },
+]) assert.deepEqual(EventText.rankResult('공격이 떨어졌다!', changed, prefix), []);
+assert.equal(EventText.rankPrefix('한카리아스의', { ...ctx, foe: z.foe }), null);
+assert.deepEqual(EventText.rankResult('공격이 올라갔다!', ctx, null), []);
+for (const noisy of ['상대 펌의', '상대 팸의', '상대 팬터', '상대 팬텀의\n=느 ㅁㅁ']) {
+  const got = parse(noisy + '\n특수공격이 크게 떨어졌다!', ctx);
+  assert.deepEqual(got.map((e) => [e.side, e.key, e.value, e.review]), [['foe', 'spa', -2, true]]);
+}
+assert.equal(parse('상대 팬텀의 회피율이 떨어셨다!', ctx)[0].review, true);
+const clearer = parse('상대 펌의\n방어가 떨어졌다!\n상대 팬텀의 방어가 떨어졌다!', ctx);
+assert.equal(clearer.length, 1);
+assert(!clearer[0].review);
+for (const ignored of [
+  '상대 팬텀의\n그러나 실패했다\n특수공격이 떨어졌다!',
+  '상대 팬텀의\n크게\n공격이 떨어졌다!',
+  '상대 팬텀의\n지진\n특수공격이 떨어졌다!',
+  '상대 팬텀의 공격과 공격이 내려갔다!',
+  '상대 팬텀의 공격이 떨어지고 공격이 올라갔다!',
+  '상대 팬텀의 공격이 올라가고 방어가 더 떨어지지 않는다!',
+  '상대 팬텀의 공격이 최고치까지 떨어졌다!',
+  '상대 펌의\n스피드가 더 내려가지 않는다!',
+  '상대 팬텀의\n능력 변화가 막혔다!',
+  '상대 팬텀의 특수공격이 크게 떨어졌을 때',
+  '상대 한카리아스의\n특공이 내려갔다!',
+  '팬텀의\n특수공격이 떨어졌다!',
+  '특수공격이 크게 떨어졌다!',
+]) expect(ignored, []);
+
 assert.equal(JSON.stringify(ctx), snapshot);
 console.log('Korean battle message cases passed:', checked);

@@ -282,6 +282,117 @@ step(true, 25);
 away(5);
 assert.equal(turn,1);
 assert.equal(back(board, 43).next, 2);
+// Only the most recent *uncredited* return may use a late OCR result.
+// If the first menu was missed, startup abilities still cannot count.
+for (const [cause, strong] of [
+  ['기술 사용', true], ['장막·순풍 시작', true], ['턴 종료 문구', true],
+  ['대전 상태 변화', false], ['진영·필드 변화', false],
+]) {
+  start();
+  away(5);
+  assert.equal(back(board, 19), null);
+  assert.equal(watch.signal(cause, strong), true);
+  assert.equal(step(true, 17).cause, cause);
+  assert.equal(watch.signal(cause, strong), false);
+  assert.equal(back(board, 16), null);
+  assert.equal(turn, 2);
+  watch.reset();
+  turn = 1;
+  away(5);
+  assert.equal(back(board, 44), null);
+  assert.equal(watch.signal(cause, strong), strong);
+  assert.equal(step(true, 42)?.next, strong ? 2 : undefined);
+  assert.equal(back(board, 41), null);
+}
+start();
+away();
+assert.equal(back().check, true);
+assert.equal(watch.signal('기술 사용'), true);
+time += 2500;
+assert.equal(step(true, 20), null);
+assert.equal(turn, 1);
+start();
+away();
+assert.equal(back(board, 44).next, 2);
+assert.equal(watch.signal('기술 사용'), false);
+assert.equal(back(board, 42), null);
+// The animation was missed altogether. A stable clock jump *and* two
+// matching readings of a switch or substantial HP change are mandatory.
+const damaged = { ...board, other: 67 };
+// If an action already advanced this exact menu transition, a late
+// pair of updated bars and countdown cannot count it a second time.
+for (const late of [false, true]) {
+  start();
+  away();
+  if (!late) watch.signal('기술 사용');
+  back(board, 21);
+  if (late) watch.signal('기술 사용');
+  step(true, 45, damaged);
+  assert.equal(step(true, 44, damaged), null);
+  assert.equal(turn, 2);
+}
+for (const visibleMenu of [true, false]) {
+  for (const nextBoard of [damaged, { ...board, own: 4 }]) {
+    start();
+    assert.equal(step(visibleMenu, 45, nextBoard), null);
+    assert.equal(step(visibleMenu, 44, nextBoard).next, 2);
+    assert.equal(back(nextBoard, 43), null);
+  }
+}
+for (const [a, b, hp1, hp2] of [
+  [45, 44, 91, 91], [45, 44, 90, 90], [45, 44, 73, 91], [45, 24, 66, 66], [25, 24, 63, 63],
+]) {
+  start();
+  assert.equal(step(true, a, { ...board, other: hp1 }), null);
+  assert.equal(step(true, b, { ...board, other: hp2 }), null);
+  assert.equal(turn, 1);
+}
+// A full incoming move and a single absent menu frame can be enough.
+// An opening field condition or a menu flicker by itself cannot.
+start();
+away(1);
+watch.signal('기술 사용');
+assert.equal(back(board, 23).next, 2);
+start();
+away(1);
+watch.signal('진영·필드 변화');
+assert.equal(back(board, 23), null);
+start();
+away();
+assert.equal(back(board, 22), null);
+watch.signal('기술 사용');
+assert.equal(step(false, null, null).next, 2);
+away();
+watch.signal('기술 사용');
+assert.equal(back(board, 44).next, 3);
+// Single move picker frame at the start, a real command fleetingly
+// between animations, or an incomplete HP strip after a KO.
+watch.reset();
+turn = 1;
+step(false, 28);
+away(5);
+step(false, 45, damaged);
+assert.equal(step(false, 44, damaged).next, 2);
+start();
+away();
+step(true, 45, damaged);
+assert.equal(step(false, null, null).next, 2);
+away();
+watch.signal('기술 사용');
+assert.equal(back(damaged, 44).next, 3);
+start();
+away(4);
+for (let i = 0; i < 4; i++)
+  assert.equal(step(true, 45 - i, onlyFoe, { down: true }), null);
+assert.equal(back(onlyFoe, 21).cause, '기절 후 복귀');
+assert.equal(back({ ...board, own: 4 }, 18), null);
+assert.equal(turn, 2);
+// A single uncertain KO frame must not stand in for a confirmed KO.
+start();
+away();
+step(true, 45, onlyFoe, { down: true });
+assert.equal(back(board, 23), null);
+assert.equal(turn, 1);
 console.log(
-  'Turn watch OK: command cycles, missed opener, partial HUD, fast selections, KO, late bars, timers and interruptions',
+  'Turn watch OK: command cycles, missed opener, partial HUD, fast selections, KO, delayed bars and OCR, dropped frames, timers and interruptions',
 );

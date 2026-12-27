@@ -21,6 +21,7 @@ function simulatePreview({ team, preview, picks, rounds, seed }) {
   const forecast = STATE_MODELS.forecast;
   const species = new Map(CHAMPIONS_DATA.species.map(s => [s.name, s]));
   const party = team.map((p, i) => {
+    if (p?.battleBase) p = { ...p, ...p.battleBase };
     let entry = species.get(p?.species);
     if (!entry) throw Error((i + 1) + '번 포켓몬의 이름을 확인하세요.');
     let item = p.baseItem ?? p.item;

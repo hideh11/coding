@@ -113,3 +113,33 @@ for (const row of charizard) assert.equal(row.share, row.prior.count / total);
 assert.equal(JSON.stringify(TURN_PRIOR), priors);
 console.log('Usage OK: Salamence projection, revealed attacks, other Mega, unchanged observations,',
   updated.length, 'stone rates and', updated.length * trials, 'seeded draws');
+
+// Use one coherent special Garchomp Z spread in hidden sets. Observations
+// still take precedence, including a real physical or mixed opponent.
+const zName = 'Garchomp-Mega-Z';
+const zMoves = ['Draco Meteor', 'Flamethrower', 'Earth Power', 'Power Gem'];
+for (const info of [
+  { species: zName }, { species:'Garchomp', item:'Garchompite Z' },
+  { species:'Garchomp', ability:'Levitate' }, { species:'Garchomp', lastUsed:{ name:'Earth Power' } },
+]) {
+  const hit = predict(info);
+  assert.equal(hit.opponent.species, zName);
+  assert.deepEqual(hit.candidates.slice().sort(), zMoves.slice().sort());
+  assert.equal(hit.opponent.ability, 'Levitate');
+  assert(hit.opponent.points.spa > hit.opponent.points.atk);
+}
+assert.equal(predict({ species:'Garchomp' }).opponent.species,'Garchomp');
+assert.equal(predict({ species:'Garchomp-Mega' }).opponent.species,'Garchomp-Mega');
+assert.equal(predict({ species:zName, lastUsed:{ name:'Earthquake' } }).candidates[0],'Earthquake');
+assert.deepEqual(predict({ species:zName, moves:['Earthquake'] }).candidates,['Earthquake']);
+const categories = new Map(CHAMPIONS_DATA.moves.map((m) => [m.name, m.category]));
+const lineup = [zName, ...slots.slice(1)];
+for (let seed=0; seed<1000; ++seed) {
+  const p = TrioRoster.opponent(lineup,seed)[0];
+  assert.equal(p.item,'Garchompite Z');
+  assert(p.points.spa > (p.points.atk || 0));
+  assert.equal(p.moves.length,4);
+  assert(p.moves.some(n=>categories.get(n)==='Special'));
+  assert(!p.moves.some(n=>categories.get(n)==='Physical'||n==='Swords Dance'));
+}
+console.log('Garchomp Z: icon/stone/ability, default special attacks, observed Earthquake and 1000 seeded sets OK');

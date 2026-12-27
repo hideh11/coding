@@ -19,6 +19,23 @@
   // A team preview can only disambiguate independently registered forms.
   const ids = new Map(species.map((p) => [p.name, p.officialId]));
   const registeredForms = (names) => new Set(names.map((name) => ids.get(name))).size === names.length;
+  // The HUD can still spell the original name after a Mega Evolution.
+  // Follow the catalog's stone mappings, preserving distinct registrations
+  // such as Raichu and Raichu-Alola. Do not infer evolution from a name.
+  const megaOf = new Map(), formsOf = new Map();
+  for (const item of env.CHAMPIONS_DATA.items || []) {
+    for (const [base, form] of Object.entries(item.megaStone || {})) {
+      if (!ids.has(base) || !ids.has(form)) continue;
+      if (!formsOf.has(base)) formsOf.set(base, new Set());
+      if (!megaOf.has(form)) megaOf.set(form, new Set());
+      formsOf.get(base).add(form);
+      megaOf.get(form).add(base);
+    }
+  }
+  const covers = (base, name) => base === name || !!formsOf.get(base)?.has(name);
+  const listedFor = (names, roster) => names.filter((n) => roster?.some((r) =>
+    covers(n, r) || covers(r, n)));
+  const formsFor = (names) => [...new Set(names.flatMap((n) => [n, ...(formsOf.get(n) || [])]))];
   function unit(a) {
     let sum = 0,
       sum2 = 0;
@@ -308,7 +325,9 @@
   function iconProfiles() {
     if (!profiles && env.PREVIEW_FEATURES?.size === 16) {
       profiles = new Map();
-      for (const [name, bits] of env.PREVIEW_FEATURES.samples) {
+      // Keep these profiles out of the six-member pre-battle recognizer.
+      const mega = env.MEGA_FEATURES?.size === 16 ? env.MEGA_FEATURES.samples : [];
+      for (const [name, bits] of env.PREVIEW_FEATURES.samples.concat(mega)) {
         if (!profiles.has(name)) profiles.set(name, []);
         const raw = atob(bits),
           rgba = new Uint8Array(16 * 16 * 4);
@@ -321,7 +340,7 @@
     }
     return profiles;
   }
-  function iconMatch(img, anchor, foe) {
+  function iconMatch(img, anchor, foe, allowedMegas) {
     if (!anchor?.n || anchor.faint || !iconProfiles()) return null;
     const { data, width, height } = img,
       { n } = anchor;
@@ -342,7 +361,14 @@
           for (let c = 0; c < 3; c++) bg[c].push(data[k + c]);
       }
     if (bg[0].length < 6) return null;
-    const base = bg.map((a) => a.sort((l, r) => l - r)[a.length >> 1]);
+    // A large purple icon can fill most of a purple plate. Prefer the
+    // brighter cluster of the plate's dominant colour in this case.
+    const primary = bg[foe ? 0 : 2];
+    const floor = primary.slice().sort((l, r) => l - r)[Math.floor(primary.length * 0.75)] - 14;
+    const base = bg.map((a) => {
+      const cluster = a.filter((_, i) => primary[i] >= floor).sort((l, r) => l - r);
+      return cluster[cluster.length >> 1];
+    });
     const scores = new Map(),
       obs = new Float32Array(16 * 16 * 4);
     const indices = [];
@@ -396,10 +422,22 @@
       .map(([name]) => name);
     for (const dx of [-0.015, 0, 0.015])
       for (const dy of [-0.015, 0, 0.015]) if (dx || dy) trial(dx, dy, nearby);
-    const [[name, score], [, next]] = ranked();
-    // Compare across species and colours. Shared or nearly identical icons
-    // must not distinguish forms or abilities on their own.
-    return score >= 0.79 && score - next >= 0.055 ? { name, score, gap: score - next } : null;
+    const order = ranked();
+    const [[name, score], [, next]] = order;
+    if (score >= 0.79 && score - next >= 0.055) return { name, score, gap: score - next };
+    // Some Mega silhouettes are shared by two species or registrations.
+    // A high-quality spelling and (when needed) one registered form must
+    // single out exactly one of the tied entries. Never use the closest
+    // Mega merely because a weak badge happened to match the team.
+    if (score >= 0.84 && allowedMegas.size) {
+      const tied = order.filter(([, q]) => score - q < 0.055);
+      const supported = tied.filter(([n]) => allowedMegas.has(n));
+      if (supported.length === 1 && tied.every(([n, q]) => megaOf.has(n) && score - q <= 0.02)) {
+        const [n, q] = supported[0];
+        return { name: n, score: q, gap: 0 };
+      }
+    }
+    return null;
   }
   // Keep manual crops authoritative. A corner detector can lend its icon
   // position only if both the name and the track refer to that same plate.
@@ -454,13 +492,14 @@
       }
       const score = corr - 0.4 * distance + (learned && corr > 0.65 ? 0.06 : 0);
       highest = Math.max(highest, score);
-      if (!team?.length || names.some((n) => team.includes(n))) ranking.push({ names, score, learned });
+      if (!team?.length || listedFor(names, team).length) ranking.push({ names, score, learned });
     }
     for (const t of templates) score(t, t.names, false);
     for (const t of samples)
       if (t.side === side) {
         // A correction teaches the spelling, not the form of a future opponent.
-        const names = families.get(t.name);
+        const base = megaOf.get(t.name)?.values().next().value;
+        const names = families.get(base || t.name);
         score(t, registeredForms(names) ? names : [t.name], true);
       }
     ranking.sort((a, b) => b.score - a.score);
@@ -472,20 +511,25 @@
     const confidence = pct(clip(0.18 + 0.93 * top.score + Math.min(0.145, margin)));
     const reliable =
       top.score >= highest - 0.065 && top.score > 0.35 && margin > 0.035 && confidence >= 0.65;
-    if (!reliable || top.names.length > 1 || confidence < 0.72) {
-      const icon = iconMatch(img, iconAnchor(img, opts, side, anchor), foe);
-      const match = icon && ranking.find((entry) => entry.names.includes(icon.name));
+    const canEvolve = top.names.some((n) => formsOf.has(n));
+    if (!reliable || canEvolve || top.names.length > 1 || confidence < 0.72) {
+      const roster = foe ? opts.preview : team;
+      const registered = listedFor(top.names, roster);
+      const constrained = reliable && confidence >= 0.72 ? (registered.length ? registered : top.names) : [];
+      const allowed = new Set(constrained.flatMap((n) => [...(formsOf.get(n) || [])]));
+      const icon = iconMatch(img, iconAnchor(img, opts, side, anchor), foe, allowed);
+      const matches = (row) => row.names.some((n) => covers(n, icon.name));
+      const match = icon && ranking.find(matches);
       // Small lettering can shift the first few text scores. Only a strong,
       // separated icon with supporting glyph evidence can resolve a tie.
       const corroborated =
         match &&
-        (!reliable || confidence < 0.72 || top.names.includes(icon.name)) &&
+        (!reliable || confidence < 0.72 || matches(top)) &&
         ((match.score > 0.35 && match.score >= highest - 0.1) ||
           (highest < 0.5 && match.score > 0.18 && icon.score >= 0.84 && icon.gap >= 0.12));
       const group = corroborated ? match.names : top.names;
-      const roster = foe ? opts.preview : team;
-      const listed = group.filter((n) => roster?.includes(n));
-      const conflict = icon && listed.length && !listed.includes(icon.name);
+      const listed = listedFor(group, roster);
+      const conflict = icon && listed.length && !listed.some((n) => covers(n, icon.name) || covers(icon.name, n));
       if (corroborated && !conflict && group.every((n) => profiles.has(n))) {
         return {
           name: icon.name,
@@ -494,7 +538,7 @@
           formSource: 'icon',
           candidates: [
             icon.name,
-            ...(group.length > 1 ? group : candidates).filter((n) => n !== icon.name),
+            ...(group.length > 1 || canEvolve ? formsFor(group) : candidates).filter((n) => n !== icon.name),
           ].slice(0, 6),
         };
       }
@@ -510,6 +554,8 @@
         return {
           ...none,
           formAmbiguous: reliable || !!corroborated,
+          // Keep a supported icon as a tentative option if the preview disagrees.
+          ...(foe && conflict && corroborated && group.includes(icon.name) ? { conflictIcon: icon.name } : {}),
           candidates: group,
           confidence: Math.min(0.6, confidence),
         };
@@ -519,7 +565,7 @@
     return {
       name,
       confidence: name ? confidence : Math.min(0.6, confidence),
-      candidates,
+      candidates: canEvolve ? [...new Set([...formsFor(top.names), ...candidates])].slice(0, 6) : candidates,
       learned: !!name && top.learned,
     };
   }

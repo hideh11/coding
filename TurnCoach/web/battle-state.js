@@ -92,6 +92,10 @@ window.BattleState = (() => {
   function fresh(p) {
     if (p.baseItem !== undefined) p.item = p.baseItem;
     if (p.baseAbility !== undefined) p.ability = p.baseAbility;
+    if (p.battleBase) {
+      Object.assign(p, p.battleBase);
+      delete p.battleBase;
+    }
     for (const k of ['status', 'baseItem', 'baseAbility', 'itemState', 'itemConsumed', 'itemLost'])
       delete p[k];
     hp(p, 100, true);
@@ -295,6 +299,7 @@ window.BattleState = (() => {
       note(s, describe(e), via);
       return true;
     }
+    if (!['own', 'foe'].includes(e.side)) return false;
     const p = e.side === 'own' ? own : foe;
     if (!p?.species || p.species !== e.species || dead(p)) return false;
     let extra = '';
@@ -327,9 +332,10 @@ window.BattleState = (() => {
         hp(p, 0);
         break;
       case 'boost': {
+        if (!Object.prototype.hasOwnProperty.call(stats, key) || !Number.isInteger(v) || Math.abs(v) > 6) return false;
         const b = (p.boosts ??= {});
         const after = clamp(e.absolute ? v : (b[key] || 0) + v, -6, 6);
-        if (!Object.hasOwnProperty.call(stats, key) || after === (b[key] || 0)) return false;
+        if (after === (b[key] || 0)) return false;
         b[key] = after;
         extra = ' → ' + (after > 0 ? '+' : '') + after;
         break;

@@ -18,6 +18,7 @@
     const numbers = new Set(),
       items = new Set();
     return party.map((p, i) => {
+      if (p?.battleBase) p = { ...p, ...p.battleBase };
       function fail(why) {
         throw Error(i + 1 + '번 포켓몬 · ' + why);
       }

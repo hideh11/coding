@@ -75,6 +75,7 @@
     }
   }
   function clean(p, i) {
+    if (p?.battleBase) p = { ...p, ...p.battleBase };
     const s = mons.get(p.species);
     const names = Array.isArray(p.moves) ? p.moves.filter((n) => n !== '' && n != null) : [];
     if (

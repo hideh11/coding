@@ -132,6 +132,10 @@ window.TrackPanel = (() => {
     const rows = paths.filter((p) => timers[p] && B.get(S.field, p)).map((p) =>
       B.fieldName(p, true).replace('오로라베일', '베일').replace('빛의장막', '빛장막') +
       ' ' + timers[p].left + '턴' + (timers[p].possibleClay ? '?' : ''));
+    for (const [p, side] of [[mine(), '내'], [activeFoe(), '상대']]) {
+      const values = Object.entries(B.stats).filter(([k]) => p?.boosts?.[k]);
+      if (values.length) rows.push(side + ' ' + values.map(([k,v]) => v + signed(p.boosts[k])).join(' '));
+    }
     if (!rows.length) return '';
     return btn('track', h(rows.slice(0, 2).join(' · ') + (rows.length > 2 ? ' 외 ' + (rows.length - 2) : '')), 'plain tc-ribbon');
   }
@@ -175,8 +179,7 @@ window.TrackPanel = (() => {
     });
     show();
   }
-  // The log may contain many previous actions. Only surface explicit
-  // side results on the confirmed latest page, for user review only.
+  // Only propose side and rank changes on a confirmed latest page.
   async function readLogScreens(canvas, turn, tracker) {
     if (!canvas || S.autoMessages === false || !window.HAS_MESSAGE_OCR || MessageReader.busy ||
         historyRead?.turn === turn && historyRead.tracker === tracker) return;
@@ -187,8 +190,19 @@ window.TrackPanel = (() => {
           tracker.turn !== turn || S.autoMessages === false || !watchOn() || !live ||
           held || modal || remoteState || page !== 0 || finished()) return;
       if (!out?.text) return;
-      const changes = EventText.parse(out.text, ctx()).filter(isScreen);
-      if (!changes.length) return;
+      const parsed = EventText.parse(out.text, ctx());
+      const changes = parsed.filter(isScreen);
+      // Scrollback never replays deltas automatically. Offer only a
+      // currently active actor's as-yet unrecorded changes for review.
+      const ranks = parsed.filter((e) => e.kind === 'boost' &&
+        e.species === target(e)?.species && !B.dead(target(e)) &&
+        lastRanks.get(rankId(e))?.turn !== turn &&
+        !tracker.log.some((line) => line.turn === turn && line.text.includes(B.stats[e.key]) &&
+          (e.side === 'foe') === line.text.startsWith('상대')));
+      if (ranks.length && !pending) pending = {
+        events: ranks.map((e) => ({ ...e, baseline: stage(e), review: true })), match: match(), history: true,
+      };
+      if (!changes.length && !ranks.length) return;
       for (const e of changes) suggest(e, turn, '최신 대전 기록');
       render();
     } catch {
@@ -201,6 +215,8 @@ window.TrackPanel = (() => {
       historySample = blockedHeader = null;
       return '';
     }
+    forgetCounter();
+    rankPrefix = null;
     watch.reset();
     epoch++; // discard a previous dialogue job that returns over the log
     const t = B.info(S);
@@ -235,7 +251,57 @@ window.TrackPanel = (() => {
     tip(text + (skipped ? ' · 미확인 메시지 제외' : ''));
     return text;
   }
+  // The fraction belongs to an effect, never to the match. Compare two
+  // stable observations across a full selection gap. Consume a change only
+  // if the main detector has not already credited that boundary.
+  let counterBase = null, counterRead = null, menuSerial = 0, menuGap = 0,
+    menuLive = false, menuAt = 0, menuSize = '', rankPrefix = null;
+  function forgetCounter() {
+    counterBase = counterRead = null;
+    menuSerial = menuGap = menuAt = 0;
+    menuLive = false;
+    menuSize = '';
+  }
+  function menuFrame(observed, down, size, time) {
+    if (size !== menuSize || time < menuAt || time - menuAt > 5000) forgetCounter();
+    menuSize = size;
+    menuAt = time;
+    menuLive = !down && observed.menu;
+    if (!menuLive) {
+      if (!down && observed.seconds == null) menuGap++;
+      else menuGap = 0;
+      return;
+    }
+    if (menuGap >= 2) menuSerial++;
+    menuGap = 0;
+  }
+  function counter(found) {
+    if (!live || !watchOn() || !menuLive || held || modal || remoteState || !found?.value ||
+        page !== 0 || S.autoMessages === false || finished() || S.tracker.ignoreHudTerrain ||
+        (S.field.terrain && S.field.terrain !== found.value)) return;
+    const parts = /^([1-8])\/([58])$/.exec(found.counter);
+    if (!parts || +parts[1] > +parts[2]) return;
+    const t = B.info(S), now = Date.now(), value = +parts[1], key = found.value + '/' + parts[2];
+    const next = { key, value, time: now, serial: menuSerial, tracker: t, turn: t.turn };
+    const prev = counterRead;
+    counterRead = next;
+    if (!prev || prev.key !== key || prev.value !== value || prev.tracker !== t ||
+        prev.serial !== menuSerial || now - prev.time < 180 || now - prev.time > 6000) return;
+    const base = counterBase;
+    counterBase = next;
+    if (!base || base.tracker !== t || base.key !== key || now - base.time > 90000 ||
+        now < base.time || menuSerial !== base.serial + 1 || base.turn !== t.turn ||
+        Math.abs(value - base.value) !== 1 || pending?.events.some((e) => e.kind === 'end')) return;
+    const reason = '명령 복귀 · 필드 표시 ' + base.value + ' → ' + value;
+    if (advance(t.turn + 1, reason, true)) {
+      watch.reset();
+      next.turn = t.turn;
+      tip(t.turn + '턴 · ' + reason);
+    }
+  }
   function interrupt() {
+    forgetCounter();
+    rankPrefix = null;
     historySample = null;
     watch.reset();
   }
@@ -257,10 +323,18 @@ window.TrackPanel = (() => {
     const t = B.info(S);
     if (finished() || !Number.isInteger(to) || to <= t.turn || to > 999) return false;
     if (!fromMenu) interrupt();
+    // Keep just the immediately preceding turn's rank corrections. Other
+    // pending events are not safe to carry into a new command.
+    const carry = fromMenu && to === t.turn + 1 && pending && pending.match === match() && !pending.history
+      ? pending.events.filter((e) => e.kind === 'boost' && !e.carried &&
+          e.species === target(e)?.species && !B.dead(target(e)) && e.baseline === stage(e)) : [];
     pending = null;
     turnCheck = false;
     const changed = record(() => {
-      if (B.advance(S, to, via)) B.note(S, to + '턴 시작', via);
+      if (B.advance(S, to, via)) {
+        B.note(S, to + '턴 시작', via);
+        if (carry.length) pending = { events: carry.map((e) => ({ ...e, carried: true })), match: match() };
+      }
     });
     if (changed && undo) undo.turn = true;
     return changed;
@@ -284,7 +358,7 @@ window.TrackPanel = (() => {
     const o = scan?.own,
       f = scan?.foe,
       t = B.info(S);
-    const own = okName(o) && team().some(p => p.species === o.name) ? sp(o.name)?.num : null;
+    const own = okName(o) && teamIndex(o.name) >= 0 ? sp(o.name)?.num : null;
     const foe = okName(f) ? sp(f.name)?.num : null;
     const board = own || foe ? {
       own, foe,
@@ -293,8 +367,10 @@ window.TrackPanel = (() => {
     } : null;
     const down = B.dead(mine()) || B.dead(activeFoe());
     const observed = CommandVision.scan(image);
+    const now = Date.now();
+    menuFrame(observed, down, image.width + '/' + image.height, now);
     const hit = watch.step({
-      time: Date.now(),
+      time: now,
       turn: t.turn,
       size: image.width + '/' + image.height,
       menu: observed.menu,
@@ -315,7 +391,8 @@ window.TrackPanel = (() => {
     // an independently confirmed turn or be replayed on a different matchup.
     const skipped = !!pending;
     if (advance(hit.next, '명령 복귀 · ' + hit.cause, true))
-      tip(hit.next + '턴 · ' + hit.cause + (skipped ? ' · 미확인 메시지 제외' : ''));
+      tip(hit.next + '턴 · ' + hit.cause + (pending ? ' · 직전 랭크 확인' :
+        skipped ? ' · 미확인 메시지 제외' : ''));
   }
 
   function reset() {
@@ -433,7 +510,7 @@ window.TrackPanel = (() => {
       .map((e) => `<li><b>${e.turn}턴</b> ${h(e.text)} <small>${h(e.via)}</small></li>`)
       .join('');
     const preview = pending
-      ? `<div class="tc-pending"><b>메시지 확인</b>${pending.events.map((e, i) => toggle('event' + i, h(B.describe(e)), true)).join('')}<div class="pair">${btn('trackDismiss', '무시', 'soft')}${btn('trackAccept', '반영', 'primary')}</div></div>`
+      ? `<div class="tc-pending"><b>${pending.history ? '최신 기록 · 아직 적용되지 않은 변화만 선택' : pending.events.some((e) => e.carried) ? '직전 턴 랭크 확인' : '메시지 확인'}</b>${pending.events.map((e, i) => toggle('event' + i, h(B.describe(e)), !pending.history)).join('')}<div class="pair">${btn('trackDismiss', '무시', 'soft')}${btn('trackAccept', '반영', 'primary')}</div></div>`
       : '';
     sheet(
       'track',
@@ -501,13 +578,13 @@ window.TrackPanel = (() => {
     );
   }
   function match(turn = B.info(S).turn) {
-    return JSON.stringify([S.spSlot, S.active, mine()?.species, activeFoe()?.species, turn]);
+    return JSON.stringify([S.spSlot, S.active, slotId(mine()?.species), slotId(activeFoe()?.species), turn]);
   }
   const target = (e) => (e.side === 'own' ? mine() : activeFoe());
   const who = (e) => (e.side === 'own' ? '내 ' : '상대 ') + shortName(e.species);
   const signed = (n) => (n > 0 ? '+' : '') + n;
-  const eventId = (e) => JSON.stringify([e.kind, e.side, e.species, e.key, e.value, e.item, e.absolute]);
-  const rankId = (e) => [e.side, e.species, e.key].join(':');
+  const eventId = (e) => JSON.stringify([e.kind, e.side, e.kind === 'boost' ? slotId(e.species) : e.species, e.key, e.value, e.item, e.absolute]);
+  const rankId = (e) => [e.side, slotId(e.species), e.key].join(':');
   const stage = (e) => target(e)?.boosts?.[e.key] || 0;
   function prune() {
     pruneScreens();
@@ -518,9 +595,12 @@ window.TrackPanel = (() => {
     }
     // A pending relative change is valid only against the observed rank.
     // An independent edit must not add that delta a second time.
-    pending.events = pending.events.filter((e) =>
-      e.kind !== 'boost' || (!B.dead(target(e)) && stage(e) === e.baseline),
-    );
+    pending.events = pending.events.filter((e) => {
+      if (e.kind !== 'boost') return !e.species || e.species === target(e)?.species;
+      if (B.dead(target(e)) || !sameSlot(e.species, target(e)?.species) || stage(e) !== e.baseline) return false;
+      e.species = target(e).species;
+      return true;
+    });
     if (!pending.events.length) pending = null;
   }
   function markRank(e) {
@@ -536,6 +616,7 @@ window.TrackPanel = (() => {
     prune();
   }
   function resetRanks(side) {
+    rankPrefix = null;
     for (const key of lastRanks.keys())
       if (side === 'both' || key.startsWith(side + ':')) lastRanks.delete(key);
     if (pending) {
@@ -635,7 +716,7 @@ window.TrackPanel = (() => {
       else if (applied.some((e) => isScreen(e) && e.value && !e.elapsed)) watch.signal('장막·순풍 시작', true);
       else if (applied.some((e) => !e.elapsed && ['side', 'field', 'terrain', 'weather'].includes(e.kind)))
         watch.signal('진영·필드 변화');
-      else if (applied.some((e) => ['boost', 'status', 'faint', 'clearBoosts'].includes(e.kind)))
+      else if (applied.some((e) => !e.elapsed && ['boost', 'status', 'faint', 'clearBoosts'].includes(e.kind)))
         watch.signal('대전 상태 변화');
     }
     if (end) {
@@ -727,7 +808,23 @@ window.TrackPanel = (() => {
     const queued = new Set(pending?.events.map(eventId) || []);
     let duplicateRank;
     const now = Date.now();
+    if (!manual && !late && score >= 85 && typeof text === 'string' &&
+        text.includes('메가') && readEvolution(text)) {
+      rankPrefix = null;
+      return;
+    }
     let raw = EventText.parse(text, ctx());
+    if (!manual) {
+      const prior = rankPrefix;
+      rankPrefix = null;
+      if (!raw.length && !late && prior && prior.match === match() && now >= prior.at && now - prior.at <= 2200)
+        raw = EventText.rankResult(text, ctx(), prior.actor);
+      if (!raw.length && !late && score >= 85) {
+        const actor = EventText.rankPrefix(text, ctx());
+        if (actor) rankPrefix = { actor, at: now, match: match() };
+      }
+    }
+    if (raw.some((e) => e.review)) score = Math.min(79, score);
     const failed = EventText.failed(text);
     if (failed) {
       for (const e of raw) if (B.screenEvent(e)) e.failed = true;
@@ -740,7 +837,13 @@ window.TrackPanel = (() => {
       const partial = EventText.screenResult(text, lastCast.e);
       if (partial) raw = [{ ...partial, elapsed: eventTurn - lastCast.turn }];
     }
-    if (late) raw = raw.filter(isScreen).map((e) => ({ ...e, elapsed: 1 }));
+    if (late) {
+      eventTurn--;
+      raw = raw.filter((e) => isScreen(e) || (e.kind === 'boost' &&
+        e.species === target(e)?.species && !B.dead(target(e)) &&
+        lastRanks.get(rankId(e))?.turn !== B.info(S).turn))
+        .map((e) => ({ ...e, elapsed: 1, carried: true }));
+    }
     if (!manual) {
       for (const e of raw) {
         const effect = B.screenEvent(e);
@@ -849,11 +952,12 @@ window.TrackPanel = (() => {
       tracker = B.info(S),
       id = epoch;
     try {
+      const at = Date.now();
       const out = await MessageReader.read(canvas, manual, !manual);
       if (remoteState) return;
       if (id !== epoch || tracker !== B.info(S) ||
           (manual ? modal !== 'track' : !!modal || held || page !== 0 || S.autoMessages === false)) return;
-      const late = !manual && tracker.turn === number + 1 && match(number) === turn;
+      const late = !manual && tracker.turn === number + 1 && match(number) === turn && Date.now() - at < 3500;
       if (match() !== turn && !late) return;
       if (out?.text) process(out.text, out.conf || 0, manual, late);
       else if (manual) tip('읽을 수 있는 메시지가 없습니다.');
@@ -913,6 +1017,7 @@ window.TrackPanel = (() => {
     reset,
     frame,
     watchFrame,
+    counter,
     historyFrame,
     interrupt,
     applyTerrain,

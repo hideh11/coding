@@ -173,3 +173,42 @@ timers[theirs].estimate = false;
 B.apply(ice, { ...item, value: 'revealed' });
 assert.deepEqual(timers[theirs], { left: 5, estimate: false });
 console.log('Battle state, Korean events, chip hazards, expiration, stale HP, switches and reset OK');
+
+// A form change does not consume a switch. Preserve stages until an
+// actual exit. A new battle restores the originally registered form.
+const base = { species: 'Garchomp', ability: 'Rough Skin', item: 'Garchompite Z' };
+const chomp = { ...base, selected: true, hpPercent: 100 };
+const mirror = { ...base, hpPercent: 80 };
+const formState = { active: 0, team: [chomp], foe: mirror, field: {}, seen: {} };
+B.init(formState);
+const changeRank = (txt) => {
+  const events = EventText.parse(txt, formState);
+  assert(events.length, txt);
+  for (const e of events) B.apply(formState, e);
+};
+changeRank('우리 편 한카리아스의 스피드가 크게 올라갔다!');
+Object.assign(chomp, { species: 'Garchomp-Mega-Z', ability: 'Levitate', battleBase: { ...base } });
+changeRank('우리 편 한카리아스Z의 특수공격이 크게 떨어졌다!');
+changeRank('상대 한카리아스의 방어가 떨어졌다!');
+assert.deepEqual(chomp.boosts, { spe: 2, spa: -2 });
+assert.deepEqual(mirror.boosts, { def: -1 });
+const invalid = { kind: 'boost', species: 'Garchomp', key: 'def', value: 1 };
+assert(!B.apply(formState, invalid));
+for (const value of [NaN, 1.5, '1', 7]) assert(!B.apply(formState, { ...invalid, side: 'foe', value }));
+assert.deepEqual(mirror.boosts, { def: -1 });
+B.advance(formState, 2);
+assert.equal(chomp.boosts.spe, 2);
+changeRank('우리 편 메가한카리아스Z의 능력 변화가 원래대로 되돌아왔다!');
+assert.deepEqual(chomp.boosts, {});
+assert.deepEqual(mirror.boosts, { def: -1 });
+changeRank('우리 편 한카리아스Z의 공격이 올라갔다!');
+B.exit(chomp);
+assert.deepEqual(chomp.boosts, {});
+assert.equal(chomp.species, 'Garchomp-Mega-Z');
+assert.deepEqual(chomp.battleBase, base);
+B.fresh(chomp);
+assert.equal(chomp.species, base.species);
+assert.equal(chomp.ability, base.ability);
+assert.equal(chomp.item, base.item);
+assert.equal(chomp.battleBase, undefined);
+console.log('Rank target, Mega slot, switch, malformed events, end-of-battle reversion OK');

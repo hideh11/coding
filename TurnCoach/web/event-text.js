@@ -17,7 +17,9 @@
     특수공격: 'spa',
     특수방어: 'spd',
     명중률: 'accuracy',
+    명중율: 'accuracy',
     회피율: 'evasion',
+    회피률: 'evasion',
     스피드: 'spe',
     공격: 'atk',
     방어: 'def',
@@ -26,15 +28,29 @@
     명중: 'accuracy',
     회피: 'evasion',
   };
-  const statNames = Object.keys(stats);
   const hpLoss = /^HP(?:100|[1-9]\d?)%→0%$/i;
   const unique = (a) => [...new Set(a.filter((x) => species.has(x)))];
   const entry = (n) => (typeof n === 'string' ? n : n?.species);
   function aliases(n) {
     const p = species.get(n);
     if (!p) return [];
-    const names = [p.ko, p.ko.split(' (')[0]];
-    if (p.mega && species.get(p.baseSpecies)) names.push(species.get(p.baseSpecies).ko.split(' (')[0]);
+    const [label, detail] = p.ko.split(' (');
+    const names = [p.ko, label];
+    if (detail?.endsWith('로토무)')) names.push(detail.slice(0, -1));
+    if (detail && /^(알로라|히스이|가라르|팔데아)의/.test(detail))
+      names.push(detail.split('의')[0] + label);
+    if (p.mega) {
+      const base = species.get(p.baseSpecies)?.ko.split(' (')[0] || label.replace(/^메가/, '').replace(/[XYZ]$/, '');
+      names.push(base, label.replace(/^메가/, ''));
+      if (/[XYZ]$/.test(label)) {
+        for (const variant of [label, label.replace(/^메가/, '')]) {
+          names.push(variant.slice(0, -1) + variant.slice(-1).toLowerCase());
+          // The Korean OCR reads the final Z as a 2 in the name.
+          // Scope the alias strictly to the currently identified Z form.
+          if (variant.endsWith('Z')) names.push(variant.slice(0, -1) + '2');
+        }
+      }
+    }
     return [...new Set(names.map(clean))];
   }
   function participants(ctx) {
@@ -183,27 +199,106 @@
       /^(?:독은말끔하게해독됐다|독이해독됐다|화상이나았다|마비가풀렸다|몸저림이풀렸다|얼음이녹았다|얼음상태가나았다|눈을떴다|상태가원래대로(?:되)?돌아왔다|상태를원래대로되돌렸다)$/,
     ],
   ];
-  const boost = (s) => {
-    const m = s.match(/^(.+?)[이가](매우크게|크게|[123](?:단계|랭크))?(올라갔다|올랐다|떨어졌다|내려갔다)$/);
-    if (!m) return [];
-    let rest = m[1],
-      keys = [];
-    while (rest) {
-      const k = statNames.find((n) => rest.startsWith(n));
-      if (!k || keys.includes(stats[k])) return [];
-      keys.push(stats[k]);
-      rest = rest.slice(k.length);
-      if (rest) {
-        const conjunction = rest.match(/^(?:와|과|,|및)/);
-        if (!conjunction) return [];
-        rest = rest.slice(conjunction[0].length);
-        if (!rest) return [];
-      }
+  // Only an observed result can change stages. An announced move, ability
+  // or item never implies a target, successful action or number of stages.
+  const direction = /^(.*?)([이가])((?:매우)?크게|대폭|[1-6](?:단계|랭크))?(올라갔다|올랐다|상승했다|상승하였다|떨어졌다|내려갔다|하락했다|하락하였다)$/;
+  const extreme = /^(.+?)[이가](최고치|최대치|최저치|최소치)까지(올라갔다|떨어졌다|내려갔다)$/;
+  function statKeys(text) {
+    const keys = [];
+    for (const part of text.split(/와|과|,|및/)) {
+      const key = Object.prototype.hasOwnProperty.call(stats, part) && stats[part];
+      if (!key || keys.includes(key)) return [];
+      keys.push(key);
     }
-    const n = m[2] === '매우크게' ? 3 : m[2] === '크게' ? 2 : Number(m[2]?.[0]) || 1;
-    const value = /^올/.test(m[3]) ? n : -n;
-    return keys.map((key) => ({ kind: 'boost', key, value }));
-  };
+    return keys;
+  }
+  function boost(s) {
+    // A combined positive/negative report carries a direction for each
+    // clause. Do not infer a second stat from an unstated move effect.
+    const joint = s.match(/^(.+?)(올라가|올랐|떨어지|떨어졌|내려가|내려갔)고,?(.+)$/);
+    if (!joint) return singleBoost(s);
+    const left = singleBoost(joint[1] + (/^올/.test(joint[2]) ? '올라갔다' : '떨어졌다'));
+    const right = singleBoost(joint[3]);
+    if (!left.length || !right.length || left.some((a) => right.some((b) => b.key === a.key))) return [];
+    return [...left, ...right];
+  }
+  function singleBoost(s) {
+    const limit = s.match(extreme);
+    if (limit) {
+      const top = /^최[고대]/.test(limit[2]);
+      if (top !== (limit[3] === '올라갔다')) return [];
+      return statKeys(limit[1]).map((key) => ({ kind: 'boost', key, value: top ? 6 : -6, absolute: true }));
+    }
+    // Keep the direction vocabulary closed. OCR errors in a verb ending
+    // are reviewable only when the complete stem is unambiguous.
+    const fixed = s.replace(/떨어셨다$/, '떨어졌다').replace(/올라갔따$/, '올라갔다');
+    const m = fixed.match(direction);
+    if (!m) return [];
+    const n = m[3] === '매우크게' ? 3 : /^(크게|대폭)$/.test(m[3]) ? 2 : Number(m[3]?.[0]) || 1;
+    const value = /^(?:올|상승)/.test(m[4]) ? n : -n;
+    return statKeys(m[1]).map((key) => ({
+      kind: 'boost', key, value, ...(fixed !== s ? { review: true } : {}),
+    }));
+  }
+  function liveActor(who) {
+    const p = who?.active;
+    return p && !p.fainted && p.status !== 'fnt' && p.hpPercent !== 0 && p.currentHP !== 0;
+  }
+  // A line ending in the possessive particle can arrive in a separate
+  // frame. The caller owns its short lifetime, match and turn checks.
+  function rankPrefix(input, ctx = {}) {
+    const label = clean(source(input));
+    if (!ctx || label.length > 36 || !label.endsWith('의')) return null;
+    const who = actor(label, participants(ctx));
+    if (!liveActor(who) || who.rest !== '의') return null;
+    return { side: who.side, species: who.species, label };
+  }
+  function rankResult(input, ctx, prefix) {
+    if (!prefix?.label || typeof prefix.label !== 'string') return [];
+    const current = rankPrefix(prefix.label, ctx);
+    if (!current || current.side !== prefix.side || current.species !== prefix.species) return [];
+    const text = source(input).trim();
+    if (!text || text.length > 120) return [];
+    const body = clean(text).replace(/[!.。]+$/u, '');
+    return boost(body).map((event) => ({
+      ...event, side: current.side, species: current.species, text: current.label + ' ' + text,
+    }));
+  }
+  // Two adjacent Hangul glyphs can merge into one (팬텀 → 팸, 펌).
+  // Never apply a guessed glyph without confirmation. Reject competing
+  // actors, a missing opponent prefix and a direction without a stat.
+  function mergedLabel(short, label) {
+    if (short.length !== 1 || label.length !== 2 || !/^[가-힣]{3}$/.test(short + label)) return false;
+    const [lead, vowel, tail] = short.normalize('NFD');
+    const first = label[0].normalize('NFD'), last = label[1].normalize('NFD');
+    return lead === first[0] && !!tail && tail === last[2] && (vowel === first[1] || vowel === last[1]);
+  }
+  function reviewRank(lines, roster) {
+    if (lines.length < 2 || lines.length > 3 || lines.some((line) => line.length > 90)) return [];
+    const changes = boost(clean(lines[lines.length - 1]));
+    if (!changes.length) return [];
+    const parts = lines.map(clean);
+    // Only tolerate a short band of segmentation noise between actor
+    // and outcome. Never swallow a move, another action or a negation.
+    if (parts.length === 3 && !/^[=()|가-힣ᄀ-ᇿ0-9]{1,6}$/u.test(parts[1])) return [];
+    if (parts.length === 3 && (/상대|아군|우리|공격|방어|명중|회피|스피드|크게|랭크|단계|실패|않|없|의/.test(parts[1]) ||
+        moves.has(parts[1]) || roster.some((p) => parts[1].includes(p.label)))) return [];
+    const m = parts[0].match(/^(상대(?:편|측|방)?의?)?([가-힣XYZ2]+?)(의)?$/);
+    if (!m) return [];
+    const side = m[1] ? 'foe' : 'own';
+    const rows = roster.filter((row) => {
+      if (!liveActor(row) || (m[1] && row.side !== side)) return false;
+      if (m[2] === row.label) return true;
+      if (m[3]) return mergedLabel(m[2], row.label);
+      // OCR can omit the particle and the last consonant at a line
+      // boundary. A matching prefix alone must never count as a name.
+      const label = row.label.normalize('NFD'), read = m[2].normalize('NFD');
+      return label.length === read.length + 1 && label.startsWith(read) &&
+        /[ᆨ-ᇂ]$/.test(label) && m[2].length === row.label.length;
+    });
+    if (rows.length !== 1 || rows[0].side !== side) return [];
+    return changes.map((e) => ({ ...e, side, species: rows[0].species, review: true }));
+  }
   // Match only the actual actor. A name from the six-member preview is not
   // sufficient evidence for updating a current Choice lock.
   function selectable(who, move) {
@@ -296,10 +391,9 @@
     const emit = (kind, value, extra = {}) => result.push({ kind, value, side, species: name, ...extra });
     const possessed = rest.startsWith('의');
     const effect = rest.replace(/^(?:의|[은는이가])/, '');
-    const boosts = possessed ? boost(effect) : [];
+    const boosts = /^(?:의|은|는)/.test(rest) ? boost(effect) : [];
     if ((/^(?:쓰러졌다|기절했다)$/.test(effect) && !possessed) || hpLoss.test(rest)) emit('faint', true);
     else if (possessed && announced && selectable(who, moves.get(effect))) emit('move', moves.get(effect));
-    else if (effect === '공격이최고치까지올라갔다') emit('boost', 6, { key: 'atk', absolute: true });
     else if (effect === '도발에넘어가버렸다') emit('volatile', true, { key: 'taunted' });
     else if (effect === '도발의효과가풀렸다') emit('volatile', false, { key: 'taunted' });
     else if (
@@ -418,7 +512,7 @@
     input = source(input);
     if (!input || !ctx) return [];
     const roster = participants(ctx);
-    const seen = new Set(),
+    const seen = new Map(),
       result = [];
     const normalized = input.slice(0, 4096).normalize('NFKC');
     const history = /로그|기록|리플레이|다시보기|(?:이전|지난|직전)턴/.test(clean(normalized));
@@ -461,6 +555,9 @@
           break;
         }
       }
+      if (!history && !pending.length) {
+        for (const e of reviewRank(parts, roster)) pending.push({ e, text: parts.join(' ') });
+      }
       // A wrapped prefix or suffix may turn a heading into a countdown,
       // history label or instruction. Do not retry just the matching lines.
       const allowTurn =
@@ -473,9 +570,12 @@
       for (const { e, text } of pending) {
         if (boundary(e) && !allowTurn) continue;
         const event = { side: '', species: '', key: '', ...e };
-        const key = JSON.stringify(event);
-        if (!seen.has(key)) result.push({ ...event, text: e.kind === 'end' ? resultLabels[e.value] : text });
-        seen.add(key);
+        const key = JSON.stringify({ ...event, review: undefined });
+        const row = { ...event, text: e.kind === 'end' ? resultLabels[e.value] : text };
+        if (!seen.has(key)) {
+          seen.set(key, result.length);
+          result.push(row);
+        } else if (result[seen.get(key)].review && !event.review) result[seen.get(key)] = row;
       }
     }
     // Multiple headings from one frame usually come from a scrolled log.
@@ -502,5 +602,5 @@
     }
     return result;
   }
-  env.EventText = { parse, failed, screenResult };
+  env.EventText = { parse, failed, screenResult, rankPrefix, rankResult };
 })(window);

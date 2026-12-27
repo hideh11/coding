@@ -281,8 +281,17 @@
     const project = unconstrained && lead?.share >= 0.8 && lead.name !== base.name &&
       (!observed || lead.prior.moves.some(([n]) => n === observed) ||
         (lead.name === 'Salamence-Mega' && menceMoves.some(([n]) => n === observed)));
+    // The shared name can outlast the icon. Only project a specialty
+    // from a revealed move when it is strongly supported by that form
+    // and absent from the other observed profiles for this species.
+    const zProfile = base.name === 'Garchomp' && unconstrained && observed &&
+      moves.get(observed)?.category === 'Special' &&
+      options.find((x) => x.name === 'Garchomp-Mega-Z' &&
+        x.prior.moves.some(([n, rate]) => n === observed && rate >= 0.3)) &&
+      !options.some((x) => x.name !== 'Garchomp-Mega-Z' &&
+        x.prior.moves.some(([n, rate]) => n === observed && rate >= 0.2));
     const chosen = revealed || (!spent(input) && !otherMega && forced
-      ? forced : project ? lead.name : base.name);
+      ? forced : zProfile ? 'Garchomp-Mega-Z' : project ? lead.name : base.name);
     const build = species.get(chosen) || base;
     // A pre-evolution ability (e.g. Intimidate) is compatible with holding
     // the stone. Retain the observed form and ability in that case.
@@ -306,6 +315,7 @@
             s.moves.includes(name) &&
             moves.has(name) &&
             moves.get(name).category !== 'Status' &&
+            (build.name !== 'Garchomp-Mega-Z' || moves.get(name).category === 'Special') &&
             !blocked.has(name) &&
             !['Fake Out', 'First Impression', 'Snore'].includes(name),
         )

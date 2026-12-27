@@ -4,6 +4,7 @@
   function menuVisible({ data: d, width: w, height: h }, scale) {
     const radius = scale / 20;
     function color(x, y) {
+      if (x < 0 || x >= w || y < 0 || y >= h) return 0;
       const i = 4 * (Math.floor(y) * w + Math.floor(x)),
         r = d[i],
         g = d[i + 1],
@@ -50,11 +51,12 @@
       return symbol >= 16 && symbol <= 95 && label >= 10 && outline >= 8;
     }
     // The switch button is one radius left and just over two radii below
-    // Fight. Some Android capture surfaces include a right-hand inset.
-    // Slide both controls together without weakening their shape tests.
+    // Fight. Android capture surfaces may include an inset or crop a
+    // narrow edge. Slide both controls together and bound the sample
+    // coordinates so a cropped button cannot wrap to the next row.
     const center = h - 0.19 * scale - Math.max(0, h - (9 * scale) / 16) * 0.67;
-    for (let dx = 0; dx <= 25; dx++)
-      for (let dy = -8; dy <= 8; dy++) {
+    for (let dx = -6; dx <= 25; dx++)
+      for (let dy = -10; dy <= 10; dy++) {
         const x = w - radius * (1.4 + 0.065 * dx),
           y = center + dy * 0.07 * radius;
         if (button(x, y) && button(x - 0.92 * radius, y + 2.24 * radius)) return true;
@@ -152,11 +154,11 @@
   // White or amber digits can also appear in the move picker. Find pairs
   // independently of the circular buttons, then require the COMMAND label.
   function timer({ data: d, width: w }, scale) {
-    if (scale < 660) return null;
+    if (scale < 640) return null;
     const x0 = Math.floor(w - 0.152 * scale),
-      y0 = Math.floor(0.138 * scale),
-      width = Math.ceil(0.128 * scale),
-      height = Math.ceil(0.09 * scale);
+      y0 = Math.floor(0.122 * scale),
+      width = Math.ceil(0.139 * scale),
+      height = Math.ceil(0.106 * scale);
     function ink(x, y, amber = false) {
       const k = 4 * (w * y + x),
         r = d[k],
@@ -171,6 +173,10 @@
       );
     }
     const found = [];
+    // A scaled-down numeral can be only 6 by 9 pixels. Keep diagonal
+    // strokes connected without joining distinct components across rows.
+    const steps = [-1, 1, -width, width];
+    if (scale < 1024) steps.push(-width - 1, -width + 1, width - 1, width + 1);
     for (const amber of [false, true]) {
       const mask = new Uint8Array(width * height),
         boxes = [];
@@ -192,11 +198,13 @@
           r = Math.max(r, x);
           t = Math.min(t, y);
           b = Math.max(b, y);
-          for (const m of [k - 1, k + 1, k - width, k + width])
+          for (const step of steps) {
+            const m = k + step;
             if (mask[m] && Math.abs((m % width) - x) <= 1) {
               mask[m] = 0;
               stack.push(m);
             }
+          }
         }
         const dx = r - l + 1,
           dy = b - t + 1;
@@ -210,10 +218,10 @@
             cy = (a.y + b.y + (a.h + b.h) / 2) / 2;
           if (
             b.x <= a.x + a.w ||
-            b.x - a.x - a.w > 0.006 * scale ||
+            b.x - a.x - a.w > 0.006 * scale + 1.15 ||
             Math.abs(a.y - b.y) > 0.002 * scale ||
             Math.abs(a.h - b.h) > 0.002 * scale ||
-            cx < w - 0.133 * scale || cx > w - 0.041 * scale
+            cx < w - 0.133 * scale || cx > w - 0.023 * scale
           )
             continue;
           const refs = fontSamples();

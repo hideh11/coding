@@ -218,7 +218,7 @@ function seenFoe(n) {
   const dex = sp(n)?.officialId;
   return (
     [S.foe, previousFoe, ...Object.values(S.seen)].find((p) => p?.species && p.species === n) ||
-    (dex && [S.foe, previousFoe, ...Object.values(S.seen)].find((p) => sp(p?.species)?.officialId === dex))
+    (dex && [S.foe, previousFoe, ...Object.values(S.seen)].find((p) => sameSlot(p?.species, n)))
   );
 }
 function observeHP(p, hp, side) {
@@ -242,17 +242,20 @@ function recall(n, hp) {
     S.seen[left.species] = left;
   }
   if (old.species !== n) {
-    TrackPanel.resetRanks('foe');
-    S.foe = prior ? { ...copy(prior), species: n } : blank(n);
-    if (prior && prior.species !== n) {
-      S.foe.ability = '';
-      S.foe.item = sp(n)?.requiredItem || '';
+    const correcting = old.formGuess && sp(n)?.num === sp(old.species)?.num;
+    const same = sameSlot(old.species, n) || correcting;
+    if (!same) TrackPanel.resetRanks('foe');
+    S.foe = prior ? copy(prior) : correcting ? { ...copy(old), species: n, ability: '' } : blank(n);
+    if (prior && prior.species !== n) applyForm(S.foe, n, false);
+    if (sp(n)?.mega) {
+      S.foe.item = sp(n).requiredItem;
+      S.foe.ability ||= sp(n).abilities[0];
     }
     BattleState.note(
       S,
-      '상대 ' + pn(n) + ' 출전',
+      '상대 ' + pn(n) + (same ? ' 폼 변화' : ' 출전'),
       hp === undefined ? '직접' : '화면',
-      old.species ? 'foeSwitch' : '',
+      old.species && !same ? 'foeSwitch' : '',
     );
   }
   S.seen = ForecastPanel.observed(S.seen, S.foe);
@@ -417,7 +420,7 @@ function compact() {
     inLog = waiting && !held && notice.startsWith('대전 기록 · '),
     ribbon = !inLog && TrackPanel.ribbon(),
     problem = inLog || (waiting && !held && !result.forcedReplacement);
-  return `<div class="compact"><div class="row smallNames">${btn('state', h(pn(mine()?.species)) + ' ' + TrackPanel.health(mine()), 'plain', 'own')}${TrackPanel.mini()}${btn('state', problem ? (reading?.foe?.formAmbiguous ? '폼 선택' : '상대 확인') : h(shortName(S.foe.species) || '상대') + ' ' + TrackPanel.health(S.foe), 'plain', 'foe')}</div>
+  return `<div class="compact"><div class="row smallNames">${btn('state', h(pn(mine()?.species).replace(/^메가/, 'M')) + ' ' + TrackPanel.health(mine()), 'plain', 'own')}${TrackPanel.mini()}${btn('state', problem ? (reading?.foe?.formAmbiguous ? '폼 선택' : '상대 확인') : h(shortName(S.foe.species).replace(/^메가/, 'M') || '상대') + (S.foe.formGuess ? '? ' : ' ') + TrackPanel.health(S.foe), 'plain', 'foe')}</div>
  <button data-a="unfold" class="recommend"><b>${inLog ? '대전 기록' : problem ? '화면 확인 중' : h(a?.title || (result.forcedReplacement ? '출전 후보 없음' : '대전 정보 확인'))}</b><small>${h(inLog ? notice.slice('대전 기록 · '.length) : problem ? notice : compactReason(a))}</small></button>
  <div class="triple">${btn('hold', held ? '인식 재개' : '일시 정지', 'soft')}${btn('iconScan', '선출 인식', 'sub pv-trigger')}${held ? btn('finish', '대전 종료', 'soft tc-finish') : btn('unfold', '상세 · 수정', 'sub')}</div>
  <div class="foot">${!problem && a ? btn('log', '기록', 'plain pv-log', 0) : ''}${ribbon || `${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : inLog ? '기록을 닫으면 대전 화면을 다시 읽습니다' : notice)}`}</div></div>`;
@@ -464,7 +467,7 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.14.2 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 추정은 11월 M-C 폼별 표본에 12월 27일 싱글 도구 통계 일부와 보만다의 기술 순위를 반영합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.14.3 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 추정은 11월 M-C 폼별 표본에 12월 27일 싱글 도구 통계 일부와 보만다의 기술 순위를 반영합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
  <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 파티와 대전 기록은 기기에 저장됩니다. 모델·평가 데이터와 복기 파일은 직접 내보낼 수 있습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
@@ -482,28 +485,101 @@ function okName(p) {
 function okHp(p) {
   return Number.isFinite(p?.hp) && p.hpConfidence >= 0.65;
 }
-function confirmForm(name) {
-  const f = reading?.foe;
-  if (!f?.formAmbiguous || !f.candidates.includes(name)) return;
-  const entries = f.candidates.map(sp);
-  if (
-    new Set(entries.map((s) => s?.num)).size !== 1 ||
-    new Set(entries.map((s) => s?.officialId)).size !== entries.length
-  )
-    return;
-  (S.tracker.confirmedForms ??= {})[sp(name).num] = name;
+function slotId(name) {
+  return sp(name)?.officialId || name;
+}
+function sameSlot(a, b) {
+  const linked = (from, to) => db.items.get(sp(to)?.requiredItem)?.megaStone?.[from] === to;
+  return !!a && !!b && (slotId(a) === slotId(b) || linked(a, b) || linked(b, a));
+}
+function teamIndex(name) {
+  return S.team.findIndex((p) => p.selected && sameSlot(p.species, name));
+}
+function applyForm(p, name, own) {
+  const from = sp(p?.species), to = sp(name);
+  if (!from || !to || from === to || !sameSlot(from.name, name)) return false;
+  if (own) {
+    if ((p.moves || []).some((n) => n && !to.moves.includes(n))) return false;
+    p.battleBase ??= { species: from.name, ability: p.baseAbility ?? p.ability, item: p.baseItem ?? p.item };
+  }
+  p.species = name;
+  if (!to.abilities.includes(p.ability)) p.ability = to.abilities[0];
+  if (to.requiredItem) {
+    p.item = to.requiredItem;
+    for (const k of ['choiceMove','choiceHint','itemConsumed','itemLost','itemState']) delete p[k];
+  } else if (from.requiredItem) p.item = '';
+  return true;
+}
+// A Mega Evolution keeps its registration, HP and ranks until the Pokémon
+// actually switches out. A text-only name cannot revoke a seen evolution.
+function resolvePlate(r, own) {
+  if (!r) return;
+  const group = r.formAmbiguous ? r.candidates || [] : okName(r) ? [r.name] : [];
+  const first = sp(group[0]);
+  if (!first || !group.every((n) => sp(n)?.num === first.num)) return;
+  const num = first.num;
+  const prior = own ? S.team.find((p) => p.selected && sp(p.species)?.num === num) :
+    [TrackPanel.activeFoe(), ...Object.values(S.seen)].find((p) => sp(p?.species)?.num === num);
+  const put = (name, source) => {
+    if (!name || !sp(name)) return;
+    Object.assign(r, { name, formSource: source, formAmbiguous: false, confidence: Math.max(0.73, r.confidence || 0),
+      candidates: [name, ...(r.candidates || []).filter((n) => n !== name)].slice(0, 6) });
+  };
+  const manual = !own && S.tracker.confirmedForms?.[num];
+  if (manual && (group.includes(manual) || sameSlot(manual, first.name) ||
+      (sp(manual)?.num === num && r.candidates?.includes(manual))) &&
+      (sp(manual)?.mega || !sp(r.name)?.mega)) return put(manual, 'confirmed');
+  if (prior && sp(prior.species)?.mega && group.some((n) => sameSlot(n, prior.species)) &&
+      (!sp(r.name)?.mega || r.formSource !== 'icon')) return put(prior.species, 'retained');
+  if (r.name) return;
+  if (!own && r.conflictIcon && group.includes(r.conflictIcon) && (!prior || prior.formGuess))
+    return put(r.conflictIcon, 'estimate');
+  if (prior && group.includes(prior.species)) {
+    return put(prior.species, own ? 'team' : prior.formGuess ? 'estimate' : 'retained');
+  }
+  if (own) return;
+  const listed = group.filter((n) => S.preview?.includes(n));
+  if (listed.length === 1) return put(listed[0], 'preview');
+  // Continue on an explicitly labelled estimate when only the shared
+  // species name is legible. Replace it as soon as a real icon is read.
+  const base = group.filter((n) => !sp(n).mega);
+  const candidate = base.sort((a,b) => (window.TURN_PRIOR?.[b]?.count || 0) -
+    (window.TURN_PRIOR?.[a]?.count || 0))[0];
+  if (candidate) put(candidate, 'estimate');
+}
+function confirmForm(name, force = false) {
+  const s = sp(name), f = reading?.foe;
+  if (!s || (!force && !f?.candidates?.includes(name))) return;
+  (S.tracker.confirmedForms ??= {})[s.num] = name;
+}
+// Require an explicit transformation, a current combatant and a legal
+// species/stone relation. Never infer a form from the attack type alone.
+function readEvolution(text) {
+  const line = text.normalize('NFKC').replace(/\s/g, '').replace(/[!.。]+$/, '');
+  const m = line.match(/^(상대)?([가-힣A-Za-z0-9]+?)[은는](메가[가-힣A-Za-z0-9]+?)(?:으)?로메가진화(?:했다|하였다)$/);
+  if (!m) return false;
+  const own = !m[1], p = own ? mine() : TrackPanel.activeFoe(), base = sp(p?.species);
+  if (!base || base.mega || BattleState.dead(p) || base.ko.split(' (')[0] !== m[2]) return false;
+  const evolved = d.species.find((s) => s.mega && s.ko === m[3].replace(/[2z]$/, 'Z') &&
+    db.items.get(s.requiredItem)?.megaStone?.[base.name] === s.name);
+  if (!evolved || !applyForm(p, evolved.name, own)) return false;
+  if (!own) {
+    delete p.formGuess;
+    if (!S.foe.species) previousFoe = p;
+  }
+  BattleState.note(S, (own ? '내 ' : '상대 ') + pn(p.species) + ' 메가진화', '기술 메시지');
+  save();
+  render();
+  return true;
 }
 function analyze() {
   if (!lastFrame) return;
   reading = Vision.scan(lastFrame, options());
   const f = reading.foe,
     o = reading.own;
-  if (f.formAmbiguous) {
-    const chosen = S.tracker.confirmedForms?.[sp(f.candidates[0])?.num];
-    if (chosen && f.candidates.includes(chosen))
-      Object.assign(f, { name: chosen, formAmbiguous: false, formSource: 'confirmed', confidence: 1 });
-  }
-  const ownIndex = okName(o) ? S.team.findIndex((x) => x.selected && x.species === o.name) : -1;
+  resolvePlate(f, false);
+  resolvePlate(o, true);
+  const ownIndex = okName(o) ? teamIndex(o.name) : -1;
   const key = okName(f) && okHp(f) && !reading.multiple ? [f.name, f.hp].join('/') : '';
   // Each bar stabilizes independently. An animation can obscure only the other side.
   const ownKey = ownIndex !== -1 && okHp(o) && !reading.multiple ? [o.name, o.hp].join('/') : '';
@@ -514,7 +590,13 @@ function analyze() {
     const p = S.team[ownIndex];
     if (!BattleState.dead(p)) {
       ownChanged = ownIndex !== S.active || (okHp(o) && p.hpPercent !== o.hp);
-      if (activate(ownIndex, '화면') && okHp(o)) observeHP(p, o.hp, '내');
+      if (activate(ownIndex, '화면')) {
+        if (o.formSource === 'icon' && applyForm(p, o.name, true)) {
+          ownChanged = true;
+          BattleState.note(S, '내 ' + pn(o.name) + ' 폼 변화', '아이콘');
+        }
+        if (okHp(o)) observeHP(p, o.hp, '내');
+      }
     }
   }
   repeat = key === lastObserved ? repeat + 1 : 1;
@@ -544,6 +626,8 @@ function analyze() {
   }
   if (recognized) {
     recall(f.name, f.hp);
+    if (f.formSource === 'estimate') S.foe.formGuess = true;
+    else if (f.formSource) delete S.foe.formGuess;
     S.source = '화면 인식';
     waiting = false;
   }
@@ -555,7 +639,7 @@ function analyze() {
   if (ownIndex === -1 || !okHp(o)) {
     notice = ownIndex === -1 ? '내 출전 정보 확인 필요' : '내 HP는 입력값 사용';
     if (recognized) S.source = '상대 인식 · 내 정보 확인';
-  } else notice = '양쪽 인식 · HP 추정';
+  } else notice = S.foe.formGuess ? '상대 폼 추정 · 아이콘 확인 중' : '양쪽 인식 · HP 추정';
   if (
     (ownIndex !== -1 && BattleState.dead(S.team[ownIndex]) && o.hp > 0) ||
     (recognized && BattleState.dead(S.foe) && f.hp > 0)
@@ -584,7 +668,10 @@ async function readTerrain(c, auto) {
   const found = await MessageReader.terrain(c, reading.regions.foeName, !auto);
   if (found && valid()) {
     if (found.screen) TrackPanel.screenHud(found);
-    else if (!S.field.terrain) TrackPanel.applyTerrain(found, auto);
+    else {
+      if (auto) TrackPanel.counter(found);
+      if (!S.field.terrain) TrackPanel.applyTerrain(found, auto);
+    }
   }
 }
 async function loadFrame(url, auto) {
@@ -627,9 +714,10 @@ async function loadFrame(url, auto) {
     analyze();
     if (auto) {
       TrackPanel.watchFrame(lastFrame, reading);
-      // Dialogue takes priority. Only one additional text strip may wait for OCR.
-      TrackPanel.frame(c);
+      // Check the small counter first on a stable menu. A busy worker
+      // retains only the latest distinct dialogue strip in memory.
       void readTerrain(c, true);
+      TrackPanel.frame(c);
     } else await readTerrain(c, false);
     if (!auto) {
       page = 2;
@@ -697,7 +785,7 @@ function scanPage() {
     const picks = own ? team().map((x) => x.species) : x.candidates || [];
     return `<article class="card detection"><div class="row"><h2>${title}</h2>${badge(okName(x) && okHp(x) ? '인식됨' : '확인 필요', okName(x) && okHp(x) ? 'green' : '')}</div>
   <div class="row"><strong>${h(pn(x.name) || '이름 미확인')} · ${pct(x.hp)}</strong>${btn('state', '수정', 'sub', side)}</div>
-  ${x.formAmbiguous ? '<small>이름이 같은 폼 중 아래에서 선택하세요.</small>' : x.formSource ? `<small>판별 근거 · ${{ icon: '이름 옆 아이콘', preview: '상대 선출 명단', team: '내 선출 명단', confirmed: '이번 대전 직접 선택' }[x.formSource]}</small>` : ''}
+  ${x.formAmbiguous ? '<small>이름이 같은 폼 중 아래에서 선택하세요.</small>' : x.formSource ? `<small>판별 근거 · ${{ estimate: '폼 추정 · 아이콘 확인 대기', retained: '이번 대전에서 확인한 폼', icon: '이름 옆 아이콘', preview: '상대 선출 명단', team: '내 선출 명단', confirmed: '이번 대전 직접 선택' }[x.formSource]}</small>` : ''}
   <small>적용값 · ${h(pn(n) || '미지정')} ${pct((own ? mine() : S.foe)?.hpPercent)}</small>
   <div class="chips">${picks.map((p, i) => btn('candidate', h(shortName(p)), 'soft', side + ':' + i)).join('')}</div>
   ${btn('teach', '이 화면의 이름을 ' + h(pn(n) || '직접 선택') + '(으)로 학습', 'plain', side)}</article>`;
@@ -927,6 +1015,10 @@ function initEdit(i) {
     i < 0
       ? { ...blank('', 100), selected: team().length < 3, nature: 'Serious', points: {} }
       : copy(S.team[i]);
+  if (p.battleBase) {
+    Object.assign(p, p.battleBase);
+    delete p.battleBase;
+  }
   if (p.baseItem !== undefined) p.item = p.baseItem;
   if (p.baseAbility !== undefined) p.ability = p.baseAbility;
   editing = { p, i };
@@ -1116,8 +1208,15 @@ function chooseFoe() {
     (n) => {
       const p = editing.p;
       if (n !== p.species) {
-        editing.p = { ...copy(seenFoe(n) || blank(n)), species: n };
+        editing.p = copy(seenFoe(n) || blank(n));
+        if (editing.p.species !== n) applyForm(editing.p, n, false);
         if (BattleState.dead(editing.p)) return stateSheet();
+        // Correcting a same-name live reading leaves the measured HP and ranks intact.
+        if (live && !waiting && sp(p.species)?.num === sp(n)?.num && !BattleState.dead(p)) {
+          if (Number.isFinite(p.hpPercent)) editing.p.hpPercent = p.hpPercent;
+          editing.p.boosts = copy(p.boosts || {});
+          editing.p.status = p.status || '';
+        }
         if (!p.species && Number.isFinite(p.hpPercent)) editing.p.hpPercent = p.hpPercent;
         if (page === 2 && okHp(reading?.foe)) editing.p.hpPercent = reading.foe.hp;
       }
@@ -1279,7 +1378,9 @@ function setState() {
   BattleState.hp(p, p.hpPercent, true);
   if (foe) {
     p.moves = p.moves.filter(Boolean);
-    confirmForm(p.species);
+    if (p.species !== TrackPanel.activeFoe()?.species || p.formGuess || reading?.foe?.formAmbiguous)
+      confirmForm(p.species, true);
+    delete p.formGuess;
     recall(p.species);
     S.foe = p;
     BattleState.checkClay(S, p);
@@ -1386,6 +1487,7 @@ function candidate(id) {
     if (!sp(n)) return;
     confirmForm(n);
     recall(n, okHp(reading.foe) ? reading.foe.hp : null);
+    delete S.foe.formGuess;
   }
   if (modal === 'forms') closeSheet();
   S.source = '직접 선택';
