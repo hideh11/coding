@@ -16,7 +16,7 @@
 
   function speedPlans(me, raw, foe, field) {
     const base = B.battleSpeeds(me, foe, field);
-    const hidden = !raw.nature || !raw.points;
+    const hidden = !raw.nature || !(raw.points || raw.evs);
     const allowScarf = !knownItem(raw) && !field.isMagicRoom && foe.ability !== 'Klutz';
     const items = [allowScarf && foe.item === 'Choice Scarf' ? '' : foe.item];
     if (allowScarf) items.push('Choice Scarf');
@@ -28,7 +28,7 @@
         // Retain the baseline attacking investment if it still fits. On a
         // speculative spread, never spend more than 66 points in total.
         const points = { ...foe.points };
-        if (!raw.points) {
+        if (!(raw.points || raw.evs)) {
           points.spe = fast ? 32 : 0;
           let excess = Object.values(points).reduce((n, x) => n + x, 0) - 66;
           for (const k of ['hp', 'def', 'spd', 'atk', 'spa']) {
@@ -41,7 +41,7 @@
         const physical = (points.atk || 0) > (points.spa || 0);
         const nature = raw.nature || (fast ? (physical ? 'Jolly' : 'Timid') : physical ? 'Brave' : 'Quiet');
         const alternative = { ...foe, points, nature, item };
-        if (!raw.points && foe.currentHP != null) {
+        if (!(raw.points || raw.evs) && foe.currentHP != null) {
           // An assumed spread changes maximum HP. Preserve the known fraction.
           if (!Number.isFinite(foe.hpPercent)) continue;
           delete alternative.currentHP;
@@ -114,6 +114,105 @@
     return { before, why };
   }
 
+  // Retain non-lethal hits too: the next turn starts at the HP left after
+  // entry and the opponent's attack, not at the reserve's original HP.
+  function incomingHits(foe, target, attacks, field) {
+    const reverse = {
+      ...field,
+      attackerSide: field.defenderSide || {},
+      defenderSide: field.attackerSide || {},
+      beatUpParty: [foe],
+    };
+    const hits = [];
+    for (const name of attacks) {
+      const hit = C.attack(foe, target, name, reverse);
+      if (!hit?.r || hit.harmless) continue;
+      const { r, m } = hit;
+      // First-hit protection, contact interruption and variable hit counts
+      // need the same per-hit rolls as the active-mon damage display.
+      const special = hit.note || m.multihit || m.multiaccuracy || r.move.hits > 1;
+      const exact = special && g.DamageCheck?.evaluate?.(foe, target, name, m, reverse);
+      hits.push({
+        ...hit,
+        ko: exact?.ko ?? hit.ko,
+        maximum: exact?.maxDamage ?? Math.min(r.max, r.currentHP - Number(!hit.ko)),
+        lethal: exact?.onHitKO ?? (!special && r.min >= r.currentHP),
+      });
+    }
+    return hits;
+  }
+
+  function nextField(ctx) {
+    const { field = {} } = ctx;
+    const next = { ...field, attackerSide: { ...field.attackerSide }, defenderSide: { ...field.defenderSide } };
+    if (ctx.hudTerrain?.value === next.terrain) delete next.terrain;
+    for (const [path, timer] of Object.entries(ctx.timers || {})) {
+      if (timer?.left !== 1) continue;
+      const [side, key] = path.split('.');
+      if (!key) delete next[side];
+      else if (side === 'attackerSide' || side === 'defenderSide') delete next[side][key];
+    }
+    return next;
+  }
+
+  const sacrifice = new Set(['Explosion', 'Self-Destruct', 'Misty Explosion', 'Final Gambit']);
+  // Only promote a voluntary switch if a real attacking reply remains
+  // available, even after the largest predicted hit. This is a conservative
+  // two-turn check on the candidate moves, not a prediction of the next play.
+  function counter(ctx, entry, foe, attacks, hits) {
+    const p = entry.p;
+    if (['slp', 'frz'].includes(p.status)) return null;
+    const { maxHP } = entry.stats;
+    const possible = hits.filter((h) => h.m.name !== 'Sucker Punch');
+    if (possible.some((h) => h.ko > 0)) return null;
+    const worst = possible.reduce((w, h) => (!w || h.maximum > w.maximum ? h : w), null);
+    const loss = worst?.maximum || 0;
+    let hp = entry.stats.currentHP - entry.hazards - loss;
+    if (p.ability !== 'Magic Guard') {
+      if (p.status === 'brn') hp -= Math.max(1, Math.floor(maxHP / 16));
+      if (['psn', 'tox'].includes(p.status) && p.ability !== 'Poison Heal')
+        hp -= Math.max(1, Math.floor(maxHP / (p.status === 'psn' ? 8 : 16)));
+      if (
+        ctx.field?.weather === 'Sand' &&
+        !B.getDefensiveTypes(p).some((type) => ['Rock', 'Steel', 'Ground'].includes(type)) &&
+        !['Sand Force', 'Sand Rush', 'Sand Veil', 'Overcoat'].includes(p.ability) &&
+        !(p.item === 'Safety Goggles' && C.itemActive(p, ctx.field))
+      )
+        hp -= Math.max(1, Math.floor(maxHP / 16));
+    }
+    if (hp < 1) return null;
+    const me = { ...p, currentHP: hp, hpPercent: Math.max(1, (100 * hp) / maxHP), firstTurn: false };
+    if (loss && p.species === 'Mimikyu' && p.ability === 'Disguise') me.species = 'Mimikyu-Busted';
+    if (loss && (p.item === 'Air Balloon' || possible.some((h) => h.m.name === 'Knock Off')))
+      me.item = '';
+    const field = nextField(ctx);
+    const enemy = { ...foe, firstTurn: false };
+    const speed = B.battleSpeeds(me, enemy, field);
+    const retaliation = incomingHits(enemy, me, attacks, field).filter((h) => h.ko > 0);
+    const party = ctx.team.filter((q) => q?.selected && !C.fainted(q));
+    let best;
+    for (const name of me.moves || []) {
+      if (
+        sacrifice.has(name) ||
+        !species.get(me.species)?.moves.includes(name) ||
+        !C.canUseMove(me, name, field)
+      )
+        continue;
+      const reply = C.attack(me, enemy, name, { ...field, beatUpParty: party });
+      if (!reply?.r || !reply.loss) continue;
+      if (retaliation.some((h) => order(reply.priority, h.priority, speed, me, enemy, field, true).before))
+        continue;
+      const value = 53 * reply.loss + 68 * reply.ko;
+      if (!best || best.value < value)
+        best = { name: reply.m.ko || name, value, hp, maxHP, conditional: name === 'Sucker Punch' };
+    }
+    if (!best) return null;
+    return {
+      ...best,
+      incoming: worst ? (worst.m.ko || worst.m.name) + ' 최대 ' + loss + ' HP' : '예상 피격 0 HP',
+    };
+  }
+
   function assess(ctx, ranked) {
     const result = new Map();
     const raw = ctx?.foe,
@@ -132,11 +231,6 @@
       me = C.effective(own);
     const foe = C.effective(ranked.opponent || C.opponent(raw, field).foe);
     const { scenarios, text } = speedPlans(me, raw, foe, field);
-    const reverse = {
-      ...field,
-      attackerSide: field.defenderSide || {},
-      defenderSide: field.attackerSide || {},
-    };
     const fixed = C.lockedMove(raw, field);
     const legal = (name) => moves.has(name) && species.get(raw.species).moves.includes(name);
     const supplied = [...new Set((raw.moves || []).filter(legal))].slice(0, 4);
@@ -149,31 +243,33 @@
     const attacks = candidates.filter(
       (name) => legal(name) && C.canUseMove(raw, name, field) && moves.get(name)?.category !== 'Status',
     );
-    const complete = knownItem(raw) && knownAbility(raw) && !!raw.nature && !!raw.points;
+    const complete = knownItem(raw) && knownAbility(raw) && !!raw.nature && !!(raw.points || raw.evs);
     const cache = new Map();
     function incoming(plan, target) {
       let targets = cache.get(plan);
       if (!targets) cache.set(plan, (targets = new Map()));
-      if (!targets.has(target)) {
-        const hits = [];
-        for (const name of attacks) {
-          const hit = C.attack(plan.foe, target, name, { ...reverse, beatUpParty: [plan.foe] });
-          if (!hit?.r || !hit.ko || hit.harmless) continue;
-          hits.push(hit);
-        }
-        targets.set(target, hits);
-      }
+      if (!targets.has(target)) targets.set(target, incomingHits(plan.foe, target, attacks, field));
       return targets.get(target);
     }
 
+    const reserves = new Map();
     for (const action of ranked.actions) {
       const switching = action.kind === 'switch';
       const move = moves.get(action.name);
       if (!switching && !move) continue;
-      const target = switching ? C.entry(ctx.team[action.index], field)?.p : me;
+      const reserve = switching && ctx.team[action.index];
+      if (switching && (!reserve?.selected || C.fainted(reserve) || action.index === (ctx.active ?? 0))) continue;
+      const entry = switching && C.entry(reserve, field);
+      const target = switching ? entry?.p : me;
       if (!target) continue;
+      if (switching) reserves.set(action, entry);
       const damaging = !switching && move.category !== 'Status';
       const mine = switching ? null : priority(move, me, field);
+      const mainHits = incoming(scenarios[0], target);
+      const first = damaging && (mainHits.length ? mainHits.map((h) => h.priority) : [0]).every(
+        (theirs) => !order(mine, theirs, scenarios[0].speed, me, foe, field, true).before,
+      );
+      let canFallFirst = false;
       let worst;
       for (const plan of scenarios) {
         // Speculative speed changes cannot make an earlier attack precede
@@ -186,18 +282,20 @@
         )
           continue;
         for (const hit of incoming(plan, target)) {
+          if (!hit.ko) continue;
           if (!plan.main && hit.priority !== mine) continue;
           if (hit.m.name === 'Sucker Punch' && !damaging) continue;
           const { before, why } = switching
             ? { before: 1, why: '교체 후 피격' }
             : order(mine, hit.priority, plan.speed, me, plan.foe, field, damaging);
           if (!before) continue;
-          const variable = Array.isArray(hit.m.multihit) || hit.m.multiaccuracy || hit.m.name === 'Beat Up';
-          const lethal = !variable && hit.r.min >= hit.r.currentHP;
+          const lethal = hit.lethal;
           const hindered = ['frz', 'slp', 'par'].includes(foe.status);
+          if (!switching && plan.main && before === 1 && !['frz', 'slp'].includes(foe.status))
+            canFallFirst = true;
           const seen = confirmed.has(hit.m.name);
           const blocked =
-            seen && complete && plan.main && !hindered && before === 1 && lethal && hit.ko === 1;
+            seen && complete && plan.main && !hindered && before === 1 && lethal && hit.ko >= 1 - 1e-8;
           const dangerous = blocked || (plan.main && !hindered && before === 1 && lethal);
           // Use the conditional KO chance only for score attenuation. Never
           // present it as the likelihood of the opponent selecting this move.
@@ -222,6 +320,8 @@
       }
       if (!worst) {
         result.set(action, {
+          first,
+          canFallFirst,
           note: '',
           summary: '',
           speedText: text,
@@ -256,6 +356,8 @@
       const cost = switching ? 64 : 55;
       const penalty = Math.round(100 * risk * (plan.main ? cost : 9)) / 100;
       result.set(action, {
+        first,
+        canFallFirst,
         note,
         summary,
         speedText: text,
@@ -268,6 +370,13 @@
         foePriority: hit.priority,
         speculative: !plan.main,
       });
+    }
+    if ([...result.values()].some((o) => o.canFallFirst)) {
+      for (const [action, entry] of reserves) {
+        const row = result.get(action);
+        if (!row || row.threat) continue;
+        row.reply = counter(ctx, entry, foe, attacks, incoming(scenarios[0], entry.p));
+      }
     }
     return result;
   }

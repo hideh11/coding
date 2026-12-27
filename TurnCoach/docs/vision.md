@@ -2,7 +2,11 @@
 
 ## 선출 화면의 아이콘으로 추천받기
 
-플로팅 창에서 **화면 인식**을 누르거나 본 앱에서 **선출 화면 불러오기**를 선택한다. 우측 여섯 칸을 찾아 선봉과 후속을 추천한다. [선출 아이콘 인식과 검증](preview.md)을 참고한다.
+플로팅 창에서 **선출 인식**을 누르거나 본 앱에서 **선출 화면 불러오기**를 선택한다. 우측 여섯 칸을 찾아 선봉과 후속을 추천한다. [선출 아이콘 인식과 검증](preview.md)을 참고한다.
+
+플로팅에서 **일시 정지**를 누르면 **상세 · 수정** 자리에 **대전 종료**가 표시된다. 종료 화면에서 취소하면 대전 기록과 일시 정지 상태가 유지된다.
+
+HP 바와 대전 메시지에서 같은 기절이 감지되면 한 번만 기록하고, 기절한 포켓몬과 다음 행동을 안내한다. 직접 보정한 랭크와 재인식으로 확정된 변화는 대기 목록에서 제외한다.
 
 ## 파티 등록과 상대 여섯 마리 입력
 
@@ -60,7 +64,7 @@ python3 tests/sheet_ui.py --ability ability.webp --stats stats.webp --expected t
 ```sh
 node tests/turn_watch.cjs
 node tests/event_text.cjs
-export QA_APK=local-build/TurnCoach-1.12.0.apk
+export QA_APK=local-build/TurnCoach-1.13.0.apk
 python3 -B tests/command_vision.py
 python3 -B tests/turn_ui.py
 python3 -B tests/turn_replay_ui.py

@@ -166,3 +166,8 @@
   min-width: 0;
   width: 100%;
 }
+
+.live .triple .tc-finish {
+  color: #9f2340;
+  background: #ffeaf0;
+}

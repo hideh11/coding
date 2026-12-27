@@ -167,6 +167,9 @@
     return { sign, track, raw: number(img, track, false), points: number(img, track, true) };
   }
   const minimum = (s) => Math.min(...s);
+  // Shared leading digits can be the weakest match for both candidates.
+  // Let the other digits break ties, keeping the per-digit cutoffs below.
+  const evidence = (s) => 0.75 * minimum(s) + 0.25 * s.reduce((sum, v) => sum + v, 0) / s.length;
   function read(img, id, species) {
     if (
       img?.width !== 1536 ||
@@ -209,7 +212,7 @@
         const printed = p.match(n),
           rawMatch = entry ? raw.match(actual(n)) : raw.match(raw.value);
         const gap = Math.abs(track.fill - n);
-        const score = minimum(printed) + 0.75 * minimum(rawMatch) - 0.04 * Math.min(gap, 5);
+        const score = evidence(printed) + 0.75 * evidence(rawMatch) - 0.04 * Math.min(gap, 5);
         candidates.push({ n, score, gap, printed: minimum(printed), rawMatch: minimum(rawMatch) });
       }
       candidates.sort((a, b) => b.score - a.score);

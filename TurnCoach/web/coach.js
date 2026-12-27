@@ -259,13 +259,13 @@
       item,
       moves: opts.map((x) => x[0]),
       nature: input.nature || prior?.nature || 'Serious',
-      points: input.points || prior?.points || {},
+      points: input.points || input.evs || prior?.points || {},
     };
     const inferred = [];
     if (!input.ability && !noAbility(input)) inferred.push(abilities.get(ability)?.ko || ability);
     if (!spent(input) && (!input.item || (input.item !== item && s.requiredItem)))
       inferred.push(items.get(item)?.ko || '도구 없음');
-    if (!input.points || !input.nature) inferred.push(prior ? 'M-C 배분' : '기본 배분');
+    if (!(input.points || input.evs) || !input.nature) inferred.push(prior ? 'M-C 배분' : '기본 배분');
     if (fixed) source = '상대 ' + (moves.get(fixed)?.ko || fixed) + ' 고정';
     return { foe, opts, source, inferred: inferred.length ? ' · 가정 ' + inferred.join('/') : '' };
   }
@@ -284,8 +284,11 @@
     if (field.isGravity) acc *= 5 / 3;
     if (a.item === 'Wide Lens' && itemOn(a, field)) acc *= 1.1;
     if (!field.previewOnly && b.item === 'Bright Powder' && itemOn(b, field)) acc *= 0.9;
-    const aim = b.ability === 'Unaware' ? 0 : a.boosts?.accuracy || 0;
-    const dodge = ['Unaware', 'Keen Eye', 'Illuminate'].includes(a.ability) ? 0 : b.boosts?.evasion || 0;
+    const aim = b.ability === 'Unaware' && a.ability !== 'Mold Breaker' ? 0 : a.boosts?.accuracy || 0;
+    const ignoreEvasion =
+      ['Sacred Sword', 'Darkest Lariat'].includes(m.name) ||
+      ['Unaware', 'Keen Eye', 'Illuminate'].includes(a.ability);
+    const dodge = ignoreEvasion ? 0 : b.boosts?.evasion || 0;
     const stage = clamp(aim - dodge, -6, 6);
     acc *= stage >= 0 ? (3 + stage) / 3 : 3 / (3 - stage);
     return clamp(acc) ** (m.multiaccuracy && a.ability !== 'Skill Link' ? hits : 1);
@@ -299,6 +302,21 @@
     return [0, ''];
   }
 
+  // The calculator can simulate entry effects on a fresh matchup. An observed
+  // stage is already the total after those events, even when it returned to 0.
+  // Apply this to both sides of the hypothetical hit without editing the party.
+  function observedRanks(p, other, field) {
+    if (field.terrain && p.item === field.terrain + ' Seed' && itemOn(p, field)) {
+      const key = ['Grassy', 'Electric'].includes(field.terrain) ? 'def' : 'spd';
+      if (Number.isInteger(p.boosts?.[key])) p = { ...p, item: '' };
+    }
+    if (p.abilityOn) {
+      const intimidated = p.ability === 'Intimidate' && Number.isInteger(other.boosts?.atk);
+      const special = p.ability === 'Special Order' && Number.isInteger(p.boosts?.spa);
+      if (intimidated || special) p = { ...p, abilityOn: false };
+    }
+    return p;
+  }
   function attack(a, b, name, field = {}) {
     a = effective(a);
     b = effective(b);
@@ -315,7 +333,7 @@
       return null;
     let r;
     try {
-      r = B.calculate(a, b, name, field);
+      r = B.calculate(observedRanks(a, b, field), observedRanks(b, a, field), name, field);
     } catch (_) {
       return null;
     }
@@ -677,7 +695,9 @@
   // Compute the state of an incoming reserve once, without changing its stored set.
   function entry(input, field = {}, side = field.attackerSide || {}) {
     if (fainted(input)) return null;
-    let p = { ...effective(input), firstTurn: true, lockedMove: '', choiceMove: '' };
+    // A voluntary switch starts with fresh stages just like a forced
+    // replacement. Only the new entry effects (e.g. Sticky Web) carry over.
+    let p = { ...effective(input), boosts: {}, firstTurn: true, lockedMove: '', choiceMove: '' };
     delete p.choiceHint;
     const stats = B.priorityContext(p, field);
     const skip = p.item === 'Heavy-Duty Boots' && itemOn(p, field),

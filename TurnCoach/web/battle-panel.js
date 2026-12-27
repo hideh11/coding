@@ -71,6 +71,7 @@ window.TrackPanel = (() => {
     undo = null,
     pending = null;
   const recent = new Map();
+  const lastRanks = new Map();
   // Never persist camera observations, menu state or countdown readings.
   const watch = TurnWatch.create();
   let turnCheck = false;
@@ -142,7 +143,7 @@ window.TrackPanel = (() => {
       board,
     });
     if (!hit || t.turn >= 999) return;
-    if (pending && pending.match !== match()) pending = null;
+    prune();
     if (hit.check || pending || B.dead(mine()) || B.dead(activeFoe())) {
       // Never discard an unconfirmed battle message to make a turn advance.
       if (hit.next) interrupt();
@@ -159,6 +160,7 @@ window.TrackPanel = (() => {
     epoch++;
     undo = pending = null;
     recent.clear();
+    lastRanks.clear();
     window.MessageReader?.reset();
   }
   function activeFoe() {
@@ -223,6 +225,7 @@ window.TrackPanel = (() => {
   }
   const health = (p) => (B.dead(p) ? '기절' : pct(p?.hpPercent));
   function card() {
+    prune();
     const t = B.info(S),
       foe = activeFoe(),
       a = details(mine(), true),
@@ -235,6 +238,7 @@ window.TrackPanel = (() => {
     return `<div class="tc-summary"><div class="row">${btn('track', '대전 추적 · ' + t.turn + '턴 ' + icon('arrow', 13), 'plain')}${btn('nextTurn', '다음 턴', 'soft')}</div><small>내 생존 ${team().length - out}/${team().length} · 상대 기절 ${opp}마리${pending ? ' · 확인 필요' : ''}${turnCheck ? ' · 턴 확인 필요' : ''}${t.turnVia ? ' · ' + h(t.turnVia) : ''}</small>${rows.map((s) => '<div>' + h(s) + '</div>').join('')}${t.log.length ? '<small>최근 · ' + h(t.log[0].text) + '</small>' : ''}</div>`;
   }
   function mini() {
+    prune();
     const t = B.info(S);
     return btn('track', pending ? '확인' : t.turn + (turnCheck ? '턴?' : '턴'), 'plain tc-mini');
   }
@@ -254,6 +258,7 @@ window.TrackPanel = (() => {
     return `<button class="tc-member ${B.dead(p) ? 'tc-out' : ''}" data-a="${key === 'seen' ? 'fcOpen' : 'state'}" data-i="${key}"><span class="row"><b>${h(role + ' ' + pn(p.species))}</b><b>${health(p)}</b></span><small>${h(infoText)}</small>${info ? '<small>' + h(info) + '</small>' : ''}</button>`;
   }
   function show() {
+    prune();
     const t = B.info(S),
       f = activeFoe();
     const timers = Object.keys(t.timers).filter((k) => B.get(S.field, k));
@@ -329,7 +334,97 @@ window.TrackPanel = (() => {
   function match() {
     return JSON.stringify([S.spSlot, S.active, mine()?.species, activeFoe()?.species, B.info(S).turn]);
   }
-  function acceptBatch(events, via) {
+  const target = (e) => (e.side === 'own' ? mine() : activeFoe());
+  const who = (e) => (e.side === 'own' ? '내 ' : '상대 ') + shortName(e.species);
+  const signed = (n) => (n > 0 ? '+' : '') + n;
+  const eventId = (e) => JSON.stringify([e.kind, e.side, e.species, e.key, e.value, e.item, e.absolute]);
+  const rankId = (e) => [e.side, e.species, e.key].join(':');
+  const stage = (e) => target(e)?.boosts?.[e.key] || 0;
+  function prune() {
+    if (!pending) return;
+    if (pending.match !== match()) {
+      pending = null;
+      return;
+    }
+    // A pending relative change is valid only against the observed rank.
+    // An independent edit must not add that delta a second time.
+    pending.events = pending.events.filter((e) =>
+      e.kind !== 'boost' || (!B.dead(target(e)) && stage(e) === e.baseline),
+    );
+    if (!pending.events.length) pending = null;
+  }
+  function markRank(e) {
+    lastRanks.set(rankId(e), { turn: B.info(S).turn, stage: stage(e), id: eventId(e) });
+  }
+  function edited(side, species, before, after) {
+    epoch++;
+    if (!pending || !species) return;
+    for (const e of pending.events) {
+      if (e.kind === 'boost' && e.side === side && e.species === species &&
+          (before?.[e.key] || 0) !== (after?.[e.key] || 0)) markRank(e);
+    }
+    prune();
+  }
+  function resetRanks(side) {
+    for (const key of lastRanks.keys())
+      if (side === 'both' || key.startsWith(side + ':')) lastRanks.delete(key);
+    if (pending) {
+      pending.events = pending.events.filter(
+        (e) => e.kind !== 'boost' || (side !== 'both' && e.side !== side),
+      );
+      if (!pending.events.length) pending = null;
+    }
+  }
+  const faintId = (e) => ['faint', e.side, e.species].join(':');
+
+  // HP and dialogue are independent observations of one knockout. Keep
+  // the name and the next decision visible even if the HP bar arrived first.
+  function knockout(e, duplicate = false) {
+    const label = who(e) + ' 기절';
+    if (duplicate) return label + ' · 이미 HP 0으로 기록됨';
+    const verdict = MatchBook.outcome();
+    if (verdict) return label + ' · ' + (verdict === 'unknown' ? '결과 확인' : MatchBook.labels[verdict]);
+    if (e.side === 'foe') return label + ' · 상대 후속 대기';
+    if (mine()?.species !== e.species) return label + ' · 후속 후보에서 제외';
+    return label + (team().some((x) => !B.dead(x)) ? ' · 다음 출전 선택' : ' · 선출 전원 기절');
+  }
+  function hpFaint(side, species) {
+    const e = { kind: 'faint', side, species };
+    recent.set(faintId(e), Date.now());
+    if (pending) {
+      pending.events = pending.events.filter(
+        (x) => x.kind !== 'faint' || x.side !== side || x.species !== species,
+      );
+      if (!pending.events.length) pending = null;
+    }
+    tip(knockout(e));
+  }
+  function unchanged(e) {
+    const p = target(e);
+    if (e.kind === 'turn') return '현재 ' + B.info(S).turn + '턴 · 턴 번호 유지';
+    if (e.species) {
+      if (!p?.species) return who(e) + ' · 현재 출전 정보가 없습니다.';
+      if (p.species !== e.species)
+        return who(e) + ' 기록 제외 · 현재 출전은 ' + shortName(p.species);
+      if (B.dead(p))
+        return e.kind === 'faint' ? knockout(e, true) : who(e) + ' 기절 상태 · 변경 없음';
+    }
+    if (e.kind === 'boost') {
+      const rank = p.boosts?.[e.key] || 0;
+      return who(e) + ' ' + B.stats[e.key] + ' ' + signed(rank) +
+        (rank === 6 ? ' · 최대 랭크' : rank === -6 ? ' · 최저 랭크' : ' 유지');
+    }
+    if (e.kind === 'move') {
+      const used = p.lastUsed?.turn === B.info(S).turn && p.lastUsed.name === e.value;
+      return who(e) + ' ' + mn(e.value) + (used ? ' · 이번 턴 기록됨' : ' · 기술 사용 조건 확인');
+    }
+    if (e.kind === 'item' && p.itemState)
+      return who(e) + ' · 도구 ' + (p.itemState === 'removed' ? '제거됨' : '소모됨');
+    if (e.kind === 'side' && e.value && ['spikes', 'toxicSpikes'].includes(e.key))
+      return (e.side === 'own' ? '내 ' : '상대 ') + B.sideKeys[e.key] + ' · 최대 겹수';
+    return B.describe(e) + ' · 기존 기록 유지';
+  }
+  function acceptBatch(events, via, feedback) {
     if (!events.length || ReplayPanel.phase()) return [];
     const applied = [];
     const end = events.find((e) => e.kind === 'end');
@@ -337,7 +432,21 @@ window.TrackPanel = (() => {
     if (end) options.finish = { result: end.value, via: via === '화면' ? '종료 문구' : '결과 확인' };
     if (events.some((e) => e.kind === 'move')) options.before = MatchBook.point();
     const changed = record(() => {
-      for (const e of events) if (e.kind === 'end' || B.apply(S, e, via)) applied.push(e);
+      for (const e of events) {
+        if (e.kind !== 'end' && !B.apply(S, e, via)) {
+          feedback.skipped.push(unchanged(e));
+          continue;
+        }
+        applied.push(e);
+        if (e.kind === 'faint') recent.set(faintId(e), Date.now());
+        if (e.kind === 'boost') markRank(e);
+        if (e.kind === 'clearBoosts' || e.kind === 'faint') resetRanks(e.side);
+        if (e.kind === 'move') lastRanks.clear();
+        const message = e.kind === 'boost'
+          ? who(e) + ' ' + B.stats[e.key] + ' → ' + signed(target(e).boosts[e.key])
+          : B.describe(e);
+        feedback.updated.push(message);
+      }
       if (applied.some((e) => e.side === 'foe') && S.source === '예시') S.source = '메시지';
     }, options);
     if (!changed) return [];
@@ -357,20 +466,33 @@ window.TrackPanel = (() => {
     if (ReplayPanel.phase()) return tip('이미 종료된 대전입니다. 새 대전을 시작하세요.');
     // A replay step carries its own turn number. Flush any preceding actions
     // before crossing the boundary, even if OCR returned a single block.
+    if (!events.length) return tip('반영할 항목을 선택하지 않았습니다.');
     const applied = [],
-      batch = [];
-    const flush = () => applied.push(...acceptBatch(batch.splice(0), via));
+      batch = [],
+      feedback = { updated: [], skipped: [] };
+    const flush = () => applied.push(...acceptBatch(batch.splice(0), via, feedback));
     for (const e of events) {
       if (e.kind !== 'turn') {
         batch.push(e);
         continue;
       }
       flush();
-      if (advance(e.value, via === '화면' ? '화면 턴 번호' : '턴 번호 확인')) applied.push(e);
+      if (advance(e.value, via === '화면' ? '화면 턴 번호' : '턴 번호 확인')) {
+        applied.push(e);
+        feedback.updated.push(B.describe(e));
+      } else feedback.skipped.push(unchanged(e));
     }
     flush();
-    if (applied.length) tip(applied.map(B.describe).join(' · '));
-    else tip('이미 반영했거나 현재 대면에 해당하지 않습니다.');
+    const down = applied.filter((e) => e.kind === 'faint');
+    const end = applied.find((e) => e.kind === 'end');
+    if (end) return tip([...down.map(B.describe), B.describe(end)].join(' · '));
+    if (down.length) {
+      const others = applied.length - down.length;
+      return tip(down.map((e) => knockout(e)).join(' / ') + (others ? ' 외 ' + others + '건' : ''));
+    }
+    const lines = feedback.updated.length ? feedback.updated : feedback.skipped;
+    const extra = lines.length > 2 ? ' 외 ' + (lines.length - 2) + '건' : '';
+    tip(lines.slice(0, 2).join(' · ') + extra);
   }
   function normalizeTurns(raw, manual, score) {
     const t = B.info(S),
@@ -416,18 +538,39 @@ window.TrackPanel = (() => {
   function process(text, score, manual) {
     if (ReplayPanel.phase()) return;
     for (const [k, time] of recent) if (Date.now() - time > 7500) recent.delete(k);
+    prune();
     let eventTurn = B.info(S).turn;
+    const queued = new Set(pending?.events.map(eventId) || []);
+    let duplicateRank;
     const now = Date.now(),
       events = normalizeTurns(EventText.parse(text, ctx()), manual, score).filter((e) => {
         if (e.kind === 'turn') eventTurn = e.value;
+        if (e.kind === 'boost') {
+          const last = lastRanks.get(rankId(e));
+          if (last?.turn === eventTurn && last.stage === stage(e) && last.id === eventId(e)) {
+            duplicateRank = e;
+            return false;
+          }
+          e.baseline = stage(e);
+          return manual || score >= 85 || !queued.has(eventId(e));
+        }
         if (manual) return true;
-        const id = JSON.stringify([eventTurn, e.kind, e.side, e.species, e.key, e.value, e.item, e.absolute]);
+        if (e.kind === 'faint' && target(e)?.species === e.species && B.dead(target(e))) {
+          // No second confirmation for a knockout already observed from HP.
+          if (!recent.has(faintId(e))) tip(knockout(e, true));
+          recent.set(faintId(e), now);
+          return false;
+        }
+        if (e.kind === 'faint' && score >= 92 && queued.has(eventId(e))) return true;
+        const id = eventTurn + ':' + eventId(e);
         const seen = recent.get(id);
         recent.set(id, now);
         return !seen || now - seen > 7500;
       });
     if (!events.length) {
-      if (manual) tip('확인할 변화가 없습니다. 이름과 문구를 확인해 주세요.');
+      if (manual) tip(duplicateRank
+        ? who(duplicateRank) + ' ' + B.stats[duplicateRank.key] + ' ' + signed(stage(duplicateRank)) + ' · 이번 턴 기록됨'
+        : '확인할 변화가 없습니다. 이름과 문구를 확인해 주세요.');
       return;
     }
     if (
@@ -442,13 +585,27 @@ window.TrackPanel = (() => {
           (e.kind === 'faint' && score < 92),
       )
     ) {
-      pending = { events, match: match() };
+      // Do not concatenate unrelated turn boundaries or past log sections.
+      // Keep independent pending observations from this same matchup.
+      const standalone = (e) => !['turn', 'end'].includes(e.kind);
+      const keep = pending && pending.events.every(standalone) && events.every(standalone);
+      const merged = keep ? pending.events.concat(events.filter((e) => !queued.has(eventId(e)))) : events;
+      pending = { events: merged.slice(-32), match: match() };
       if (manual) show();
       else {
-        tip('대전 추적에서 메시지를 확인하세요.');
+        const down = events.find((e) => e.kind === 'faint');
+        const prompt = live && !expanded ? '상단 ‘확인’을 누르세요.' : '대전 추적에서 확인하세요.';
+        tip((down ? who(down) + ' 기절 추정' : B.describe(events[0])) + ' · ' + prompt);
         render();
       }
-    } else accept(events, '화면');
+    } else {
+      if (pending) {
+        const confirmed = new Set(events.map(eventId));
+        pending.events = pending.events.filter((e) => !confirmed.has(eventId(e)));
+        if (!pending.events.length) pending = null;
+      }
+      accept(events, '화면');
+    }
   }
   async function frame(canvas, manual = false) {
     if (
@@ -526,6 +683,9 @@ window.TrackPanel = (() => {
     applyTerrain,
     process,
     activeFoe,
+    hpFaint,
+    edited,
+    resetRanks,
     commands: {
       track: show,
       pickUsedMove,
@@ -561,12 +721,14 @@ window.TrackPanel = (() => {
       trackAccept: () => {
         const p = pending;
         pending = null;
-        if (p && p.match === match())
+        if (!p) return tip('확인 대기 중인 메시지가 없습니다.');
+        if (p.match === match())
           accept(
-            p.events.filter((e, i) => el('event' + i)?.checked),
+            p.events.filter((e, i) => el('event' + i)?.checked &&
+              (e.kind !== 'boost' || stage(e) === e.baseline)),
             '확인',
           );
-        else tip('대면이 바뀌어 적용하지 않았습니다.');
+        else tip('출전 포켓몬이나 턴이 바뀌어 이전 메시지를 건너뛰었습니다.');
         show();
       },
       trackUndo: () => {
@@ -574,6 +736,7 @@ window.TrackPanel = (() => {
         interrupt();
         turnCheck = false;
         epoch++;
+        lastRanks.clear();
         Object.assign(S, undo.before);
         previousFoe = S.tracker?.lastFoe || null;
         undo = null;

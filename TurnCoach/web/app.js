@@ -224,7 +224,10 @@ function seenFoe(n) {
 function observeHP(p, hp, side) {
   const was = BattleState.dead(p);
   const ok = BattleState.hp(p, hp);
-  if (!was && ok && hp === 0) BattleState.note(S, side + ' ' + pn(p.species) + ' 기절', 'HP 바');
+  if (!was && ok && hp === 0) {
+    BattleState.note(S, side + ' ' + pn(p.species) + ' 기절', 'HP 바');
+    TrackPanel.hpFaint(side === '내' ? 'own' : 'foe', p.species);
+  }
   return ok;
 }
 function recall(n, hp) {
@@ -239,6 +242,7 @@ function recall(n, hp) {
     S.seen[left.species] = left;
   }
   if (old.species !== n) {
+    TrackPanel.resetRanks('foe');
     S.foe = prior ? { ...copy(prior), species: n } : blank(n);
     if (prior && prior.species !== n) {
       S.foe.ability = '';
@@ -264,8 +268,10 @@ function activate(i, via = '직접') {
     else delete tracker.afterFaint;
     delete tracker.downAtBoundary;
     if (mine()) clearSelections(mine());
+    TrackPanel.resetRanks('own');
     S.active = i;
     if (next) {
+      next.boosts = {};
       next.firstTurn = true;
       BattleState.note(S, '내 ' + pn(next.species) + ' 출전', via, 'ownSwitch');
     }
@@ -293,7 +299,12 @@ function resetBattle() {
   lastStamp = 0;
 }
 function rank() {
-  const a = { ...ForecastPanel.context(), lastFoe: S.tracker?.lastFoe || previousFoe };
+  const a = {
+    ...ForecastPanel.context(),
+    lastFoe: S.tracker?.lastFoe || previousFoe,
+    timers: S.tracker?.timers,
+    hudTerrain: S.tracker?.hudTerrain,
+  };
   let k = JSON.stringify([a, S.forecastOn, PolicyPanel.revision]);
   if (ranksKey !== k) {
     try {
@@ -374,7 +385,7 @@ function analysis() {
      : ''
  }`
       : '';
-  return `${control}${live ? IconPanel.launch('화면 인식 · 선봉과 후속 추천') : ''}${head}${ReplayPanel.status()}${live ? `<p class="tip">${h(held ? '직접 입력 상태 · 재개하면 화면을 다시 읽습니다.' : notice)}</p>` : ''}
+  return `${control}${live ? IconPanel.launch('선출 인식 · 선봉과 후속 추천') : ''}${head}${ReplayPanel.status()}${live ? `<p class="tip">${h(held ? '직접 입력 상태 · 재개하면 화면을 다시 읽습니다.' : notice)}</p>` : ''}
  <div class="cols fc-layout"><div><div><section class="card versus"><div class="duo">${vs(mine(), 'own')}${vs(S.foe, 'foe')}</div>${bar}${TrackPanel.card()}${ReplayPanel.buttons()}</section>
  ${!live ? `<div class="pair startbar">${btn('start', icon('scan', 18) + ' 플로팅 시작', 'primary')}${btn('photo', icon('photo', 18) + ' 캡처 불러오기', 'outline')}</div>` : manualRow()}
  ${!live ? IconPanel.launch('선출 화면 불러오기 · 상대 6마리 인식') : ''}
@@ -383,28 +394,36 @@ function analysis() {
  </div>${ForecastPanel.summary(problem ? null : r.forecast)}</div>
  <div>${limitBanner()}${hero}<div class="fc-follow">${recent()}${more}</div></div></div>`;
 }
+function compactReason(a) {
+  if (!a) return result.threat;
+  const finish = a.choice === 'finish' || a.choice === 'chance';
+  const label = finish ? (a.choice === 'finish' ? '선공 1타 예상' : '선공 1타 가능') : '';
+  const lock = mine()?.choiceMove && Coach.itemActive(mine(), S.field) ? mn(mine().choiceMove) + ' 고정' : '';
+  const reason = finish ? a.reason.replace(/ · 선공 1타 (예상|가능)$/, '') : a.reason;
+  return [a.riskSummary, label, lock, reason || result.threat].filter(Boolean).join(' · ');
+}
 function compact() {
   if (ReplayPanel.phase())
-    return `<div class="compact"><div class="row"><b>대전 종료</b>${badge(MatchBook.labels[S.tracker.book.result], 'violet')}</div>${btn('bookCurrent', '복기 보기', 'primary wide')}<div class="pair">${btn('reset', '새 대전', 'soft')}${btn('iconScan', '화면 인식', 'sub')}</div></div>`;
+    return `<div class="compact"><div class="row"><b>대전 종료</b>${badge(MatchBook.labels[S.tracker.book.result], 'violet')}</div>${btn('bookCurrent', '복기 보기', 'primary wide')}<div class="pair">${btn('reset', '새 대전', 'soft')}${btn('iconScan', '선출 인식', 'sub')}</div></div>`;
   if (!mine()?.selected || team().length !== 3) {
     return `<div class="compact pv-standby">
     <div class="row"><b>내 파티 · ${S.team.length}마리</b>${badge('선출 전', 'violet')}</div>
-    <button class="recommend" data-a="iconScan">${icon('scan', 24)}<span><b>화면 인식</b><small>상대 6마리로 선봉과 후속 추천</small></span></button>
+    <button class="recommend" data-a="iconScan">${icon('scan', 24)}<span><b>선출 인식</b><small>상대 6마리로 선봉과 후속 추천</small></span></button>
     <div class="pair">${btn('fcOpen', '상대 직접 입력', 'sub')}${btn('unfold', '상세 · 수정', 'soft')}</div>
-    <div class="foot">선출 화면에서 화면 인식을 누르세요.</div>
+    <div class="foot">상대 여섯 마리가 보일 때 눌러 주세요.</div>
     </div>`;
   }
   const a = rank().actions[0],
     problem = waiting && !held && !result.forcedReplacement;
   return `<div class="compact"><div class="row smallNames">${btn('state', h(pn(mine()?.species)) + ' ' + TrackPanel.health(mine()), 'plain', 'own')}${TrackPanel.mini()}${btn('state', problem ? (reading?.foe?.formAmbiguous ? '폼 선택' : '상대 확인') : h(shortName(S.foe.species) || '상대') + ' ' + TrackPanel.health(S.foe), 'plain', 'foe')}</div>
- <button data-a="unfold" class="recommend"><b>${problem ? '화면 확인 중' : h(a?.title || (result.forcedReplacement ? '출전 후보 없음' : '대전 정보 확인'))}</b><small>${h(problem ? notice : (a?.riskSummary ? a.riskSummary + ' · ' : '') + (mine()?.choiceMove && Coach.itemActive(mine(), S.field) ? mn(mine().choiceMove) + ' 고정 · ' : '') + (a?.reason || result.threat))}</small></button>
- <div class="triple">${btn('hold', held ? '인식 재개' : '일시 정지', 'soft')}${btn('iconScan', '화면 인식', 'sub pv-trigger')}${btn('unfold', '상세 · 수정', 'sub')}</div>
+ <button data-a="unfold" class="recommend"><b>${problem ? '화면 확인 중' : h(a?.title || (result.forcedReplacement ? '출전 후보 없음' : '대전 정보 확인'))}</b><small>${h(problem ? notice : compactReason(a))}</small></button>
+ <div class="triple">${btn('hold', held ? '인식 재개' : '일시 정지', 'soft')}${btn('iconScan', '선출 인식', 'sub pv-trigger')}${held ? btn('finish', '대전 종료', 'soft tc-finish') : btn('unfold', '상세 · 수정', 'sub')}</div>
  <div class="foot">${!problem && a ? btn('log', '기록', 'plain pv-log', 0) : ''}${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : notice)}</div></div>`;
 }
 function party() {
   const n = team().length;
   return `<div class="row head"><h1>내 파티</h1>${badge('선출 ' + n + ' / 3', 'violet')}</div>
- <p class="lead">${S.example ? '예시 파티입니다. 아래 세트를 수정하거나 새로 등록하세요.' : '플로팅에서 화면 인식을 누르거나 직접 세 마리를 골라 선봉을 지정하세요.'}</p>
+ <p class="lead">${S.example ? '예시 파티입니다. 아래 세트를 수정하거나 새로 등록하세요.' : '플로팅에서 선출 인식을 누르거나 직접 세 마리를 골라 선봉을 지정하세요.'}</p>
  ${SquadPanel.banner()}
  ${btn('sheetOpen', icon('photo', 18) + ' 사진 두 장으로 파티 등록', 'primary wide si-open')}
  ${btn('fcOpen', icon('party', 18) + ' 상대 6마리 입력 · 선출 추천 ' + icon('arrow', 14), 'trio-start wide')}
@@ -443,7 +462,7 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.12.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.13.0 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 기술과 도구 추정에는 11월 M-C 싱글 통계를 사용합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
  <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 파티와 대전 기록은 기기에 저장됩니다. 모델·평가 데이터와 복기 파일은 직접 내보낼 수 있습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
@@ -1164,6 +1183,7 @@ function stateSheet() {
  ${['Choice Band', 'Choice Scarf', 'Choice Specs'].includes(p.item) ? label('구애 고정 기술', select('choiceMove', { '': '아직 사용하지 않음', ...currentOptions(foe ? sp(p.species).moves.filter((n) => db.moves.has(n)) : skills, 'moves') }, p.choiceMove || '')) : ''}
  ${toggle('suppressed', '특성 효과 억제', p.abilityState === 'suppressed')}
  ${foe ? `<div class="pair checks">${toggle('trapped', '교체 불가', p.trapped)}${toggle('taunted', '도발 상태', p.taunted)}</div>` : ''}
+ ${!foe && i !== S.active ? '<p class="tip">교체로 출전할 때 랭크가 초기화됩니다. 출전 후 랭크를 조정하세요.</p>' : `
  <details><summary>능력치 랭크 조정</summary><div class="stats ranks">${Object.entries(BattleState.stats)
    .map(([k, v]) =>
      label(
@@ -1175,7 +1195,7 @@ function stateSheet() {
        ),
      ),
    )
-   .join('')}</div></details>
+   .join('')}</div></details>`}
  ${btn('saveState', !foe && fieldOnly && i !== S.active ? '이 포켓몬으로 교체' : '적용', 'primary wide')}`,
   );
   if (foe) bindOpponentStats(p);
@@ -1203,6 +1223,7 @@ function stateSheet() {
     const input = el(id);
     if (input) input.onchange = () => (p[id] = input.type === 'checkbox' ? input.checked : input.value);
   }
+  if (!foe && i !== S.active) return;
   for (const id of Object.keys(BattleState.stats))
     el('rank' + id).onchange = (e) => {
       (p.boosts ??= {})[id] = Number(e.target.value);
@@ -1259,6 +1280,10 @@ function setState() {
   );
   if (live && (foe || !waiting)) held = true;
   if (foe || S.source !== '예시') S.source = '직접 입력';
+  if (foe || i === S.active)
+    TrackPanel.edited(foe ? 'foe' : 'own', p.species, old?.boosts, p.boosts);
+  if (BattleState.dead(p) && !BattleState.dead(old))
+    TrackPanel.hpFaint(foe ? 'foe' : 'own', p.species);
   save();
   closeSheet();
   render();
@@ -1350,7 +1375,7 @@ function openLive() {
   if (!native?.start) return tip('플로팅은 Android 앱에서 지원합니다.');
   ask(
     '화면 공유로 분석하기',
-    `${S.example ? '<b>현재 예시 파티입니다.</b><br>' : ''}다른 앱 위에 표시 권한을 허용하세요. 가능하면 공유할 앱으로 게임 하나만 선택하세요.<br><br>선출 화면에서 플로팅 창의 <b>화면 인식</b>을 누르면 상대 아이콘 6개를 읽고 선봉과 후속을 추천합니다.<br><br>이름과 HP, 한국어 대전 메시지를 약 0.7초 간격으로 확인합니다. 짧은 문구는 놓칠 수 있습니다. 이미지를 저장하거나 전송하지 않습니다.<br><br>허용된 연습에서만 사용하세요. 랭크배틀·대회에서 비인가 도구 사용은 제재 대상이 될 수 있습니다. 창의 ×를 누르면 공유가 끝납니다.`,
+    `${S.example ? '<b>현재 예시 파티입니다.</b><br>' : ''}다른 앱 위에 표시 권한을 허용하세요. 가능하면 공유할 앱으로 게임 하나만 선택하세요.<br><br>선출 화면에서 플로팅 창의 <b>선출 인식</b>을 누르면 상대 아이콘 6개를 읽고 선봉과 후속을 추천합니다.<br><br>이름과 HP, 한국어 대전 메시지를 약 0.7초 간격으로 확인합니다. 짧은 문구는 놓칠 수 있습니다. 이미지를 저장하거나 전송하지 않습니다.<br><br>허용된 연습에서만 사용하세요. 랭크배틀·대회에서 비인가 도구 사용은 제재 대상이 될 수 있습니다. 창의 ×를 누르면 공유가 끝납니다.`,
     'begin',
     '공유 요청',
   );
@@ -1622,10 +1647,6 @@ const actions = {
       repeat = 0;
       notice = '다시 인식 중';
       lastStamp = Date.now();
-    } else if (waiting) {
-      S.foe = blank();
-      S.source = '직접 입력';
-      save();
     }
     render();
   },

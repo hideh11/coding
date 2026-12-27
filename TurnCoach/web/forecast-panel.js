@@ -136,7 +136,7 @@ window.ForecastPanel = (() => {
       <div class="row"><h3>선출 화면의 상대 · ${preview.length}/6</h3>${preview.length ? btn('fcClear', '비우기', 'plain') : ''}</div>
       <div class="fc-load">
         <div class="pair">${live ? '' : btn('fcImage', icon('photo', 15) + ' 상대 사진 1장', 'soft')}${btn('fcPaste', '이름 붙여넣기', 'soft')}</div>
-        ${btn('fcIcons', icon('scan', 16) + (live ? ' 선출 화면 인식' : ' 선출 아이콘 사진으로 추천'), 'wide pv-launch')}
+        ${btn('fcIcons', icon('scan', 16) + (live ? ' 선출 인식' : ' 선출 아이콘 사진으로 추천'), 'wide pv-launch')}
         ${live ? '' : '<small>오른쪽 아이콘만 보이면 선출 사진을, 이름이 있는 능력·스테이터스 화면이면 상대 사진 1장을 선택하세요.</small>'}
         ${draft.info ? '<p class="fc-warn">' + h(draft.info) + '</p>' : ''}
       </div>

@@ -18,7 +18,7 @@ window.IconPanel = (() => {
   function launch(label) {
     return btn(
       'iconScan',
-      icon('scan', 17) + ' ' + (label || (live ? '선출 화면 인식' : '선출 화면 불러오기')),
+      icon('scan', 17) + ' ' + (label || (live ? '선출 인식' : '선출 화면 불러오기')),
       'wide pv-launch',
     );
   }
@@ -39,7 +39,7 @@ window.IconPanel = (() => {
   function waiting(msg) {
     sheet(
       'iconWait',
-      '선출 화면 인식',
+      '선출 인식',
       `<div class="pv-working" role="status">${icon('scan', 31)}<p>${h(msg)}</p></div>${btn('back', '취소', 'wide soft')}`,
     );
   }

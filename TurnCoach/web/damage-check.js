@@ -13,8 +13,43 @@
   const span = (a, b) => (a === b ? String(a) : a + '~' + b) + '%';
   const clamp = (x) => Math.min(1, Math.max(0, x));
 
-  function builds(input, inferred, m, field) {
-    const def = m.overrideDefensiveStat || (m.category === 'Physical' ? 'def' : 'spd');
+  const attackKey = (m) => m.overrideOffensiveStat || (m.category === 'Physical' ? 'atk' : 'spa');
+  const defenseKey = (m) => m.overrideDefensiveStat || (m.category === 'Physical' ? 'def' : 'spd');
+  const fixed = new Set(['Seismic Toss', 'Night Shade', 'Super Fang', 'Final Gambit', 'Endeavor']);
+  const rankNames = { atk: '공격', def: '방어', spa: '특공', spd: '특방' };
+  function stageSummary(a, b, m, ref, unknown) {
+    if (fixed.has(m.name)) return '';
+    if (ref.category !== m.category) m = { ...m, category: ref.category };
+    const borrowed = m.overrideOffensivePokemon === 'target';
+    const offensive = attackKey(m),
+      defensive = defenseKey(m);
+    const atk = (borrowed ? b : a).boosts?.[offensive] || 0,
+      def = b.boosts?.[defensive] || 0;
+    const signed = (n) => (n > 0 ? '+' : '') + n;
+    const parts = [];
+    if (atk) {
+      const ignored = !borrowed && b.ability === 'Unaware' && a.ability !== 'Mold Breaker';
+      const why = ref.critical && atk < 0 ? '급소' : ignored ? (unknown ? '천진 가정 시' : '천진') : '';
+      parts.push(
+        (borrowed ? '상대 ' : '내 ') + rankNames[offensive] + ' ' + signed(atk) +
+          (why ? ' (' + why + ' 무시)' : ''),
+      );
+    }
+    if (def) {
+      const why = m.ignoreDefensive
+        ? '기술 효과'
+        : a.ability === 'Unaware'
+          ? '천진'
+          : ref.critical && def > 0
+            ? '급소'
+            : '';
+      parts.push('상대 ' + rankNames[defensive] + ' ' + signed(def) + (why ? ' (' + why + ' 무시)' : ''));
+    }
+    return parts.join(' · ');
+  }
+
+  function builds(input, inferred, a, m, field) {
+    const def = defenseKey(m);
     const hpKnown = !!(input.points || input.evs);
     const statsKnown = hpKnown && !!input.nature;
     const base = C.effective(inferred);
@@ -32,6 +67,14 @@
         .filter(Boolean)
         .join(' ');
       out.push({ target: bulk, label });
+      // Shell Side Arm can change damage category as either side's stages
+      // change. Evaluate a physical build as well and let the engine choose.
+      if (m.name === 'Shell Side Arm') {
+        const physical = { ...base };
+        if (!hpKnown) physical.points = { hp: 32, def: 32 };
+        if (!input.nature) physical.nature = 'Bold';
+        out.push({ target: physical, label: '물리 내구' });
+      }
     }
     const unknownItem =
       !input.item &&
@@ -54,6 +97,26 @@
         if (C.itemActive(target, field)) out.push({ target, label: '돌격조끼' });
       } else if (base.item === 'Assault Vest' || base.item?.endsWith(' Berry')) {
         out.push({ target: { ...base, item: '' }, label: '도구 없음' });
+      }
+    }
+    // Don't silently assume every unrevealed Clefable or Dondozo has
+    // Unaware. Compare the same legal spreads on both sides of that choice.
+    const possible = dex.get(input.species)?.abilities || [];
+    const modified =
+      a.boosts?.accuracy ||
+      (m.name === 'Shell Side Arm' && a.boosts?.atk) ||
+      (!fixed.has(m.name) && m.overrideOffensivePokemon !== 'target' && a.boosts?.[attackKey(m)]);
+    if (
+      modified &&
+      !input.ability &&
+      input.abilityState !== 'suppressed' &&
+      possible.includes('Unaware') &&
+      possible.length > 1 &&
+      a.ability !== 'Mold Breaker'
+    ) {
+      const ability = base.ability === 'Unaware' ? possible.find((x) => x !== 'Unaware') : 'Unaware';
+      for (const { target } of out.slice()) {
+        out.push({ target: { ...target, ability }, label: '천진 유무' });
       }
     }
     return out;
@@ -87,6 +150,8 @@
   }
   const add = (map, key, prob) => map.set(key, (map.get(key) || 0) + prob);
   function evaluate(a, b, name, m, field) {
+    a = C.effective(a);
+    b = C.effective(b);
     const random = Array.isArray(m.multihit) && !field.hits;
     const hit = C.attack(a, b, name, random ? { ...field, hits: m.multihit[1] } : field);
     if (!hit || hit.harmless || !hit.r) return null;
@@ -165,6 +230,10 @@
     return {
       low: shown(low),
       high: shown(high),
+      maxDamage: high,
+      onHitKO: low === hp,
+      critical: !!r.critical?.applied,
+      category: r.move.category || m.category,
       rawLow: percent(rawLow, max),
       rawHigh: percent(rawHigh, max),
       capped: rawHigh > hp,
@@ -201,7 +270,7 @@
       if (!m || m.category === 'Status') continue;
       const evaluated = [],
         labels = [];
-      for (const { target, label } of builds(input, b, m, field)) {
+      for (const { target, label } of builds(input, b, a, m, field)) {
         const v = evaluate(a, target, action.name, m, field);
         if (!v) continue;
         if (label && evaluated.length) {
@@ -214,7 +283,7 @@
             prior.rawHigh === v.rawHigh
           )
             continue;
-          labels.push(label);
+          if (!labels.includes(label)) labels.push(label);
         }
         evaluated.push(v);
       }
@@ -227,6 +296,8 @@
       const koFloor = Math.min(...evaluated.map((x) => x.ko));
       const koCeiling = Math.max(...evaluated.map((x) => x.ko));
       const notes = ['명중 시'];
+      const stages = stageSummary(a, b, m, ref, !input.ability);
+      if (stages) notes.push(stages);
       if (labels.length) notes.push(labels.join(' 및 ') + ' 가정 포함');
       if (ref.disguise) notes.push('탈 첫 타 흡수');
       if (ref.sash) notes.push('첫 타 생존 반영');
@@ -252,6 +323,8 @@
         high,
         rawLow,
         rawHigh,
+        koBase: ref.ko,
+        onHitKO: evaluated.every((v) => v.onHitKO),
         koFloor,
         koCeiling,
         hits: [ref.floorHits, ref.ceilHits],
@@ -259,5 +332,5 @@
     }
     return results;
   }
-  g.DamageCheck = Object.freeze({ assess });
+  g.DamageCheck = Object.freeze({ assess, evaluate });
 })(window);

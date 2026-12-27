@@ -102,6 +102,8 @@ SYNTHETIC = r"""font => {
   ctx.fillStyle='#8774ba';
   ctx.fillRect(404,326,30,24);
   check(!SheetStats.read(pixels(),0,mon.name).ok,'occluded point digits accepted');
+  label(11,412,338,false);
+  check(!SheetStats.read(pixels(),0,mon.name).ok,'mismatched HP points accepted');
   return {species:roster.length,natures:natures.length,tests};
 }"""
 

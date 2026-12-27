@@ -244,6 +244,22 @@
           out &&
           completeCall(out.text) &&
           out.text.startsWith('상대') === pending.first.text.startsWith('상대');
+        // Short two-line names may have merged syllables at both the
+        // normal and reduced scales. Try one nearby sampling grid only
+        // if both passes still look like incomplete calls on the same side.
+        if (!second && pending.finalPass && out && retryCall(out) &&
+            out.text.startsWith('상대') === pending.first.text.startsWith('상대')) {
+          try {
+            const last = pending.finalPass();
+            pending.finalPass = null;
+            if (last && !last.history) {
+              instance.postMessage(last);
+              return;
+            }
+          } catch {
+            /* Fall back to the original unconfirmed observation. */
+          }
+        }
         resolve(second ? { ...out, conf: Math.min(79, out.conf) } : pending.first);
         return;
       }
@@ -281,7 +297,13 @@
       return new Promise((finish) => {
         const alternate =
           sample.history || canvas.width / canvas.height >= 3.5 ? null : () => strip(canvas, manual, 675);
-        pending = { finish, history: sample.history, alternate, timeout: env.setTimeout(failed, TIMEOUT) };
+        pending = {
+          finish,
+          history: sample.history,
+          alternate,
+          finalPass: alternate ? () => strip(canvas, manual, 956) : null,
+          timeout: env.setTimeout(failed, TIMEOUT),
+        };
         // Structured clone leaves the small comparison strip in this worker's caller.
         try {
           worker.postMessage(sample);

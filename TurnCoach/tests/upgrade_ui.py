@@ -208,7 +208,7 @@ def run_patch(browser):
     assert js(models) == applied
     assert not errors, errors
     ctx.close()
-    print("1.10.0 → current: personal and recommended teams, learned policy and forecast, "
+    print(f"{os.path.basename(prior)} → current: personal and recommended teams, learned policy and forecast, "
           "archived game and resumed post-KO decision OK")
 
 
