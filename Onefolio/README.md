@@ -1,50 +1,46 @@
-# Onefolio 1.4.2
+# Onefolio 1.4.3
 
-[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.4.2-release.apk) · [업데이트와 사용법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.4.2-KO.md) · [소스 패치와 테스트](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.4.2)
+[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.4.3-release.apk) · [한국어 업데이트 안내](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.4.3-KO.md) · [Source patch and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.4.3)
 
-Android version code 33. Asset recording now follows CME Globex ES/NQ trading hours. The app stops scheduled balance requests and its foreground recording service during weekends, daily maintenance, full holidays and early closes. It retains the selected cadence and shows the next open in Korea time. Users can still refresh balances during closures.
+Android version code 34. This release updates how Onefolio reads Korean Investment & Securities US equity executions and deposits. Existing Android service code, the market calendar, storage format and order submission logic are unchanged.
 
 ## Implementation
 
-- `calendar142.js` builds Chicago-time sessions with separate IANA timezone conversion for each open and close. Review the embedded 2026 and 2027 exceptions against [CME notices](https://www.cmegroup.com/trading-hours) when publishing updates. Later dates use recurring rules. Unscheduled closures are outside the offline calendar.
-- `schedule142.js` and `changes142.py` guard the foreground timer, bridge callbacks and persistence. A response must start and finish in the same open session to become a history entry.
-- `AssetService.java` stops the service at the close and reserves a session callback at reopening. A live hidden WebView can resume through inexact alarms, subject to Android restrictions. The foreground service can start when the Activity is visible. No new permissions or account storage are required.
-- `build.py` verifies the 1.4.1 APK hash. `native.py` rebuilds the recorder and keeps the existing Activity hooks. Run the following commands from the extracted patch directory.
+- `equity143.py` reads executed quantities from CTRP6504R, checks the KRW and foreign-currency responses against TTTS3012R, and handles paginated responses.
+- `fills143.js` checks recent US executions using TTTS3035R. It ignores unfilled quantities and repeated rows. An unmatched purchase appears separately from confirmed positions. Execution prices can supply a missing average only for a corroborated new holding. `retry143.js` schedules two bounded foreground refreshes during an open market session.
+- `cash143.js` reconciles independent deposit and settlement fields against each account total. `deriv143.py` checks OTFM1411R consolidated KRW deposits, D+1 and receivables. `display143.js` keeps partial and unsettled balances separate from verified percentages and history.
+- `changes143.py` applies these changes to the exact 1.4.2 bundle. `build.py` verifies the input hash, updates the Android manifest and build metadata, checks JavaScript syntax and preserves native bytecode. The source archive is incremental and contains no private signing material.
 
-## Build
+## Rebuild
 
-Use Java 21, Python 3.12 with cryptography, Node.js 24 and unzip. Put these tools in a separate directory named tools. The table lists the versions and filenames used for this build.
-
-| Tool | Filename |
-| --- | --- |
-| [Apktool 2.11.1](https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar) | apktool.jar |
-| [R8 8.6.27 with D8](https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.6.27/r8-8.6.27.jar) | r8.jar |
-| [Eclipse compiler 3.39.0](https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.39.0/ecj-3.39.0.jar) | ecj-3.39.0.jar |
-| Android SDK platform 35 | android.jar |
-
-Download the [1.4.1 base APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.4.1-release.apk). Maintain the signing identity separately. Only the original signer can build an in-place update.
+Download [the signed 1.4.2 base](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.4.2-release.apk) and [the 1.4.3 patch](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.4.3-patch.zip). Extract the patch and run the following commands from that directory. Tested with Python 3.12, cryptography, Node.js 24 and unzip.
 
 ```sh
-python build.py Onefolio-1.4.1-release.apk tools
+python build.py Onefolio-1.4.2-release.apk
 python sign.py sign unsigned.apk local.apk /path/to/private-signing.p12
 python sign.py verify local.apk
 ```
 
-## Verify the published APK
+The signing utility supports a single RSA identity. Only the original signing identity can update an existing installation. For the distributed APK, compare it with the prior signer using `python sign.py verify Onefolio-1.4.3-release.apk Onefolio-1.4.2-release.apk`.
+
+## Verification
+
+The test fixtures use simulated balances, trades and Android bridge responses. They require no brokerage credentials. The mobile tests use Playwright with Chromium. Set `CHROMIUM_PATH` if needed. Run from the extracted patch folder.
 
 ```sh
-python sign.py verify Onefolio-1.4.2-release.apk Onefolio-1.4.1-release.apk
-unzip -qo Onefolio-1.4.2-release.apk -d extracted
-python mobile142-tests.py tools/ecj-3.39.0.jar AssetService.java
-npm install --no-save playwright
-npx playwright install chromium
-export CHROMIUM_PATH="$(node -p 'require("playwright").chromium.executablePath()')"
-for test in *test*.mjs; do
-  node "$test" extracted/assets/www/app.js extracted/assets/www/app.css || exit 1
-done
-for test in browser-check.cjs settings-news141.cjs charts141-play.cjs; do
-  node "$test" extracted/assets/www || exit 1
-done
+set -e
+unzip -oq Onefolio-1.4.3-release.apk -d checked
+www=checked/assets/www
+for file in *test*.mjs; do node "$file" "$www/app.js" "$www/app.css"; done
+for file in *.cjs; do node "$file" "$www"; done
 ```
 
-The 49 Node test files, JVM service tests and mobile browser checks use synthetic data. The published APK was also verified using Android apksigner. Device installation, power management and live broker responses require on-device testing.
+For a before and after comparison, extract the base into a separate folder and run `node combined143-tests.mjs base/assets/www/app.js --legacy`. The same test without the flag checks the corrected release. Device installation and a live broker session are outside this test suite.
+
+## Reference
+
+- [KIS execution balance](https://github.com/koreainvestment/open-trading-api/tree/main/examples_llm/overseas_stock/inquire_present_balance)
+- [KIS foreign holdings](https://github.com/koreainvestment/open-trading-api/tree/main/examples_llm/overseas_stock/inquire_balance)
+- [KIS execution history](https://github.com/koreainvestment/open-trading-api/tree/main/examples_llm/overseas_stock/inquire_ccnl)
+- [KIS derivatives deposits](https://github.com/koreainvestment/open-trading-api/tree/main/examples_llm/overseas_futureoption/inquire_deposit)
+- [Previous release and market calendar](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.4.2-KO.md)
