@@ -1,0 +1,53 @@
+.info149 .walls151{--strike:62px;--call:#4baeff;--put:#ff716f;--spot:#ffce43;grid-column:1/-1;font-variant-numeric:tabular-nums}
+.walls151 .wTop151{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px}
+.walls151 .wModes151{display:flex;gap:2px;padding:3px;background:#0f121c;border-radius:9px}
+.walls151 .wModes151 button{min-height:32px;padding:4px 10px;border:none;font-size:12px}
+.walls151 .wModes151 button:not([aria-pressed=true]){background:none;color:#bcc8df}
+.walls151 .wPeaks151{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:12px 0;background:#10131e;border-radius:10px;padding:4px}
+.walls151 .wPeaks151 button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;background:none;border:0;padding:6px 1px;font-size:12px;line-height:1.35}
+.walls151 .wPeaks151 button:hover{background:#242b3d}
+.walls151 .wPeaks151 strong{font-size:15px;font-weight:700;letter-spacing:-.025em}
+.walls151 .wPeaks151 small{font-size:11px}
+.walls151 .wPut151,.walls151 button.wPut151{color:var(--put)}
+.walls151 .wCall151,.walls151 button.wCall151{color:var(--call)}
+.walls151 button.wSpot151{color:var(--spot)}
+.walls151 .wLegend151,.walls151 .wPlot151 button{display:grid;grid-template-columns:var(--strike) 1fr 1fr;align-items:center}
+.walls151 .wLegend151,.walls151 .wScale151{color:#a9b6cc;font-size:11px;font-weight:550;text-align:center}
+.walls151 .wLegend151 span:first-child,.walls151 .wScale151 span:first-child{text-align:right;padding-right:10px}
+.walls151 .wPlot151{position:relative;background:#10131e;margin:5px 0;border-radius:6px}
+.walls151 .wPlot151 button{position:relative;width:100%;padding:0;min-height:29px;background:transparent;border:none;border-radius:3px;font-size:11px}
+.walls151 .wPlot151 button[aria-pressed=true]{background:#9082d51d;box-shadow:inset 0 0 0 1px #9082d576}
+.walls151 .wPlot151 button:hover{background:#8b9dcd14}
+.walls151 .wPlot151 b{text-align:right;padding-right:9px;font-weight:500;color:#d5def1}
+.walls151 .wPlot151 button[aria-pressed=true] b{font-weight:750;color:#fff}
+.walls151 .wPlot151 span{display:flex;align-items:center}
+.walls151 .wPlot151 .wPut151{justify-content:flex-end}
+.walls151 .wPlot151 i{display:block;height:13px;background:currentColor;opacity:.88;border-radius:1px}
+.walls151 .wPlot151 .wPeak151{opacity:1;box-shadow:0 0 6px currentColor}
+.walls151 .wPlot151 em{font:inherit;color:#6f7a94;padding:0 7px}
+.walls151 .wLine151{position:absolute;pointer-events:none;left:var(--strike);right:0;height:2px;background:var(--spot);transform:translateY(-50%);box-shadow:0 0 0 1px #241b0a88}
+.walls151 .wLine151:before{content:"";position:absolute;width:6px;height:6px;border-radius:50%;background:inherit;top:-2px;left:-3px}
+.walls151 .wScale151{display:grid;grid-template-columns:var(--strike) 1fr 16px 1fr}
+.walls151 .wScale151 span:nth-child(2){text-align:left}
+.walls151 .wScale151 span:last-child{text-align:right}
+.walls151 .wRead151{margin-top:12px;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;text-align:right;font-size:12px;overflow-wrap:anywhere}
+.walls151 .wRead151 :nth-child(odd){text-align:left}
+.walls151 .wPage151{margin-top:10px}
+.walls151 .wPage151 button{font-size:11px;padding:4px 6px;min-height:33px}
+@media(min-width:740px){.info149 .walls151~.matrix149{grid-row:4/span 2}.info149 .walls151{--strike:84px}.walls151 .wPlot151 button,.walls151 .wScale151,.walls151 .wLegend151,.walls151 .wRead151{font-size:13px}}
+@media(max-width:365px){.walls151 .wPeaks151 button{font-size:11px}.walls151 .wPeaks151 strong{font-size:13px}.walls151 .wPeaks151 small{font-size:10px}}
+.info149 .walls151{--strike:82px}
+.walls151 .wPlot151{overflow-x:hidden;overflow-y:auto;touch-action:pan-y pinch-zoom;overscroll-behavior-y:auto;overflow-anchor:none;scrollbar-width:thin;scrollbar-color:#616b84 #10131e;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.walls151 .wPlot151[data-scroll=yes] button{cursor:grab}
+.walls151 .wPlot151[data-drag=true] button{cursor:grabbing}
+.walls151 .wBody152{position:relative;box-sizing:border-box}
+.walls151 .wBody152:before{content:"";position:absolute;inset:0 0 0 var(--strike);background:linear-gradient(90deg,transparent calc(50% - .5px),#7f8da9 calc(50% - .5px),#7f8da9 calc(50% + .5px),transparent calc(50% + .5px)),linear-gradient(to right,#54617f38 1px,transparent 1px);background-size:100%,25% 100%;pointer-events:none}
+.walls151 .wPlot151 button{height:var(--step152);min-height:var(--step152);font-size:12px}
+.walls151 .wPlot151 .wLabel152{flex-direction:column;justify-content:center;align-items:flex-end;gap:1px;padding-right:8px;line-height:1.18}
+.walls151 .wPlot151 .wLabel152 b{padding:0}
+.walls151 .wTags152{gap:2px;font-size:10px;font-weight:650;letter-spacing:-.03em}
+.walls151 .wTags152 span{padding:0 2px;background:#262839;border-radius:3px;color:#ffda65}
+.walls151 .wTags152 [data-level=support]{color:#63e5b4}
+.walls151 .wTags152 [data-level=resistance]{color:#ff9e7c}
+.walls151 .wTags152 [data-level^=pain]{color:#c5acff}
+.walls151 .wPlot151 button:focus-visible{outline-offset:-2px}

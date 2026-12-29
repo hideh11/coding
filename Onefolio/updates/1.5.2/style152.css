@@ -1,0 +1,32 @@
+.info149 .chartWrap152,.info149 .levels152,.info149 .flow152{min-width:0;grid-column:1/-1}
+.info149 .chartWrap152{scroll-margin-top:74px}
+.info149 .src152{display:block;text-align:right;margin:5px 6px 0;font-size:10.5px}
+.info149 .head152{display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap}
+.info149 .head152 select{font-size:12px;width:auto;max-width:100%;padding:6px 8px}
+.info149 .tiles152{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}
+.info149 .tiles152 button{display:grid;text-align:left;gap:2px;white-space:normal;overflow-wrap:anywhere;padding:9px 10px;background:#10141f;line-height:1.4}
+.info149 .tiles152 button strong{font-size:19px;font-weight:650}
+.info149 .tiles152 span{font-size:12px;font-weight:600;color:#ffce43}
+.info149 .tiles152 [data-marker=support] span{color:#6bd9ac}
+.info149 .tiles152 [data-marker=resistance] span{color:#ffab75}
+.info149 .tiles152 [data-marker=pain]{grid-column:1/-1;grid-template-columns:1fr 1fr;align-items:baseline}
+.info149 .tiles152 [data-marker=pain] span{color:#c1a7ff}
+.info149 .tiles152 [data-marker=pain] strong,.info149 .tiles152 [data-marker=pain] em{text-align:right}
+.info149 .tiles152 em,.info149 .tiles152 small{font-size:11px;font-style:normal}
+.info149 .tiles152 em{color:#e0e4f2}
+.info149 .net152{margin:10px 0 4px}
+.info149 .call152{color:#67bbff}
+.info149 .put152{color:#ff8581}
+.info149 .vTop152{border-top:1px solid #303340;padding:14px 0 8px;margin-top:14px}
+.info149 .hotList152{display:grid;gap:5px;margin-top:10px}
+.info149 .hotList152 button,.info149 .vGrid152{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;align-items:center;text-align:left;font-size:12px;white-space:normal;overflow-wrap:anywhere}
+.info149 .vGrid152{padding:7px 0;border-bottom:1px solid #292e40}
+.info149 .vGrid152 span{color:var(--dim149)}
+.info149 .hotList152 button>:not(:first-child),.info149 .vGrid152 b{text-align:right;font-weight:550}
+.info149 .flow152 .head152 button{font-size:12px;padding:4px 8px;margin:4px 0}
+.info149 .flow152 p.alert152{color:#ffce43}
+.info149 .help152 summary{cursor:pointer;font-size:12.5px;color:#c1aeff;padding:8px 0 0;word-break:keep-all}
+.info149 .help152 .explain152{margin-top:12px}
+.info149 .help152 strong{color:#e1defa;font-size:13px}
+.info149 .help152 .explain152 p{font-size:13px;line-height:1.7;color:#c0c8dc;margin:4px 0 12px}
+@media(min-width:700px){.info149 .tiles152{grid-template-columns:repeat(4,minmax(0,1fr))}.info149 .tiles152 [data-marker=pain]{grid-template-columns:repeat(4,minmax(0,1fr))}}
