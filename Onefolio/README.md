@@ -1,8 +1,16 @@
-# Onefolio 1.5.6
+# Onefolio 1.5.7
 
-[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.6-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.6-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.6-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.6)
+[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.7-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.7-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.7-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.7)
 
-Android version code 47. The release uses the same signer as 1.5.5.
+Android version code 48. The release uses the same signer as 1.5.6.
+
+## ES and NQ front-month estimates
+
+The dashboard and the matching futures option model now use the selected strike plus the midpoint of the KIS CME call book. The target is 80% of the last completed cash index close, rounded to two significant digits for ES or three for NQ. Among calls expiring today or in the next seven days, exact strikes come first in expiry order. If necessary the reader checks nearby in-the-money calls within 2% of the target and uses their actual strikes. It checks at most three exact maturities and six contracts in total. It rejects a missing side, a crossed book, an expired option or a quote older than 15 minutes. An eligible KIS overseas derivatives connection is required.
+
+The latest SPY or QQQ price scales the ETF bars since the last US regular close. At that cutoff the ETF closing price sets the reference for all earlier bars, which follow the S&P 500 or Nasdaq 100 cash index. Today starts at the last completed cash close, including on half days. No candles are fabricated to fill gaps. If a current call book is unavailable, the estimate is left empty. Missing ETF inputs limit the available history.
+
+A call can retain time value. The displayed series is a reconstruction with a moving reference and can change when a new book arrives. See the [CME explanation](https://www.cmegroup.com/education/courses/introduction-to-options/calculating-options-moneyness-and-intrinsic-value.html) and [NYSE calendar](https://www.nyse.com/trade/hours-calendars).
 
 ## Stock charts
 
@@ -12,17 +20,9 @@ The chart uses adjusted 1m and 1d candles. It requests up to 200 per page and fo
 
 US minutes are labeled at the start of the interval. The trading day begins at 20:00 ET on the preceding date. Day and premarket counts refer to received one-minute candles with positive volume on the latest displayed trading day. Missing US minutes are left out. The official US daily OHLC covers regular hours only. The week and month views use daily data. See the [Toss FAQ](https://openapi.tossinvest.com/openapi-docs/faq.md) and [REST specification](https://openapi.tossinvest.com/openapi-docs/latest/openapi.json).
 
-[Preview with simulated figures](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.6-preview.png)
-
 ## Stock order screen
 
 Select the order account by tapping the account name or the buying power in its row. A check mark and a colored border indicate the selection. Identical account names use matching numbers on the ticket and confirmation screen. Switching accounts refreshes the quote and limits, while tapping the selected row preserves the entry. Account changes are locked during confirmation. The stock ticket uses the native panel colors, with red for positive and blue for negative returns. Options and order history retain their own account selectors.
-
-## ES and NQ cash-based estimates
-
-The Android dashboard and futures option calculations share one underlying price. Onefolio matches the most recent valid call trade to the latest cash observation available by that instant. It keeps the resulting difference from the cost-of-carry estimate fixed when newer cash prices arrive. A delayed cash observation may refine a previously incomplete match. The timestamp follows the most recent input, and all chart intervals use actual cash-session observation times.
-
-The KIS tick reader requests HHDFO55020200 for verified CME calls. It pairs price and execution time within each row. For unzoned timestamps the reader assumes Korea time based on the public example linked in the release notes. Displayed option prices still use two-sided midpoints. A missing match leaves the cash estimate available, and a temporary request failure can reuse a valid pair for the same signed-in account and contract. No bars are generated during a cash-market closure.
 
 ## Options
 
@@ -38,10 +38,10 @@ The KIS tick reader requests HHDFO55020200 for verified CME calls. It pairs pric
 
 ## Rebuild and verify
 
-Extract the ZIP and supply the [signed 1.5.5 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.5-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
+Extract the ZIP and supply the [signed 1.5.6 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.6-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
 
 ```sh
-python build.py Onefolio-1.5.5-release.apk
+python build.py Onefolio-1.5.6-release.apk
 python sign.py sign unsigned.apk local.apk /path/to/your-signing.p12
 python sign.py verify local.apk
 ```
@@ -50,12 +50,12 @@ For the published release put both official APKs in the extracted directory. The
 
 ```sh
 set -e
-python sign.py verify Onefolio-1.5.6-release.apk Onefolio-1.5.5-release.apk
-grep -E 'Onefolio-1\.5\.[56]-release\.apk$' SHA256SUMS | sha256sum -c -
-unzip -oq Onefolio-1.5.6-release.apk -d checked
+python sign.py verify Onefolio-1.5.7-release.apk Onefolio-1.5.6-release.apk
+grep -E 'Onefolio-1\.5\.[67]-release\.apk$' SHA256SUMS | sha256sum -c -
+unzip -oq Onefolio-1.5.7-release.apk -d checked
 www=checked/assets/www
-for file in *156-tests.mjs; do node "$file" "$www/app.js"; done
-for file in *156-play.cjs; do node "$file" "$www"; done
+for file in *157-tests.mjs; do node "$file" "$www/app.js"; done
+for file in *157-play.cjs; do node "$file" "$www"; done
 ```
 
-The ZIP contains the 1.5.5 to 1.5.6 source changes, the builder, offline adapter and history tests, and a mobile UI test. It uses simulated data. Live broker responses, order transmission and physical device installation were outside the verification run.
+The ZIP contains the 1.5.6 to 1.5.7 source changes, the builder, offline contract, input and reconstruction tests, and a mobile UI test. It uses simulated data. Live broker responses, order transmission and physical device installation were outside the verification run.
