@@ -1,0 +1,17 @@
+.futures148,.chart148{margin-bottom:16px}
+.futures148 .ticker114{font-size:13px;line-height:1.35}
+.futures148 .ticker114 b{word-break:keep-all}
+.futures148 .ticker114 small{display:block;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.chart148{min-width:0;padding:14px}
+.chart148 .panel-title{display:flex;align-items:center;gap:9px;margin:0 0 13px;padding:0}
+.chart148 .panel-title h3{font-size:15px;margin:0}
+.chart148 .panel-title span{font-size:12px;white-space:nowrap;color:#bac9ec}
+.chart148 .panel-title button{margin-left:auto;flex-shrink:0}
+.plot148{min-width:0;font-variant-numeric:tabular-nums}
+.plot148 svg{display:block;touch-action:pan-y;font-size:11px;overflow:visible}
+.plot148 text{fill:#a9b5cd}
+.plot148 .read148{display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.plot148 strong{font-size:22px;letter-spacing:-.02em}
+.plot148 time{font-size:12px;color:#a9b5cd}
+.futures148 .value148 small{white-space:nowrap;font-size:10px}
+@media(max-width:350px){.futures148 .ticker114{font-size:12px;gap:4px}}
