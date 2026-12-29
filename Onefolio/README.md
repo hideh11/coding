@@ -1,8 +1,14 @@
-# Onefolio 1.5.3
+# Onefolio 1.5.4
 
-[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.3-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.3-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.3-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.3)
+[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.4-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.4-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.4-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.4)
 
-Android version code 44. The release uses the same signer as 1.5.2.
+Android version code 45. The release uses the same signer as 1.5.3.
+
+## ES and NQ cash-based estimates
+
+The Android dashboard and futures option calculations share one underlying price. Onefolio matches the most recent valid call trade to the latest cash observation available by that instant. It keeps the resulting difference from the cost-of-carry estimate fixed when newer cash prices arrive. A delayed cash observation may refine a previously incomplete match. The timestamp follows the most recent input, and all chart intervals use actual cash-session observation times.
+
+The KIS tick reader requests HHDFO55020200 for verified CME calls. It pairs price and execution time within each row. For unzoned timestamps the reader assumes Korea time based on the public example linked in the release notes. Displayed option prices still use two-sided midpoints. A missing match leaves the cash estimate available, and a temporary request failure can reuse a valid pair for the same signed-in account and contract. No bars are generated during a cash-market closure.
 
 ## Options
 
@@ -18,24 +24,23 @@ Android version code 44. The release uses the same signer as 1.5.2.
 
 ## Rebuild and verify
 
-Extract the ZIP and supply the [signed 1.5.2 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.2-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
+Extract the ZIP and supply the [signed 1.5.3 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.3-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
 
 ```sh
-python build.py Onefolio-1.5.2-release.apk
+python build.py Onefolio-1.5.3-release.apk
 python sign.py sign unsigned.apk local.apk /path/to/your-signing.p12
 python sign.py verify local.apk
 ```
 
-For the published release put both official APKs in the extracted directory. Install Playwright and Chromium. CHROMIUM_PATH may point to a custom browser executable.
+For the published release put both official APKs in the extracted directory.
 
 ```sh
 set -e
-python sign.py verify Onefolio-1.5.3-release.apk Onefolio-1.5.2-release.apk
-grep -E 'Onefolio-1\.5\.[23]-release\.apk$' SHA256SUMS | sha256sum -c -
-unzip -oq Onefolio-1.5.3-release.apk -d checked
+python sign.py verify Onefolio-1.5.4-release.apk Onefolio-1.5.3-release.apk
+grep -E 'Onefolio-1\.5\.[34]-release\.apk$' SHA256SUMS | sha256sum -c -
+unzip -oq Onefolio-1.5.4-release.apk -d checked
 www=checked/assets/www
-for file in *153-tests.mjs; do node "$file" "$www/app.js" "$www/app.css"; done
-for file in *153-play.cjs; do node "$file" "$www"; done
+for file in *154-tests.mjs; do node "$file" "$www/app.js" "$www/app.css"; done
 ```
 
-The patch contains all changes, five focused Node tests and three mobile browser tests. Additional checks use the existing local suite and public market data replays. No live brokerage account, order transmission or installation on a physical phone was used.
+The public ZIP contains the changes from 1.5.3 and three focused Node tests. A separate mobile browser test that uses local account fixtures is excluded from the public artifacts. The release also passed the local regression suite, with 103 test files in total, and two separate replays. The tests use simulated broker responses. Physical installation and live broker access remain untested.
