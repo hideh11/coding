@@ -1,0 +1,75 @@
+// Numerical and provider checks. Use the APK itself and an offline transport.
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const js=readFileSync(process.argv[2],'utf8');
+const requests=[];
+let reply=null;
+globalThis.window=globalThis;
+globalThis.addEventListener=globalThis.removeEventListener=()=>{};
+globalThis.location=new URL("https://onefolio.local/");
+globalThis.fetch=async()=>assert.fail("Unexpected request");
+globalThis.OnefolioAndroid={request(id,s){
+  const x=JSON.parse(s);
+  if(x.action==="http")requests.push(x);
+  const data={status:200,headers:{},bodyBase64:Buffer.from(JSON.stringify(reply)).toString("base64")};
+  queueMicrotask(()=>window.__onefolioNativeResult(id,{ok:true,data}));
+}};
+new Function(js.split('yv();var Sv=')[0]+'yv();globalThis.desk={slice149,booksFromText149,providerBooks149,providerRequest149,optionRoute149,occRoute149,xL,tradePrice149,publicRead145};})();')();
+const {slice149:calc,booksFromText149:parse,providerBooks149:decode,providerRequest149:get,optionRoute149:bc,occRoute149:occ,xL,tradePrice149:model,publicRead145}=desk;
+const now=Date.parse("2026-12-29T16:30:00Z"),day=86400000;
+const data=[100,110.5].flatMap(strike=>["call","put"].map(side=>({
+  symbol:"mock-"+strike+side,expiry:"2027-01-28",expiryMs:now+day*30,side,root:"ES",multiplier:50,strike
+})));
+const near=(a,b,e=1e-7)=>assert(Number.isFinite(a)&&Math.abs(a-b)<e,JSON.stringify([a,b]));
+const quotes=new Map(),market={future:true,rate:.04,vol:.25,price:100,ms:now};
+const pasted=parse("행사가,콜,풋\n100,30,20\n110.50,0,0",data);
+assert.deepEqual(parse("100\t30\t20\n110.5\t0\t0",data),pasted);
+assert.equal(parse("100\t2,000\t32",data).get(data[0].symbol).oi,2000);
+for(const bad of ["100,,20","100,30","100,30.5,0","100,-123,4","100,4,5\n100,4,5","100,1,1\n101,4,2","100,1,1,1","nan,4,2","행사가,풋,콜\n100,4,2"])assert.throws(()=>parse(bad,data));
+const a=calc(data,market,pasted,quotes,now);
+assert.equal(a.cc,2);assert.equal(a.covered,2);assert.equal(a.call,30);assert.equal(a.put,20);
+const tau=30/365,sd=.25*Math.sqrt(tau);
+const gamma=Math.exp(-.04*tau-.125*sd*sd)/(100*sd*Math.sqrt(2*Math.PI));
+near(a.net,gamma*50*10);
+near(a.gex,a.net*100*100*.01);
+near(a.rows[0].call.theory,model({optionType:"call",strike:100},100,30,25,4).theory);
+near(a.rows[0].put.theory,model({optionType:"put",strike:100},100,30,25,4).theory);
+assert.equal(a.rows[1].gex,0);
+const unpaired=calc(data,market,new Map([[data[0].symbol,{oi:23}]]),quotes,now);
+assert.equal(unpaired.call,23);assert.equal(unpaired.put,null);assert.equal(unpaired.gex,null);
+const empty=calc(data,market,new Map(),quotes,now);
+assert.equal(empty.net,null);assert.equal(empty.covered,0);
+const stale=calc(data,{...market,price:null},pasted,quotes,now);
+assert.equal(stale.gex,null);assert.equal(stale.put,20);
+assert.equal(calc(data,market,pasted,quotes,now+day*30).rows.length,0);
+const sm={...market,future:false},eq=calc(data,sm,pasted,quotes,now);
+const d1=(.04+.5*.25*.25)*tau/sd;
+near(eq.rows[0].call.gamma,Math.exp(-d1*d1/2)/(100*sd*Math.sqrt(2*Math.PI)));
+const mid=xL({spot:100,strike:100,timeToExpiryYears:tau,riskFreeRate:.04,volatility:.35,dividendYield:.04,optionType:"call"});
+quotes.set(data[0].symbol,{bid:mid-.01,ask:mid+.01,observedMs:now,volume:7});
+const withQuote=calc(data,market,pasted,quotes,now);
+near(withQuote.rows[0].call.iv,.35);near(withQuote.gex,a.gex);
+assert.equal(withQuote.rows[0].call.volume,7);
+quotes.get(data[0].symbol).observedMs=now-901000;
+assert.equal(calc(data,market,pasted,quotes,now).rows[0].call.iv,null);
+const payload={status:{code:200},results:data.map((x,i)=>({expirationDate:x.expiry,type:x.side==="call"?"Call":"Put",root:"ES",exchange:"CME",strike:x.strike,openInterest:[30,20,0,0][i]}))};
+reply=payload;
+const expiry=data[0].expiry;
+assert.throws(()=>decode({...payload,results:[...payload.results,payload.results[0]]},"ES",expiry,data));
+await assert.rejects(get("invalid","ES",expiry,data));
+await assert.rejects(get("dummy_test","CL",expiry,data));
+assert.equal(requests.length,0);
+const loaded=await get("dummy_test","ES",expiry,data);
+near(calc(data,market,loaded,new Map(),now).net,a.net);
+assert.equal(requests.length,1);
+const url=requests[0].url;
+assert(bc.test(url));assert(!publicRead145(url));assert(!occ.test(url));
+assert.equal(requests[0].method,"GET");assert(!("body" in requests[0]));assert.deepEqual(requests[0].headers,{});
+const src="https://marketdata.theocc.com/series-search?symbol=AAPL&symbolType=O&exchange=ALL&submit=Go";
+assert(occ.test(src)&&publicRead145(src));
+for(const path of [src,url]){
+  for(const bad of [path+"&extra=true",path+"#x",path.replace('https:','http:'),path.replace('.com/','.com.invalid/')])await assert.rejects(fetch(bad));
+  for(const options of [{method:"POST"},{headers:{Authorization:"mock"}},{headers:{accept:"application/json"}}])await assert.rejects(fetch(path,options));
+}
+assert.equal(requests.length,1);
+console.log("PASS net gamma and 1% notional exposure, stock and future valuation, zero and missing data, paste scope, restricted provider reads");

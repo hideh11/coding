@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const js=readFileSync(process.argv[2],"utf8");
+globalThis.window=globalThis;globalThis.location=new URL("https://onefolio.local/");
+globalThis.addEventListener=globalThis.removeEventListener=()=>{};
+globalThis.fetch=()=>assert.fail("network disabled");
+new Function(js.split("yv();var Sv=")[0]+js.slice(js.indexOf("function onefolioAssetFull("),js.indexOf("const assetBusy="))+"yv();globalThis.tools143={stockCash143,ledgerValue140,one115Parts,preview143,verifiedCash140,liveAssets125,parts115,allocationCsv115,onefolioAssetAppend};})();")();
+const {stockCash143,ledgerValue140,one115Parts,preview143,verifiedCash140,liveAssets125,parts115,allocationCsv115,onefolioAssetAppend}=tools143;
+const usd={crcy_cd:"USD",frcr_dncl_amt_2:"400.00",frst_bltn_exrt:"1200",frcr_buy_amt_smtl:"190.25",frcr_sll_amt_smtl:"10.1"};
+const local={dnca_tot_amt:"30000"};
+const held=[{pdno:"AAA",cblc_qty13:2}];
+const wonRow={pdno:"AAA",cblc_qty13:0,ccld_qty_smtl1:2,frcr_evlu_amt2:240012,buy_crcy_cd:"USD"};
+function make(total,summary={},dollar=usd,domestic=local,more=false,rows=[]){
+ const stockValueKRW=240000;
+ const won={output3:{...summary,tot_asst_amt:total},output1:rows};
+ const deposit=stockCash143(domestic,won,{output2:dollar?[dollar]:null,__more:more},1200,stockValueKRW,total,held,0);
+ return {accountId:"a",currency:"KRW",allocationType:"equity",stockValueKRW:ledgerValue140(won,held,0,stockValueKRW,total,deposit.cashKRW),
+    totalKRW:total,...deposit,asOf:new Date(9000).toISOString()};
+}
+const verified=make(533820);
+assert.equal(verifiedCash140(verified),293820);
+assert.equal(verified.ledger140.source,"usd");
+assert.equal(verified.ledger140.today,510000);
+assert.equal(verifiedCash140(make(750000)),510000);
+assert.equal(verifiedCash140(make(750000,{ustl_buy_amt_smtl:5000,ustl_sll_amt_smtl:0})),510000);
+assert.equal(verifiedCash140(make(745000,{ustl_buy_amt_smtl:5000,ustl_sll_amt_smtl:0})),505000);
+assert.equal(verifiedCash140(make(528820,{ustl_buy_amt_smtl:5000,ustl_sll_amt_smtl:0})),null);
+assert.equal(verifiedCash140(make(533820,{}, {...usd,frcr_sll_amt_smtl:""})),null);
+assert.equal(verifiedCash140(make(533820,{}, {...usd,frcr_buy_amt_smtl:"190.251.1"})),null);
+assert.equal(verifiedCash140(make(533820,{},usd,local,true)),null);
+assert.equal(verifiedCash140(make(750000,{tot_dncl_amt:"30000",frcr_evlu_tota:"480000",tot_frcr_cblc_smtl:"510000"},null,{})),510000);
+assert.equal(verifiedCash140(make(750000,{tot_dncl_amt:"510000"},null,{})),510000);
+assert.equal(verifiedCash140(make(750000,{tot_dncl_amt:"30000"},null,{})),null);
+assert.equal(verifiedCash140(make(770000,{},usd,{...local,prvs_rcdl_excc_amt:"50000"})),530000);
+assert.equal(verifiedCash140(make(780000,{},usd,{...local,nxdy_excc_amt:"60000"})),540000);
+assert.equal(verifiedCash140(make(770000,{wdrw_psbl_tot_amt:"530000",frcr_use_psbl_amt:"530000"},null,{})),null);
+assert.equal(verifiedCash140(make(240000,{},null,{})),null);
+assert.equal(verifiedCash140(make(1230000,{tot_dncl_amt:"510000",frcr_evlu_tota:"480000"},usd,{})),null);
+const moving=make(533832,{},usd,local,false,[wonRow]);
+assert.equal(moving.stockValueKRW,240012);assert.equal(verifiedCash140(moving),293820);
+const differentQty=make(533832,{},usd,local,false,[{...wonRow,ccld_qty_smtl1:"3"}]);
+assert.equal(differentQty.stockValueKRW,240000); // Never substitute a price for a different quantity.
+assert.equal(verifiedCash140(differentQty),293820); // The original quote leaves only a 12-won gap.
+const unbalanced={...make(777000),accountId:"b"};
+assert.equal(one115Parts(unbalanced).cash,null);
+assert.equal(preview143([verified]),null);
+assert.equal(preview143([unbalanced]).value,510000);
+assert.equal(preview143([{...unbalanced,stale133:true}]),null);
+assert.equal(preview143([{...unbalanced,cached129:true}]),null);
+assert.equal(preview143([{...unbalanced,depositPartial143:true}]),null);
+assert.equal(preview143([unbalanced,verified]).value,293820);
+const rows=[verified,unbalanced];
+const live=liveAssets125([],rows,"a|b",false)[0];
+assert.deepEqual(parts115(live),[0,480000,null]);
+assert.equal(live.preview143.label,"현금 일부");
+const stored=onefolioAssetAppend({vault:{},accounts:rows.map(x=>({id:x.accountId,environment:"real"})),snapshots:[]},rows,9001,"test");
+assert.equal(stored.snapshots.length,1);
+assert.equal(stored.snapshots[0].preview143,undefined);
+assert.equal(parts115(stored.snapshots[0])[2],null);
+assert.doesNotMatch(allocationCsv115(stored.snapshots),/293820|510000|현금 일부/);
+console.log("PASS USD settlements, single posting, explicit KRW deposits, moving quotes, partial cash omitted from history and CSV");
