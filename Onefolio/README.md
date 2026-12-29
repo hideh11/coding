@@ -1,39 +1,41 @@
-# Onefolio 1.5.2
+# Onefolio 1.5.3
 
-[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.2-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.2-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.2-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.2)
+[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.3-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.3-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.3-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.3)
 
-Android version code 43. This release uses the same signing certificate as 1.5.1.
+Android version code 44. The release uses the same signer as 1.5.2.
 
-## Equity option charts
+## Options
 
-Open **옵션 기반 정보**, choose a US equity or ETF and select an expiry. SPY and QQQ are shortcuts. ES and NQ have been removed from this screen. Dashboard futures charts and the derivatives order screen retain their previous behavior.
+- Search for an equity or ETF in **옵션 기반 정보**. The max pain chart uses a single OCC snapshot to show minimum intrinsic payouts across all available expiries. Dates are evenly spaced in expiry order. Select a point or zoom into five nearby dates to update the OI, GEX and strike panels. Equal minima form a band. Missing observations leave gaps.
+- For a selected strike with a matching standard KIS listing and an eligible derivatives account, call and put IV use two-sided quotes, the underlying price and the same expiry. A missing or stale quote leaves the IV unreported. The app keeps up to 1,024 local observations with the latest reading per contract and trading date. It compares the historical IV change on the volume reference day with the corresponding OI increase.
+- Help covers possible opening and closing trades, buyer-initiated trades, hedging, volatility and limitations of aggregate open interest. The model does not identify a dealer's holdings or trade initiator.
 
-- Drag the OI or GEX plot vertically, tap a strike or return to spot. The row selection persists during scrolling. Tap a level card to jump to a candidate support, resistance, directional OTM gamma concentration or minimum intrinsic payout level.
-- Use the 5, 20 and 60 observation windows to compare an expiry or a selected strike. The comparison includes matched series only. Locally retained records begin on first lookup. Repeated observations on a trading date replace the previous values.
-- Inspect the five largest positive OTM changes and check a selected strike against its own historical volume. The Korean help explains thresholds, price and OI combinations, gaps, expiration effects and limitations.
-- OCC Series Search supplies open interest. An ET lookup date is paired with the prior trading close. The downloadable report lacks a settlement timestamp and may lag. The app never reconstructs absent OI. Yahoo Finance daily option volume can fall back to an exact listed KIS option when a suitable account is connected. Option volume data does not set an order price.
-- GEX uses historical volatility, standard 100-share contracts and an assumed call-positive, put-negative sign. Dealer positions are unobserved. All levels and thresholds are descriptive. See the Korean guide for the formulas and examples.
+## Equities
 
-## Build and verify
+- Connected Toss Securities accounts are queried first for stock prices. A failed quote can fall back to KIS or public data. The selected order account remains unchanged. Account-specific limits, book requests on the order screen and pre-order checks stay tied to that broker.
+- The portfolio cash component for KIS equity accounts uses reported no-margin KRW and available USD buying power. Reference inquiries follow the KIS example inputs for Samsung Electronics and QQQ. Currency conversion is applied once. A missing amount stays unknown and a reported zero remains zero. The broker total and derivative cash keep their prior meaning.
+- The order screen lists the selected stock's aggregate shares, unrealized profit and return, and each account's own buying power for the chosen security. Live and simulated positions are separate. Unsupported, incomplete and stale balances cannot silently become complete totals.
 
-Extract the patch ZIP and supply the unmodified [1.5.1 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.1-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder checks the base APK digest. Use your own certificate for a separate build. Updating the installed official app requires the original signing identity.
+## Rebuild and verify
+
+Extract the ZIP and supply the [signed 1.5.2 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.2-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
 
 ```sh
-python build.py Onefolio-1.5.1-release.apk
+python build.py Onefolio-1.5.2-release.apk
 python sign.py sign unsigned.apk local.apk /path/to/your-signing.p12
 python sign.py verify local.apk
 ```
 
-For the published release, place both official APKs beside the extracted patch. Install Playwright and Chromium. Set CHROMIUM_PATH to a Chromium executable to enable the IndexedDB persistence test as well.
+For the published release put both official APKs in the extracted directory. Install Playwright and Chromium. CHROMIUM_PATH may point to a custom browser executable.
 
 ```sh
 set -e
-python sign.py verify Onefolio-1.5.2-release.apk Onefolio-1.5.1-release.apk
-grep -E 'Onefolio-1\.5\.[12]-release\.apk$' SHA256SUMS | sha256sum -c -
-unzip -oq Onefolio-1.5.2-release.apk -d checked
+python sign.py verify Onefolio-1.5.3-release.apk Onefolio-1.5.2-release.apk
+grep -E 'Onefolio-1\.5\.[23]-release\.apk$' SHA256SUMS | sha256sum -c -
+unzip -oq Onefolio-1.5.3-release.apk -d checked
 www=checked/assets/www
-for file in *152-tests.mjs; do node "$file" "$www/app.js" "$www/app.css"; done
-for file in *152-play.cjs; do node "$file" "$www"; done
+for file in *153-tests.mjs; do node "$file" "$www/app.js" "$www/app.css"; done
+for file in *153-play.cjs; do node "$file" "$www"; done
 ```
 
-The public package includes the complete changes for this version, four focused Node test files and three mobile browser test files. The full local suite passed 76 Node and 15 browser files. Additional checks replayed public data and simulated broker responses. No live broker account, order transmission or physical device installation was used.
+The patch contains all changes, five focused Node tests and three mobile browser tests. Additional checks use the existing local suite and public market data replays. No live brokerage account, order transmission or installation on a physical phone was used.

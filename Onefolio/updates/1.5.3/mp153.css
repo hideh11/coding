@@ -1,0 +1,26 @@
+.info149 .mp153{min-width:0;grid-column:1/-1}
+.info149 .mp153 .modes149 button{min-height:30px;padding:4px 9px}
+.info149 .mpHead153{display:flex;gap:3px 10px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin:9px 0 17px}
+.info149 .mpHead153 .mpGold153{color:#ffcf49}
+.info149 .mpAxis153{display:grid;grid-template-columns:max-content minmax(0,1fr);grid-template-rows:130px 26px;column-gap:7px;line-height:1;color:var(--dim149);font-size:10px}
+.info149 .mpTicks153{display:flex;flex-direction:column;justify-content:space-between;text-align:right;margin:-5px 0}
+.info149 .mpTrack153{position:relative;cursor:crosshair;touch-action:pan-y;user-select:none;-webkit-user-select:none;min-width:0}
+.info149 .mpTrack153>*{pointer-events:none;position:absolute;display:block}
+.info149 .mpGrid153,.info149 .mpSpot153{left:0;right:0;border-top:1px dashed #363a4b}
+.info149 .mpSpot153{border-top:1.5px dashed #ffce43}
+.info149 .mpTrack153 svg{inset:0;width:100%;height:100%;overflow:visible}
+.info149 .mpCursor153{top:0;bottom:0;width:1px;background:#b197ff84}
+.info149 .mpPoint153{background:#bea6ff;width:2px;transform:translateX(-50%)}
+.info149 .mpPoint153 b,.info149 .mpPoint153 span{position:absolute;left:50%;transform:translate(-50%,-50%)}
+.info149 .mpPoint153 span{font-style:normal;background:#151722;color:#a6b0c5}
+.info149 .mpPoint153 b{width:5px;height:5px;border-radius:50%;background:#cbb7ff}
+.info149 .mpPoint153[data-active=true]{z-index:1}
+.info149 .mpPoint153[data-active=true] b{width:10px;height:10px;border:2px solid #fff;background:#9463fa;box-shadow:0 0 0 3px #9362fa4d}
+.info149 .mpDates153{position:relative;grid-column:2}
+.info149 .mpDates153 span{position:absolute;top:9px;white-space:nowrap}
+.info149 .mpRead153{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;gap:4px;align-items:center;line-height:1.4;padding-top:5px}
+.info149 .mpRead153>div{text-align:center;display:grid;overflow-wrap:anywhere}
+.info149 .mpRead153 button{font-size:21px;line-height:1;padding:5px}
+.info149 .mpRead153 span{font-size:12px}
+.info149 .mpRead153 strong{font-size:18px;color:#c6acff;font-weight:650}
+@media(min-width:500px){.info149 .mpAxis153{font-size:11px;grid-template-rows:165px 26px}}
