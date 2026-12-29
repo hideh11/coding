@@ -1,0 +1,7 @@
+.chartSource156,.chartSource156 .session156 {
+ display:flex; align-items:center; flex-wrap:wrap; gap:3px 10px;
+ font-size:12px; line-height:1.55; font-variant-numeric:tabular-nums;
+}
+.chartSource156 { padding-inline:10px; margin:7px 0 1px; color:var(--muted, #767e90); }
+.chartSource156 span { white-space:nowrap; }
+.chartSource156 .sourceName156 { color:var(--text,inherit); font-weight:600; }
