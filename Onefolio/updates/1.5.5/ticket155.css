@@ -1,0 +1,76 @@
+/* Equity order ticket. Use the surrounding panel palette and allow a
+   complete value to move to the next line before splitting any digits. */
+.stock153{
+ container:stock153/inline-size;min-width:0;color:var(--text);background:var(--surface);
+ font-variant-numeric:tabular-nums;line-height:1.45;font-size:12px;
+ overflow-wrap:anywhere;word-break:keep-all;-webkit-text-fill-color:currentColor
+}
+.stock153 .order-summary-heading{
+ gap:3px;padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:9px
+}
+.stock153 .order-summary-heading>strong{
+ display:flex;flex:1 1 auto;min-width:0;align-items:baseline;flex-wrap:wrap;
+ gap:0 6px;font-size:16px;line-height:1.35
+}
+.stock153 .order-summary-heading small{font-size:11px;color:var(--muted);font-weight:500}
+.stock153 .order-summary-heading button{flex:0 0 34px;min-height:36px;min-width:34px;padding:0}
+.stock153 .group153+.group153{margin-top:15px;padding-top:12px;border-top:1px solid #444858}
+.stock153 .env153{display:block;margin-bottom:6px;color:var(--purple);font-size:12px}
+.stock153 .hold153>div{
+ display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:1px 5px
+}
+.stock153 .hold153>div+div{margin-top:6px}
+.stock153 .hold153 span,.stock153 .muted155{color:var(--muted);font-size:11.5px;font-weight:500}
+.stock153 .hold153 strong,.stock153 .acct153 [data-power]{
+ min-width:0;max-width:100%;margin-left:auto;text-align:right;
+ font-size:14px;letter-spacing:-.18px;font-weight:650;word-break:normal
+}
+.stock153 .hold153 small{display:block;text-align:right;font-size:12px;font-weight:600}
+.stock153 .positive155{color:var(--up)}
+.stock153 .negative155{color:var(--down)}
+.stock153 .gap153,.stock153 .state155{display:block;font-size:11px;color:#ffd194}
+.stock153 .gap153{margin-top:7px}
+.stock153 .cap153{
+ border-top:1px solid var(--line);padding:10px 0 7px;margin-top:10px;
+ font-weight:600;font-size:12px;letter-spacing:-.2px
+}
+.stock153 .accounts155{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.stock153 .acct153{
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 7px;
+ width:100%;min-width:0;min-height:46px;padding:8px 9px;
+ font:inherit;line-height:1.4;border:1px solid #393d4d;border-radius:8px;
+ background:var(--surface2);color:var(--text);text-align:left;touch-action:manipulation;
+ overflow-wrap:anywhere;word-break:keep-all;white-space:normal
+}
+.stock153 .acct153.chosen153{background:#2b2542;border-color:#ae99ff}
+.stock153 .accountName155{
+ display:flex;align-items:center;justify-content:flex-start;gap:5px;flex:1 0 auto;
+ max-width:100%;min-width:0;font-size:12px;color:var(--muted)
+}
+.stock153 .accountName155 strong{min-width:0;font-weight:600}
+.stock153 .chosen153 .accountName155{color:#d9ccff}
+.stock153 .mark155{
+ display:grid;place-items:center;border-radius:50%;width:15px;height:15px;flex-shrink:0;order:-1;
+ border:1px solid #8188a3;color:#211932
+}
+.stock153 .chosen153 .mark155{background:#bbaaff;border-color:#bbaaff}
+.stock153 .acct153 [data-power]{font-size:13px}
+.stock153 .acct153 [data-power].muted155{font-size:11px;font-weight:500;color:var(--muted)}
+.stock153 .state155{flex-basis:100%;text-align:right}
+.stock153 button:focus-visible{outline:2px solid #d4c8ff;outline-offset:2px}
+.stock153 .acct153:active:not(:disabled){border-color:#d4c8ff;background:#37304f}
+.stock153 .acct153:disabled{filter:none;cursor:wait;box-shadow:none}
+@container stock153 (max-width:195px){
+ .stock153 .accountName155{gap:3px;font-size:11.5px}
+ .stock153 .mark155{width:14px;height:14px}
+ .stock153 .acct153{padding:6px 5px;gap:2px 3px;align-content:center}
+ .stock153 .acct153 [data-power]{font-size:12px}
+ .stock153 .hold153 strong{font-size:13px}
+ .stock153 .cap153{font-size:11.5px}
+}
+@container stock153 (max-width:130px){
+ .stock153 .order-summary-heading>strong{font-size:14px}
+ .stock153 .hold153 span,.stock153 .cap153,.stock153 .order-summary-heading small{font-size:11px}
+ .stock153 .acct153{padding:6px}
+ .stock153 .acct153 [data-power]{font-size:12px}
+}

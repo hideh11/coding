@@ -1,8 +1,14 @@
-# Onefolio 1.5.4
+# Onefolio 1.5.5
 
-[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.4-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.4-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.4-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.4)
+[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.5-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.5-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.5-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.5)
 
-Android version code 45. The release uses the same signer as 1.5.3.
+Android version code 46. The release uses the same signer as 1.5.4.
+
+## Stock order screen
+
+Select the order account by tapping the account name or the buying power in its row. A check mark and a colored border indicate the selection. Identical account names use matching numbers on the ticket and confirmation screen. Switching accounts refreshes the quote and limits, while tapping the selected row preserves the entry. Account changes are locked during confirmation. The stock ticket uses the native panel colors, with red for positive and blue for negative returns. Options and order history retain their own account selectors.
+
+[Preview with simulated figures](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.5-preview.png)
 
 ## ES and NQ cash-based estimates
 
@@ -24,23 +30,23 @@ The KIS tick reader requests HHDFO55020200 for verified CME calls. It pairs pric
 
 ## Rebuild and verify
 
-Extract the ZIP and supply the [signed 1.5.3 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.3-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
+Extract the ZIP and supply the [signed 1.5.4 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.4-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
 
 ```sh
-python build.py Onefolio-1.5.3-release.apk
+python build.py Onefolio-1.5.4-release.apk
 python sign.py sign unsigned.apk local.apk /path/to/your-signing.p12
 python sign.py verify local.apk
 ```
 
-For the published release put both official APKs in the extracted directory.
+For the published release put both official APKs in the extracted directory. Both browser checks require Playwright and Chromium. Set CHROMIUM_PATH to use a custom Chromium executable.
 
 ```sh
 set -e
-python sign.py verify Onefolio-1.5.4-release.apk Onefolio-1.5.3-release.apk
-grep -E 'Onefolio-1\.5\.[34]-release\.apk$' SHA256SUMS | sha256sum -c -
-unzip -oq Onefolio-1.5.4-release.apk -d checked
+python sign.py verify Onefolio-1.5.5-release.apk Onefolio-1.5.4-release.apk
+grep -E 'Onefolio-1\.5\.[45]-release\.apk$' SHA256SUMS | sha256sum -c -
+unzip -oq Onefolio-1.5.5-release.apk -d checked
 www=checked/assets/www
-for file in *154-tests.mjs; do node "$file" "$www/app.js" "$www/app.css"; done
+for file in *155-play.cjs; do node "$file" "$www"; done
 ```
 
-The public ZIP contains the changes from 1.5.3 and three focused Node tests. A separate mobile browser test that uses local account fixtures is excluded from the public artifacts. The release also passed the local regression suite, with 103 test files in total, and two separate replays. The tests use simulated broker responses. Physical installation and live broker access remain untested.
+The ZIP includes the equity order changes from 1.5.4 and two offline mobile browser tests. They run against the packaged interface with synthetic account names and prices. No live brokerage account, order transmission or physical phone installation was used.
