@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const src=readFileSync(process.argv[2],'utf8');
+globalThis.window=globalThis;
+globalThis.location=new URL('https://onefolio.local/');
+globalThis.addEventListener=globalThis.removeEventListener=()=>{};
+new Function(src.split('yv();var Sv=')[0]+'yv();globalThis.testing151={profitSummary151,pnlLine151,holding151};})();')();
+const {profitSummary151:calc,pnlLine151:line,holding151:mark}=testing151;
+const accounts=[{id:1},{id:2}];
+const a={accountId:1,usdKrw118:1400,holdings:[{profit:100,quantity:2,currency:'KRW'},
+ {quantity:3,marketValue:420,averagePrice:130,currency:'USD',kind:'stock-us'}],cashKRW:1523000,stockSummary:[{profit:90000}]};
+const option={symbol:'mock',quantity:2,averagePrice:4,multiplier:100,side:'short',kind:'option-us',currency:'USD'};
+const b={accountId:2,holdings:[mark(option,{symbol:'mock',bid:4,ask:6,last:999})]};
+assert.deepEqual(calc([a,b],accounts,1450),{value:100+30*1400-200*1450,partial:false});
+assert.deepEqual(calc([a,b],accounts,null),{value:42100,partial:true});
+assert.deepEqual(calc([a],accounts,1450),{value:42100,partial:true});
+assert.deepEqual(calc([{...b,holdings:[mark(option,null)]}],accounts,1400),{value:null,partial:true});
+assert.deepEqual(calc([{...a,holdings:[]},{...b,holdings:[]}],accounts,1400),{value:0,partial:false});
+assert.deepEqual(calc([a,{...b,stale133:true}],accounts,1450),{value:-247900,partial:true});
+assert.equal(line({value:-24800},true,1240).props.children[1].props.children,'-20.00 USD');
+assert.equal(line({value:3000},false,null).props.children[1].props.children,'+3,000원');
+assert.equal(line({value:null},false,null).props.children[1].props.children,'—');
+assert.equal(src.split("pnlLine151(profitSummary151(Mn,Zt,rate118),").length,3);
+console.log('PASS dashboard and assets unrealized P/L, currency, short option, missing price, cash and summary isolation');
