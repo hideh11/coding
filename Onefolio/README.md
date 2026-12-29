@@ -1,16 +1,22 @@
-# Onefolio 1.5.10
+# Onefolio 1.5.11
 
-[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.10-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.10-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.10-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.10)
+[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.11-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.11-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.11-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.11)
 
-Android version code 51. The release uses the same signer as 1.5.9.
+Android version code 52. The release uses the same signer as 1.5.10.
 
-## What changed in 1.5.10
+## What changed in 1.5.11
+
+The options information tab now allows 50 seconds per OCC series request in the WebView, with a single retry for network failures, timeouts and selected temporary server errors. The native connection and read limits still apply. A 403 or 429 ends the attempt and is displayed with the status code. The app does not send credentials to OCC. The endpoint and allowlist are unchanged.
+
+Up to eight recent successful OCC responses can be stored on the device. Each saved view shows its original retrieval time. If a refresh fails, the user can still select an unexpired series saved less than seven days ago. A restored view never adds an observation to today's OI history. A first lookup without a valid snapshot requires a successful connection.
+
+## Option pricing
 
 Stock and futures option tickets now use daily closes inside the previous 30 calendar days, regardless of the chart interval. The sample count can be smaller. Each daily implied volatility uses the same contract, a matching underlying close, the remaining calendar days and the model's rate. At least two valid estimates are required for the arithmetic mean. Equity options use Black–Scholes and futures options use Black–76. A historical close may be asynchronous with the underlying close. This estimate is separate from an IV derived from a live quote.
 
 If the contract has too few observations, the model uses the sample standard deviation of daily log returns ending inside the same window, annualized with the square root of 252. This requires two returns. Futures use the exact listed underlying month. If that series is unavailable or insufficient, ES and NQ can use a labeled SPX or NDX daily historical volatility. Other products do not substitute a continuous future or a different month. An unavailable automatic value leaves the field blank for manual input. The previous fixed 20% assumption and five-minute index estimate have been removed.
 
-The current ES and NQ price estimator, current bid/ask midpoint, option analytics screen and order execution are unchanged. The changes affect the volatility used for theoretical prices and Greeks on the order screens.
+This update keeps the 30-day option pricing window, the ES and NQ estimates and the bid/ask midpoint rule. It does not change order execution.
 
 ## Chart time
 
@@ -58,10 +64,10 @@ Select the order account by tapping the account name or the buying power in its 
 
 ## Rebuild and verify
 
-Extract the ZIP and supply the [signed 1.5.9 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.9-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
+Extract the ZIP and supply the [signed 1.5.10 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.10-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
 
 ```sh
-python build.py Onefolio-1.5.9-release.apk
+python build.py Onefolio-1.5.10-release.apk
 python sign.py sign unsigned.apk local.apk /path/to/your-signing.p12
 python sign.py verify local.apk
 ```
@@ -70,12 +76,12 @@ For the published release put both official APKs in the extracted directory. The
 
 ```sh
 set -e
-python sign.py verify Onefolio-1.5.10-release.apk Onefolio-1.5.9-release.apk
-grep -E 'Onefolio-1\.5\.(9|10)-release\.apk$' SHA256SUMS | sha256sum -c -
-unzip -oq Onefolio-1.5.10-release.apk -d checked
+python sign.py verify Onefolio-1.5.11-release.apk Onefolio-1.5.10-release.apk
+grep -E 'Onefolio-1\.5\.(10|11)-release\.apk$' SHA256SUMS | sha256sum -c -
+unzip -oq Onefolio-1.5.11-release.apk -d checked
 www=checked/assets/www
-for file in *1510-tests.mjs; do node "$file" "$www/app.js"; done
-for file in *1510-play.cjs; do node "$file" "$www"; done
+for file in *1511-tests.mjs; do node "$file" "$www/app.js"; done
+for file in *1511-play.cjs; do node "$file" "$www"; done
 ```
 
-The ZIP contains the source changes from 1.5.9 to 1.5.10, the builder and offline checks for calendar windows, date matching, the futures and stock option tickets, asynchronous responses and manual overrides. These checks use synthetic data. Live brokerage access, order transmission and physical device installation were outside the verification run.
+The patch contains the changes from 1.5.10 to 1.5.11 and two offline tests. Synthetic data exercises transport, parsing, the seven-day cache boundary, ticker isolation, stale observations and the mobile layout. No live credentials or OCC data files are distributed. The signed APK was tested via its extracted WebView and signature verification. No live account or physical phone was used.
