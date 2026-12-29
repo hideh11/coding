@@ -1,10 +1,16 @@
-# Onefolio 1.5.8
+# Onefolio 1.5.9
 
-[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.8-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.8-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.8-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.8)
+[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.9-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.9-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.9-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.9)
 
-Android version code 49. The release uses the same signer as 1.5.7.
+Android version code 50. The release uses the same signer as 1.5.8.
 
-## What changed in 1.5.8
+## What changed in 1.5.9
+
+The intraday axis, candle details, selected bar and screen reader description now use Seoul time. This includes the stock screen, dashboard indices and futures charts. The app converts each label using the venue's offset on that date. The displayed time is independent of the phone's current time zone. The dashboard ES and NQ timestamps use KST as well.
+
+The **오늘만** filter still covers the exchange session, even when it spans two calendar dates in Seoul. Daily, weekly and monthly bars retain their trading dates. Quote timestamps include seconds and a candle shows the start of its interval. The stock chart no longer displays a feed name and session counts. Partial data or a failed refresh can still produce a warning.
+
+## Portfolio and ticket behavior
 
 - **Stock prices.** With no candle selected, the four fields below the chart show the trading day's open, high, low and volume. The app fills gaps in snapshot prices from candles. It prefers the current daily record for regular hours and uses the current trading day's minute data in the US overnight and premarket sessions. Intraday US volume can cover fewer exchanges than daily volume. Select a candle for that interval's figures. Tap **현재로** to clear it. Unavailable volume is shown as a dash and a reported zero as zero.
 - **Stock orders.** Switching the destination keeps the quote feed, order book, selected candle, chart interval, quantity and limit intact. Each account retains its own buying power for this stock and price. Switching rows does not trigger a new inquiry. The foreground ticket still refreshes buying power every 30 seconds, after an order response, when the price changes and on manual refresh. Account-specific checks run before order confirmation.
@@ -20,11 +26,11 @@ A call can retain time value. The displayed series is a reconstruction with a mo
 
 ## Stock charts
 
-The app now checks Toss Securities first for every chart interval on Korean and US stocks and ETFs when a real Toss connection is configured. The book continues to use the existing market connection when you select another order account. A failed or empty first request can fall back to a compatible KIS account and public data. The chart shows the active feed. Chart refresh and interval changes preserve an edited limit and quantity.
+The app now checks Toss Securities first for every chart interval on Korean and US stocks and ETFs when a real Toss connection is configured. The book continues to use the existing market connection when you select another order account. A failed or empty first request can fall back to a compatible KIS account and public data. Chart refresh and interval changes preserve an edited limit and quantity.
 
 The chart uses adjusted 1m and 1d candles. It requests up to 200 per page and follows the returned cursor with the original time offset. Overlapping rows are de-duplicated. The app uses at most eight intraday pages for US stocks and four for Korean stocks. It reloads the current page every minute while visible and retains recent history in memory. The chart refresh button requests fresh history.
 
-US minutes are labeled at the start of the interval. The trading day begins at 20:00 ET on the preceding date. Day and premarket counts refer to received one-minute candles with positive volume on the latest displayed trading day. Missing US minutes are left out. The official US daily OHLC covers regular hours only. The week and month views use daily data. See the [Toss FAQ](https://openapi.tossinvest.com/openapi-docs/faq.md) and [REST specification](https://openapi.tossinvest.com/openapi-docs/latest/openapi.json).
+US minutes are labeled at the start of the interval. The trading day begins at 20:00 ET on the preceding date. Missing US minutes are left out. The official US daily OHLC covers regular hours only. The week and month views use daily data. See the [Toss FAQ](https://openapi.tossinvest.com/openapi-docs/faq.md) and [REST specification](https://openapi.tossinvest.com/openapi-docs/latest/openapi.json).
 
 ## Stock order screen
 
@@ -44,10 +50,10 @@ Select the order account by tapping the account name or the buying power in its 
 
 ## Rebuild and verify
 
-Extract the ZIP and supply the [signed 1.5.7 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.7-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
+Extract the ZIP and supply the [signed 1.5.8 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.8-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
 
 ```sh
-python build.py Onefolio-1.5.7-release.apk
+python build.py Onefolio-1.5.8-release.apk
 python sign.py sign unsigned.apk local.apk /path/to/your-signing.p12
 python sign.py verify local.apk
 ```
@@ -56,12 +62,12 @@ For the published release put both official APKs in the extracted directory. The
 
 ```sh
 set -e
-python sign.py verify Onefolio-1.5.8-release.apk Onefolio-1.5.7-release.apk
-grep -E 'Onefolio-1\.5\.[78]-release\.apk$' SHA256SUMS | sha256sum -c -
-unzip -oq Onefolio-1.5.8-release.apk -d checked
+python sign.py verify Onefolio-1.5.9-release.apk Onefolio-1.5.8-release.apk
+grep -E 'Onefolio-1\.5\.[89]-release\.apk$' SHA256SUMS | sha256sum -c -
+unzip -oq Onefolio-1.5.9-release.apk -d checked
 www=checked/assets/www
-for file in *158-tests.mjs; do node "$file" "$www/app.js"; done
-for file in *158-play.cjs; do node "$file" "$www"; done
+for file in *159-tests.mjs; do node "$file" "$www/app.js"; done
+for file in *159-play.cjs; do node "$file" "$www"; done
 ```
 
-The ZIP contains the 1.5.7 to 1.5.8 source changes, the builder, offline trading session tests and mobile UI checks covering quotes, account selection and asset views. It uses simulated data. Live broker responses, order transmission and physical device installation were outside the verification run.
+The ZIP contains the source changes from 1.5.8 to 1.5.9, the builder, and offline unit and WebView checks for time conversion, date boundaries, the session filter, selection and mobile layout. They use synthetic data. Live broker authentication, order transmission and physical device installation were outside the verification run.
