@@ -1,0 +1,6 @@
+{
+ "upcoming":"https://www.treasurydirect.gov/TA_WS/securities/upcoming?format=json",
+ "recent":"https://www.treasurydirect.gov/TA_WS/securities/auctioned?pagesize=40&format=json",
+ "oil":"https://www.eia.gov/dnav/pet/pet_stoc_wstk_dcu_nus_w.htm",
+ "gas":"https://www.eia.gov/dnav/ng/hist/nw2_epg0_swo_r48_bcfw.htm"
+}

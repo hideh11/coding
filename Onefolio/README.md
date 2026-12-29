@@ -1,38 +1,44 @@
-# Onefolio 1.4.4
+# Onefolio 1.4.5
 
-[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.4.4-release.apk) · [한국어 업데이트 안내](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.4.4-KO.md) · [Patch source and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.4.4)
+[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.4.5-release.apk) · [한국어 업데이트 안내](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.4.5-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.4.5-patch.zip) · [Source changes](updates/1.4.5)
 
-Android version code 35. An account can now show its independently retrieved cash when the gap between the sum of positions and cash and the reported account total is at most 0.5% of the absolute total. The existing KRW 1 allowance remains for rounding. The app preserves the broker cash and account total, so allocation percentages may add up to slightly more or less than 100%.
+Android version code 36. Open 시장 소식 → 뉴스 and submit a ticker or topic to search Korean and English news. Choose 24 hours, 7 days or 30 days. The calendar adds Treasury auctions and weekly oil and natural gas release dates. The news panel includes links to original sources and shows the latest available official data. Availability depends on the network and external feeds.
 
 ## Implementation
 
-- `changes144.py` applies one per-account rule to current cash, stock balances, option deposits, charts, recorded snapshots and CSV. Separate accounts cannot offset errors. Unavailable, incomplete or stale cash stays unverified.
-- Stock settlement candidates are compared by absolute discrepancy. An uncorroborated consolidated FX valuation retains its original strict check. Derivatives retain D+1 priority when available.
-- `cash144-tests.mjs` covers both sides of the 0.5% boundary, historical records, charts, CSV and account isolation. `sources144-tests.mjs` checks candidate selection and supplemental balances. `browser-check.cjs` runs six synthetic portfolios at two mobile widths.
-- The build verifies the [previous release](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.4.3-KO.md) by SHA-256. It preserves native bytecode, market hours, position quantities, credentials and order submission behavior.
+- The versioned folder and patch archive contain incremental source changes and reproducible test fixtures for the exact [signed 1.4.4 release](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.4.4-release.apk). The public endpoints are listed in `sources145.json` and the dated US Treasury schedule in `treasury145.json`.
+- `changes145.py` integrates the calendar and React controls. `market145.js` handles RSS validation, headline deduplication, Treasury data, and Eastern time conversion. `energy145.js` only accepts the expected EIA weekly time series and units.
+- `feeds145.js` limits official data concurrency and keeps drafts and saved lists local. Explicit searches and topic selections use Google News. Google and agency requests carry no brokerage credentials. `native145.py` restricts the additional network routes to fixed government URLs and bounded Google News RSS queries with GET, no user headers, no request body and no redirects.
+- The included calendar covers Treasury auctions through May 4, 2027 and weekly EIA releases through December 2027. Check agency announcements for revisions. Users must confirm orders and balances with their broker.
 
 ## Rebuild
 
-Download [the signed 1.4.3 base](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.4.3-release.apk) and [the 1.4.4 patch](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.4.4-patch.zip). Extract the patch and run the following commands from that directory. Tested with Python 3.12, cryptography, Node.js 24 and unzip.
+Unpack the patch ZIP. Use Python 3.12 with cryptography, Node.js 24, Java 21 and [Apktool 2.11.1](https://github.com/iBotPeaches/Apktool/releases/tag/v2.11.1). The builder checks the SHA-256 of the base and tool before applying the patch. Place the signed base and Apktool jar in the extracted directory.
 
 ```sh
-python build.py Onefolio-1.4.3-release.apk
+python build.py Onefolio-1.4.4-release.apk apktool.jar
 python sign.py sign unsigned.apk local.apk /path/to/private-signing.p12
 python sign.py verify local.apk
 ```
 
-The signing utility supports a single RSA identity. Only the original signing identity can update an existing installation. For the distributed APK, compare it with the prior signer using `python sign.py verify Onefolio-1.4.4-release.apk Onefolio-1.4.3-release.apk`.
+Use your own RSA identity for an independent build. Updating a previous installation requires the original signing identity. Compare the published APK to the base with `python sign.py verify Onefolio-1.4.5-release.apk Onefolio-1.4.4-release.apk`. The release checksum is in [SHA256SUMS](SHA256SUMS).
 
 ## Verification
 
-The test fixtures use simulated balances, trades and Android bridge responses. They require no brokerage credentials. The mobile tests use Playwright with Chromium. Set `CHROMIUM_PATH` if needed. Run from the extracted patch folder.
+Use Playwright with Chromium for the browser tests. Set CHROMIUM_PATH to the browser executable if needed. All packaged tests use fixtures and require no broker access. Run from the extracted patch directory.
 
 ```sh
 set -e
-unzip -oq Onefolio-1.4.4-release.apk -d checked
+unzip -oq Onefolio-1.4.5-release.apk -d checked
 www=checked/assets/www
 for file in *test*.mjs; do node "$file" "$www/app.js" "$www/app.css"; done
 for file in *.cjs; do node "$file" "$www"; done
+python - <<'PY'
+import json, subprocess
+with open("sources145.json") as f:
+    urls = list(json.load(f).values())
+subprocess.run(["python", "native145-tests.py", "Onefolio-1.4.4-release.apk", "apktool.jar", *urls, "--built", "Onefolio-1.4.5-release.apk"], check=True)
+PY
 ```
 
-For a before and after comparison, extract the base into a separate folder and run `node cash144-tests.mjs base/assets/www/app.js --legacy`. The same test without the flag checks the corrected release. Device installation and a live broker session are outside this test suite.
+The test suite covers calendar and RSS parsing, mobile layouts, keyword persistence, transport restrictions, failure states and existing brokerage behavior with mock responses. Live-device installation and real orders are outside this verification.
