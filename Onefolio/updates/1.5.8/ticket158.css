@@ -1,0 +1,30 @@
+/* The second toolbar row keeps the timestamp beside the range buttons. */
+.chart-toolbar.tools158{display:grid;grid-template-columns:minmax(0,1fr) 34px;align-items:center;gap:6px}
+.chart-toolbar.tools158>.periods141{display:contents}
+.chart-toolbar.tools158 .periods141>.segmented.compact:first-child{grid-area:1/1/2/2}
+.chart-toolbar.tools158>.icon-button{grid-area:1/2/2/3;justify-self:end}
+.chart-toolbar.tools158 .span141{grid-area:2/1/3/3;justify-self:start}
+.chart-toolbar.tools158 .quoteStamp158{grid-area:2/1/3/3;justify-self:end;align-self:center;
+ color:var(--muted,#a8b0c3);font-size:clamp(11px,3.1vw,12px);font-variant-numeric:tabular-nums;
+ white-space:nowrap;line-height:1.6;pointer-events:none}
+.chart-toolbar.tools158 .chart-key{display:none}
+.readout158{border-top:1px solid var(--line,#242936);font-variant-numeric:tabular-nums}
+.readout158 .selection158{display:flex;align-items:center;justify-content:space-between;gap:6px;
+ padding:5px 14px 0;font-size:11px;color:var(--muted,#adb5c7)}
+.readout158 .selection158 button{font:inherit;color:var(--text,#d5dbee);background:var(--panel2,#232633);
+ border:1px solid var(--line,#373e50);border-radius:7px;padding:5px 11px;min-height:29px}
+.trading-main .readout158 .quote-stats{border:0;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.35fr);padding:12px}
+.trading-main .readout158 .quote-stats>div{padding:0 3px;display:flex;align-items:flex-start;flex-direction:column;min-width:0}
+.trading-main .readout158 .quote-stats span{font-size:11px}
+.trading-main .readout158 .quote-stats b{max-width:100%;font-size:12px;line-height:1.4;overflow-wrap:anywhere;letter-spacing:-.15px}
+@media(max-width:420px){
+ .trading-main .readout158 .quote-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+ .trading-main .readout158 .quote-stats>div{flex-direction:row;align-items:baseline;padding-right:9px}
+ .trading-main .readout158 .quote-stats>div:nth-child(even){border:0;padding-right:1px}
+ .trading-main .readout158 .quote-stats span{flex:none}
+ .trading-main .readout158 .quote-stats b{text-align:right}
+}
+@media(max-width:314px){
+ .chart-toolbar.tools158 .quoteStamp158{grid-area:3/1/4/3}
+ .trading-main .readout158 .quote-stats>div{flex-direction:column}
+}

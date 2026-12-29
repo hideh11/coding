@@ -1,8 +1,14 @@
-# Onefolio 1.5.7
+# Onefolio 1.5.8
 
-[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.7-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.7-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.7-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.7)
+[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.8-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.8-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.8-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.8)
 
-Android version code 48. The release uses the same signer as 1.5.6.
+Android version code 49. The release uses the same signer as 1.5.7.
+
+## What changed in 1.5.8
+
+- **Stock prices.** With no candle selected, the four fields below the chart show the trading day's open, high, low and volume. The app fills gaps in snapshot prices from candles. It prefers the current daily record for regular hours and uses the current trading day's minute data in the US overnight and premarket sessions. Intraday US volume can cover fewer exchanges than daily volume. Select a candle for that interval's figures. Tap **현재로** to clear it. Unavailable volume is shown as a dash and a reported zero as zero.
+- **Stock orders.** Switching the destination keeps the quote feed, order book, selected candle, chart interval, quantity and limit intact. Each account retains its own buying power for this stock and price. Switching rows does not trigger a new inquiry. The foreground ticket still refreshes buying power every 30 seconds, after an order response, when the price changes and on manual refresh. Account-specific checks run before order confirmation.
+- **Portfolio.** The overview keeps the allocation legend, amount and weight modes, period selector and history deletion. It omits the duplicate cash panel, status text, duplicate timestamp and CSV button. Background recording and the handling of missing data are unchanged.
 
 ## ES and NQ front-month estimates
 
@@ -14,7 +20,7 @@ A call can retain time value. The displayed series is a reconstruction with a mo
 
 ## Stock charts
 
-The app now checks Toss Securities first for every chart interval on Korean and US stocks and ETFs when a real Toss connection is configured. The order book, buying power, order checks and destination still follow the selected account. A failed or empty first request can fall back to a compatible KIS account and public data. The chart shows the active feed. Chart refresh and interval changes preserve an edited limit and quantity.
+The app now checks Toss Securities first for every chart interval on Korean and US stocks and ETFs when a real Toss connection is configured. The book continues to use the existing market connection when you select another order account. A failed or empty first request can fall back to a compatible KIS account and public data. The chart shows the active feed. Chart refresh and interval changes preserve an edited limit and quantity.
 
 The chart uses adjusted 1m and 1d candles. It requests up to 200 per page and follows the returned cursor with the original time offset. Overlapping rows are de-duplicated. The app uses at most eight intraday pages for US stocks and four for Korean stocks. It reloads the current page every minute while visible and retains recent history in memory. The chart refresh button requests fresh history.
 
@@ -22,7 +28,7 @@ US minutes are labeled at the start of the interval. The trading day begins at 2
 
 ## Stock order screen
 
-Select the order account by tapping the account name or the buying power in its row. A check mark and a colored border indicate the selection. Identical account names use matching numbers on the ticket and confirmation screen. Switching accounts refreshes the quote and limits, while tapping the selected row preserves the entry. Account changes are locked during confirmation. The stock ticket uses the native panel colors, with red for positive and blue for negative returns. Options and order history retain their own account selectors.
+Select the order account by tapping the account name or the buying power in its row. A check mark and a colored border indicate the selection. Identical account names use matching numbers on the ticket and confirmation screen. The selected row identifies the account used for order preview and submission. Account changes are locked during confirmation. The stock ticket uses the native panel colors, with red for positive and blue for negative returns. Options and order history retain their own account selectors.
 
 ## Options
 
@@ -32,16 +38,16 @@ Select the order account by tapping the account name or the buying power in its 
 
 ## Equities
 
-- Connected Toss Securities accounts are queried first for stock prices. A failed quote can fall back to KIS or public data. The selected order account remains unchanged. Account-specific limits, book requests on the order screen and pre-order checks stay tied to that broker.
+- Connected Toss Securities accounts are queried first for stock prices. A failed quote can fall back to KIS or public data. The selected order account remains unchanged. The broker checks for an order use the account highlighted in the stock panel.
 - The portfolio cash component for KIS equity accounts uses reported no-margin KRW and available USD buying power. Reference inquiries follow the KIS example inputs for Samsung Electronics and QQQ. Currency conversion is applied once. A missing amount stays unknown and a reported zero remains zero. The broker total and derivative cash keep their prior meaning.
 - The order screen lists the selected stock's aggregate shares, unrealized profit and return, and each account's own buying power for the chosen security. Live and simulated positions are separate. Unsupported, incomplete and stale balances cannot silently become complete totals.
 
 ## Rebuild and verify
 
-Extract the ZIP and supply the [signed 1.5.6 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.6-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
+Extract the ZIP and supply the [signed 1.5.7 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.7-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
 
 ```sh
-python build.py Onefolio-1.5.6-release.apk
+python build.py Onefolio-1.5.7-release.apk
 python sign.py sign unsigned.apk local.apk /path/to/your-signing.p12
 python sign.py verify local.apk
 ```
@@ -50,12 +56,12 @@ For the published release put both official APKs in the extracted directory. The
 
 ```sh
 set -e
-python sign.py verify Onefolio-1.5.7-release.apk Onefolio-1.5.6-release.apk
-grep -E 'Onefolio-1\.5\.[67]-release\.apk$' SHA256SUMS | sha256sum -c -
-unzip -oq Onefolio-1.5.7-release.apk -d checked
+python sign.py verify Onefolio-1.5.8-release.apk Onefolio-1.5.7-release.apk
+grep -E 'Onefolio-1\.5\.[78]-release\.apk$' SHA256SUMS | sha256sum -c -
+unzip -oq Onefolio-1.5.8-release.apk -d checked
 www=checked/assets/www
-for file in *157-tests.mjs; do node "$file" "$www/app.js"; done
-for file in *157-play.cjs; do node "$file" "$www"; done
+for file in *158-tests.mjs; do node "$file" "$www/app.js"; done
+for file in *158-play.cjs; do node "$file" "$www"; done
 ```
 
-The ZIP contains the 1.5.6 to 1.5.7 source changes, the builder, offline contract, input and reconstruction tests, and a mobile UI test. It uses simulated data. Live broker responses, order transmission and physical device installation were outside the verification run.
+The ZIP contains the 1.5.7 to 1.5.8 source changes, the builder, offline trading session tests and mobile UI checks covering quotes, account selection and asset views. It uses simulated data. Live broker responses, order transmission and physical device installation were outside the verification run.
