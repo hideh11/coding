@@ -209,6 +209,24 @@ function team() {
 function mine() {
   return S.team[S.active];
 }
+// A photo contains the full roster, not the three chosen for this battle.
+// While the lineup is incomplete, identify only the visible participants.
+function photoPending() {
+  return S.spSlot === 'photos' && S.team.length >= 3 && team().length < 3;
+}
+function scanRoster() {
+  return photoPending() ? S.team : team();
+}
+function canJoin(p) {
+  return p && !BattleState.dead(p) && (p.selected ||
+    (photoPending() && (!sp(p.species)?.mega || !team().some((x) => sp(x.species)?.mega))));
+}
+function joinBattle(i, via) {
+  const p = S.team[i];
+  if (!canJoin(p)) return false;
+  p.selected = true;
+  return activate(i, via);
+}
 function forgetFrame() {
   if (S.foe.species && S.source !== '예시') previousFoe = BattleState.info(S).lastFoe = copy(S.foe);
   S.foe = blank();
@@ -356,6 +374,15 @@ function limitBanner() {
     ? '<div class="rp-rules">' + rows.map((v) => '<div>' + h(v) + '</div>').join('') + '</div>'
     : '';
 }
+function photoActions() {
+  if (!photoPending() || ReplayPanel.phase()) return '';
+  const count = team().length;
+  return `<section class="card photo-setup"><div class="row"><b>사진 파티 · ${S.team.length}마리</b>${badge('선출 ' + count + '/3', 'violet')}</div>
+    <p>${count ? '출전이 확인된 포켓몬만 분석합니다. 후속을 지정하면 교체도 비교합니다.' :
+      '대전 화면에서 출전한 포켓몬을 자동으로 찾습니다. 선봉과 후속을 직접 골라도 됩니다.'}</p>
+    <div class="pair">${btn('lineup', count ? '내 선출 완성' : '내 선출 지정', 'primary')}
+    ${S.preview.length === 6 ? btn('savedTrio', '선출 추천 보기', 'sub') : btn('photoOpponent', '상대 6마리 입력', 'sub')}</div></section>`;
+}
 function analysis() {
   const r = rank(),
     a = r.actions[0];
@@ -372,6 +399,8 @@ function analysis() {
   const problem = live && waiting && !held && !r.forcedReplacement;
   const hero = ReplayPanel.phase()
     ? `<div class="card empty"><b>종료된 대전입니다.</b>${btn('bookCurrent', '대전 복기', 'primary wide')}</div>`
+    : photoPending() && !mine()?.selected
+      ? ''
     : problem || !a
       ? `<div class="card empty"><b>${h(problem ? notice : r.threat)}</b><p>${r.forcedReplacement ? '후속의 HP와 상대 출전 기록을 확인하세요.' : '출전 중인 내 포켓몬과 상대의 이름·HP를 확인하세요.'}</p>${manualRow()}</div>`
       : suggestion(a, 0);
@@ -389,11 +418,11 @@ function analysis() {
  }`
       : '';
   return `${control}${live ? IconPanel.launch('선출 인식 · 선봉과 후속 추천') : ''}${head}${ReplayPanel.status()}${live ? `<p class="tip">${h(held ? '직접 입력 상태 · 재개하면 화면을 다시 읽습니다.' : notice)}</p>` : ''}
- <div class="cols fc-layout"><div><div><section class="card versus"><div class="duo">${vs(mine(), 'own')}${vs(S.foe, 'foe')}</div>${bar}${TrackPanel.card()}${ReplayPanel.buttons()}</section>
+ <div class="cols fc-layout"><div>${photoActions()}<div><section class="card versus"><div class="duo">${vs(mine(), 'own')}${vs(S.foe, 'foe')}</div>${bar}${TrackPanel.card()}${ReplayPanel.buttons()}</section>
  ${!live ? `<div class="pair startbar">${btn('start', icon('scan', 18) + ' 플로팅 시작', 'primary')}${btn('photo', icon('photo', 18) + ' 캡처 불러오기', 'outline')}</div>` : manualRow()}
  ${!live ? IconPanel.launch('선출 화면 불러오기 · 상대 6마리 인식') : ''}
  ${S.example && !live ? `<div class="example">${btn('party', '예시 파티 사용 중 · 내 파티 등록하기 ' + icon('arrow', 15), 'plain')}</div>` : ''}
- ${live ? btn('scan', '인식 결과 · 이름 학습', 'wide soft') + btn('lineup', '선출 변경', 'wide soft') : ''}
+ ${live ? btn('scan', '인식 결과 · 이름 학습', 'wide soft') + (photoPending() ? '' : btn('lineup', '선출 변경', 'wide soft')) : ''}
  </div>${ForecastPanel.summary(problem ? null : r.forecast)}</div>
  <div>${limitBanner()}${hero}<div class="fc-follow">${recent()}${more}</div></div></div>`;
 }
@@ -408,12 +437,14 @@ function compactReason(a) {
 function compact() {
   if (ReplayPanel.phase())
     return `<div class="compact"><div class="row"><b>대전 종료</b>${badge(MatchBook.labels[S.tracker.book.result], 'violet')}</div>${btn('bookCurrent', '복기 보기', 'primary wide')}<div class="pair">${btn('reset', '새 대전', 'soft')}${btn('iconScan', '선출 인식', 'sub')}</div></div>`;
-  if (!mine()?.selected || team().length !== 3) {
+  if (!mine()?.selected || (team().length !== 3 && !photoPending())) {
     return `<div class="compact pv-standby">
     <div class="row"><b>내 파티 · ${S.team.length}마리</b>${badge('선출 전', 'violet')}</div>
     <button class="recommend" data-a="iconScan">${icon('scan', 24)}<span><b>선출 인식</b><small>상대 6마리로 선봉과 후속 추천</small></span></button>
-    <div class="pair">${btn('fcOpen', '상대 직접 입력', 'sub')}${btn('unfold', '상세 · 수정', 'soft')}</div>
-    <div class="foot">상대 여섯 마리가 보일 때 눌러 주세요.</div>
+    ${photoPending() ? `<div class="triple">${btn('lineup', '내 선출', 'sub')}${S.preview.length === 6 ? btn('savedTrio', '추천', 'sub') : btn('fcOpen', '상대 입력', 'soft')}${btn('unfold', '상세 · 수정', 'soft')}</div>
+    <div class="foot">대전 중에는 출전 포켓몬을 자동으로 찾습니다.</div>` :
+    `<div class="pair">${btn('fcOpen', '상대 직접 입력', 'sub')}${btn('unfold', '상세 · 수정', 'soft')}</div>
+    <div class="foot">상대 여섯 마리가 보일 때 눌러 주세요.</div>`}
     </div>`;
   }
   const a = rank().actions[0],
@@ -423,7 +454,7 @@ function compact() {
   return `<div class="compact"><div class="row smallNames">${btn('state', h(pn(mine()?.species).replace(/^메가/, 'M')) + ' ' + TrackPanel.health(mine()), 'plain', 'own')}${TrackPanel.mini()}${btn('state', problem ? (reading?.foe?.formAmbiguous ? '폼 선택' : '상대 확인') : h(shortName(S.foe.species).replace(/^메가/, 'M') || '상대') + (S.foe.formGuess ? '? ' : ' ') + TrackPanel.health(S.foe), 'plain', 'foe')}</div>
  <button data-a="unfold" class="recommend"><b>${inLog ? '대전 기록' : problem ? '화면 확인 중' : h(a?.title || (result.forcedReplacement ? '출전 후보 없음' : '대전 정보 확인'))}</b><small>${h(inLog ? notice.slice('대전 기록 · '.length) : problem ? notice : compactReason(a))}</small></button>
  <div class="triple">${btn('hold', held ? '인식 재개' : '일시 정지', 'soft')}${btn('iconScan', '선출 인식', 'sub pv-trigger')}${held ? btn('finish', '대전 종료', 'soft tc-finish') : btn('unfold', '상세 · 수정', 'sub')}</div>
- <div class="foot">${!problem && a ? btn('log', '기록', 'plain pv-log', 0) : ''}${ribbon || `${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : inLog ? '기록을 닫으면 대전 화면을 다시 읽습니다' : notice)}`}</div></div>`;
+ <div class="foot">${!problem && a ? btn('log', '기록', 'plain pv-log', 0) : ''}${photoPending() ? btn('lineup', '선출 ' + team().length + '/3', 'plain pv-log') : ''}${ribbon || `${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : inLog ? '기록을 닫으면 대전 화면을 다시 읽습니다' : notice)}`}</div></div>`;
 }
 function party() {
   const n = team().length;
@@ -431,7 +462,8 @@ function party() {
  <p class="lead">${S.example ? '예시 파티입니다. 아래 세트를 수정하거나 새로 등록하세요.' : '플로팅에서 선출 인식을 누르거나 직접 세 마리를 골라 선봉을 지정하세요.'}</p>
  ${SquadPanel.banner()}
  ${btn('sheetOpen', icon('photo', 18) + ' 사진 두 장으로 파티 등록', 'primary wide si-open')}
- ${btn('fcOpen', icon('party', 18) + ' 상대 6마리 입력 · 선출 추천 ' + icon('arrow', 14), 'trio-start wide')}
+ ${photoActions()}
+ ${photoPending() && S.preview.length !== 6 ? '' : btn('fcOpen', icon('party', 18) + ' 상대 6마리 입력 · 선출 추천 ' + icon('arrow', 14), 'trio-start wide')}
  <div class="squad">${S.team
    .map(
      (p, i) => `<article class="card member"><div class="row">
@@ -467,7 +499,7 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.14.4 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 추정은 11월 M-C 폼별 표본에 12월 27일 싱글 도구 통계 일부와 보만다의 기술 순위를 반영합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.14.5 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 추정은 11월 M-C 폼별 표본에 12월 27일 싱글 도구 통계 일부와 보만다의 기술 순위를 반영합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
  <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 파티와 대전 기록은 기기에 저장됩니다. 모델·평가 데이터와 복기 파일은 직접 내보낼 수 있습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
@@ -478,7 +510,7 @@ const regionNames = {
   ownName: '내 이름',
   ownBar: '내 HP 바',
 };
-const options = () => ({ ...S.regions, preview: S.preview, team: team().map((p) => p.species) });
+const options = () => ({ ...S.regions, preview: S.preview, team: scanRoster().map((p) => p.species) });
 function okName(p) {
   return p?.name && p.confidence >= 0.72;
 }
@@ -493,7 +525,7 @@ function sameSlot(a, b) {
   return !!a && !!b && (slotId(a) === slotId(b) || linked(a, b) || linked(b, a));
 }
 function teamIndex(name) {
-  return S.team.findIndex((p) => p.selected && sameSlot(p.species, name));
+  return S.team.findIndex((p) => (p.selected || photoPending()) && sameSlot(p.species, name));
 }
 function applyForm(p, name, own) {
   const from = sp(p?.species), to = sp(name);
@@ -518,7 +550,7 @@ function resolvePlate(r, own) {
   const first = sp(group[0]);
   if (!first || !group.every((n) => sp(n)?.num === first.num)) return;
   const num = first.num;
-  const prior = own ? S.team.find((p) => p.selected && sp(p.species)?.num === num) :
+  const prior = own ? scanRoster().find((p) => sp(p.species)?.num === num) :
     [TrackPanel.activeFoe(), ...Object.values(S.seen)].find((p) => sp(p?.species)?.num === num);
   const put = (name, source) => {
     if (!name || !sp(name)) return;
@@ -588,9 +620,11 @@ function analyze() {
   let ownChanged = false;
   if (stableOwn) {
     const p = S.team[ownIndex];
-    if (!BattleState.dead(p)) {
+    // Do not commit a reserve on a transient name, a zero-HP plate, or
+    // an unrelated menu. Live discovery needs two agreeing battle frames.
+    if (p.selected || (okHp(o) && o.hp > 0 && (!live || (key && key === lastObserved)))) {
       ownChanged = ownIndex !== S.active || (okHp(o) && p.hpPercent !== o.hp);
-      if (activate(ownIndex, '화면')) {
+      if (joinBattle(ownIndex, '화면')) {
         if (o.formSource === 'icon' && applyForm(p, o.name, true)) {
           ownChanged = true;
           BattleState.note(S, '내 ' + pn(o.name) + ' 폼 변화', '아이콘');
@@ -630,6 +664,11 @@ function analyze() {
     else if (f.formSource) delete S.foe.formGuess;
     S.source = '화면 인식';
     waiting = false;
+  }
+  if (live && photoPending() && (!mine()?.selected || (ownIndex >= 0 && ownIndex !== S.active))) {
+    waiting = true;
+    notice = '내 출전 포켓몬 확인 중';
+    return;
   }
   if (live && ownIndex !== -1 && ownIndex !== S.active && !stableOwn) {
     waiting = true;
@@ -677,7 +716,8 @@ async function readTerrain(c, auto) {
 async function loadFrame(url, auto) {
   if (
     auto &&
-    (ReplayPanel.phase() || busy || held || modal || page !== 0 || !mine()?.selected || team().length !== 3)
+    (ReplayPanel.phase() || busy || held || modal || page !== 0 ||
+     (!photoPending() && (!mine()?.selected || team().length !== 3)))
   )
     return;
   busy = true;
@@ -698,6 +738,7 @@ async function loadFrame(url, auto) {
     if (auto) {
       const history = HistoryVision.scan(lastFrame);
       if (history) {
+        if (photoPending() && !mine()?.selected) return;
         // The log hides both HP bars. Do not clear the previous combatants
         // or feed old messages into the ordinary battle/turn detector.
         waiting = true;
@@ -713,6 +754,7 @@ async function loadFrame(url, auto) {
     }
     analyze();
     if (auto) {
+      if (photoPending() && !mine()?.selected) return;
       TrackPanel.watchFrame(lastFrame, reading);
       // Check the small counter first on a stable menu. A busy worker
       // retains only the latest distinct dialogue strip in memory.
@@ -782,7 +824,7 @@ function scanPage() {
     const x = reading[side],
       own = side === 'own',
       n = own ? mine()?.species : S.foe.species;
-    const picks = own ? team().map((x) => x.species) : x.candidates || [];
+    const picks = own ? scanRoster().map((x) => x.species) : x.candidates || [];
     return `<article class="card detection"><div class="row"><h2>${title}</h2>${badge(okName(x) && okHp(x) ? '인식됨' : '확인 필요', okName(x) && okHp(x) ? 'green' : '')}</div>
   <div class="row"><strong>${h(pn(x.name) || '이름 미확인')} · ${pct(x.hp)}</strong>${btn('state', '수정', 'sub', side)}</div>
   ${x.formAmbiguous ? '<small>이름이 같은 폼 중 아래에서 선택하세요.</small>' : x.formSource ? `<small>판별 근거 · ${{ estimate: '폼 추정 · 아이콘 확인 대기', retained: '이번 대전에서 확인한 폼', icon: '이름 옆 아이콘', preview: '상대 선출 명단', team: '내 선출 명단', confirmed: '이번 대전 직접 선택' }[x.formSource]}</small>` : ''}
@@ -1179,6 +1221,7 @@ function pickMove(i) {
 function openState(side) {
   const foe = side === 'foe',
     i = side.startsWith('t') ? Number(side.slice(1)) : S.active;
+  if (side === 'own' && !mine()?.selected && S.team.length >= 3) return actions.lineup();
   if (!foe && !S.team[i]) {
     tip('내 파티를 먼저 등록하세요.');
     return;
@@ -1477,10 +1520,10 @@ function applyTraining() {
 function candidate(id) {
   const [side, j] = id.split(':');
   if (side === 'own') {
-    const p = team()[j];
+    const p = scanRoster()[j];
     if (!p) return;
-    if (BattleState.dead(p) || !activate(S.team.indexOf(p)))
-      return tip('기절 기록이 있습니다. 먼저 HP를 직접 수정하세요.');
+    if (BattleState.dead(p)) return tip('기절 기록이 있습니다. 먼저 HP를 직접 수정하세요.');
+    if (!joinBattle(S.team.indexOf(p), '직접 선택')) return tip('선출과 메가진화 폼을 확인하세요.');
     if (okHp(reading.own)) observeHP(p, reading.own.hp, '내');
   } else {
     const n = reading.foe.candidates[j];
@@ -1593,11 +1636,18 @@ function applyRegions() {
 }
 let line = [];
 function lineup() {
+  const fill = photoPending() && !ReplayPanel.phase();
   sheet(
     'lineup',
-    '선출 변경 · ' + line.length + ' / 3',
-    `<div class="quick">${S.team.map((t, i) => btn('slot', (line.includes(i) ? '✓ ' : '') + h(pn(t.species)), line.includes(i) ? 'sub' : 'soft', i)).join('')}</div>
- <p class="tip">저장하면 HP와 상태가 새 대전 기준으로 초기화됩니다.</p>${btn('lineupSave', '새 대전 시작', 'primary wide')}`,
+    (fill ? '내 선출 지정' : '선출 변경') + ' · ' + line.length + ' / 3',
+    `<p class="tip">${fill ? '첫 번째는 현재 출전, 나머지 둘은 후속입니다. 상대 정보와 HP는 유지됩니다.' :
+      '첫 번째가 선봉입니다. 저장하면 새 대전으로 시작합니다.'}</p>
+    <div class="quick photo-line">${S.team.map((t, i) => {
+      const j = line.indexOf(i);
+      return btn('slot', (j < 0 ? '' : j ? '후속 ' + j + ' · ' : fill ? '출전 · ' : '선봉 · ') +
+        h(shortName(t.species)), j < 0 ? 'soft' : 'sub', i);
+    }).join('')}</div>
+    ${btn('lineupSave', fill ? '선출 적용 · 분석하기' : '새 대전 시작', 'primary wide')}`,
   );
 }
 const actions = {
@@ -1610,8 +1660,11 @@ const actions = {
   ...PolicyPanel.commands,
   ...DevicePanel.commands,
   ...SquadPanel.commands,
+  photoOpponent: () => ForecastPanel.commands.fcOpen(),
+  savedTrio: () => TrioPanel.open(S.preview, S.forecastOn, ForecastPanel.commands.fcOpen),
   lineup: () => {
     line = S.team.map((x, i) => (x.selected ? i : -1)).filter((i) => i >= 0);
+    if (line.includes(S.active)) line = [S.active, ...line.filter((i) => i !== S.active)];
     lineup();
   },
   slot: (i) => {
@@ -1624,8 +1677,16 @@ const actions = {
   lineupSave: () => {
     if (line.length !== 3 || line.filter((i) => sp(S.team[i].species).mega).length > 1)
       return tip('메가진화 폼 최대 한 마리, 총 세 마리를 선택하세요.');
+    const fill = photoPending() && !ReplayPanel.phase();
+    if (fill && BattleState.dead(S.team[line[0]])) return tip('출전할 수 있는 포켓몬을 먼저 선택하세요.');
     S.team.forEach((p, i) => (p.selected = line.includes(i)));
-    if (!line.includes(S.active)) S.active = line[0];
+    if (fill) {
+      activate(line[0], '내 선출 지정');
+      save();
+      go(0);
+      return;
+    }
+    S.active = line[0];
     actions.resetYes();
   },
   nav: (i) => go(+i),
@@ -1808,6 +1869,7 @@ document.addEventListener('click', (e) => {
       'fcSave',
       'saveEdit',
       'trioConfirm',
+      'lineupSave',
     ].includes(b.dataset.a)
   ) {
     closeSheet();
