@@ -1,10 +1,16 @@
-# Onefolio 1.5.12
+# Onefolio 1.5.13
 
-[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.12-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.12-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.12-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.12)
+[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.13-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.13-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.13-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.13)
 
-Android version code 53. The release uses the same signer as 1.5.11.
+Android version code 54. The release uses the same signer as 1.5.12.
 
-## What changed in 1.5.12
+## What changed in 1.5.13
+
+Open **내 자산 → 보유 종목 → 주식**. The list uses tickers and counts each combined holding once. Stocks held across accounts show one row with a share-weighted average cost, summed valuation and profit, return on combined cost and the number of accounts. Stale balances are marked. The displayed quote prefers a fresh snapshot. Separate broker valuations can reflect different quote times.
+
+Domestic and US equities, currencies, long and short positions, and live and simulated accounts stay separate. Derivatives retain their original rows. Tapping a stock opens a single account's order ticket, preferring the selected account when it holds the stock. Combined quantities are for display only. Account balances, total assets and execution are unchanged.
+
+## US calendars
 
 Open **시장 소식 → 발표 일정**. The calendar now checks BLS and BEA calendar subscriptions, Federal Reserve meetings and EIA holiday schedules. Tap the status summary for per-source timestamps and errors. A failed refresh can use a dated local copy. Manual refresh requests new data, subject to the weekly forecast feed's five-minute cache. Only public HTTPS GETs with no account headers or body are permitted for these feeds.
 
@@ -72,10 +78,10 @@ Select the order account by tapping the account name or the buying power in its 
 
 ## Rebuild and verify
 
-Extract the ZIP and supply the [signed 1.5.11 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.11-release.apk). Use Python 3.12 with cryptography, Node.js 24, Java and [Apktool 2.11.1](https://github.com/iBotPeaches/Apktool/releases/tag/v2.11.1). The expected JAR SHA-256 is 56d59c524fc764263ba8d345754d8daf55b1887818b15cd3b594f555d249e2db. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
+Extract the ZIP and supply the [signed 1.5.12 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.12-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
 
 ```sh
-python build.py Onefolio-1.5.11-release.apk apktool.jar
+python build.py Onefolio-1.5.12-release.apk
 python sign.py sign unsigned.apk local.apk /path/to/your-signing.p12
 python sign.py verify local.apk
 ```
@@ -84,13 +90,12 @@ For the published release put both official APKs in the extracted directory. The
 
 ```sh
 set -e
-python sign.py verify Onefolio-1.5.12-release.apk Onefolio-1.5.11-release.apk
-grep -E 'Onefolio-1\.5\.(11|12)-release\.apk$' SHA256SUMS | sha256sum -c -
-python native1512-tests.py Onefolio-1.5.11-release.apk Onefolio-1.5.12-release.apk apktool.jar
-unzip -oq Onefolio-1.5.12-release.apk -d checked
+python sign.py verify Onefolio-1.5.13-release.apk Onefolio-1.5.12-release.apk
+grep -E 'Onefolio-1\.5\.(12|13)-release\.apk$' SHA256SUMS | sha256sum -c -
+unzip -oq Onefolio-1.5.13-release.apk -d checked
 www=checked/assets/www
-for file in *1512-tests.mjs; do node "$file" "$www/app.js"; done
-for file in *1512-play.cjs; do node "$file" "$www"; done
+for file in *1513-tests.mjs; do node "$file" "$www/app.js"; done
+for file in *1513-play.cjs; do node "$file" "$www"; done
 ```
 
-The ZIP contains changes from 1.5.11 to 1.5.12 and offline tests with synthetic inputs. Checks cover calendar parsing, refresh and fallback, EPS, date selection, units, time zones, the Android URL policy and the mobile layout. No credentials, live response documents or signing keys are included. The released APK was checked via its signature and extracted code. No order transmission or physical phone installation was tested.
+The patch includes the changes since 1.5.12 and two offline tests. Synthetic inputs cover account grouping, missing values, currency switching, ordering context and mobile displays. Verification used the signed APK's extracted WebView in Chromium and a signature comparison with the previous version. No physical device or live account was used.
