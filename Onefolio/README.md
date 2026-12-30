@@ -1,10 +1,18 @@
-# Onefolio 1.5.11
+# Onefolio 1.5.12
 
-[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.11-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.11-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.11-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.11)
+[Android APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.12-release.apk) · [한국어 업데이트와 사용 방법](https://github.com/hideh11/coding/blob/main/Onefolio/Onefolio-1.5.12-KO.md) · [Patch ZIP](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.12-patch.zip) · [Source changes and tests](https://github.com/hideh11/coding/tree/main/Onefolio/updates/1.5.12)
 
-Android version code 52. The release uses the same signer as 1.5.10.
+Android version code 53. The release uses the same signer as 1.5.11.
 
-## What changed in 1.5.11
+## What changed in 1.5.12
+
+Open **시장 소식 → 발표 일정**. The calendar now checks BLS and BEA calendar subscriptions, Federal Reserve meetings and EIA holiday schedules. Tap the status summary for per-source timestamps and errors. A failed refresh can use a dated local copy. Manual refresh requests new data, subject to the weekly forecast feed's five-minute cache. Only public HTTPS GETs with no account headers or body are permitted for these feeds.
+
+[Marketlight](https://marketlight.ai/economic-calendar) provides selected US releases and previous values near the current date. Source: Marketlight, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app translates labels and reformats units. [Forex Factory](https://www.forexfactory.com/calendar) supplies forecasts for selected US events in its weekly export. An empty field remains unknown. The official date takes precedence and the app matches numbers by US release date and series, including year-over-year versus monthly changes.
+
+[OhEarningsCal](https://earnings.beavern.com/) supplies an earnings calendar and available EPS estimates. The earnings tab can also request Nasdaq data for a specific US date. Missing times retain the US calendar date. Known release times are converted to Seoul time. The Nasdaq daily endpoint returned HTTP 503 during verification. The EPS results path was tested with synthetic data.
+
+## OCC open interest
 
 The options information tab now allows 50 seconds per OCC series request in the WebView, with a single retry for network failures, timeouts and selected temporary server errors. The native connection and read limits still apply. A 403 or 429 ends the attempt and is displayed with the status code. The app does not send credentials to OCC. The endpoint and allowlist are unchanged.
 
@@ -64,10 +72,10 @@ Select the order account by tapping the account name or the buying power in its 
 
 ## Rebuild and verify
 
-Extract the ZIP and supply the [signed 1.5.10 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.10-release.apk). Use Python 3.12 with cryptography and Node.js 24. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
+Extract the ZIP and supply the [signed 1.5.11 APK](https://raw.githubusercontent.com/hideh11/coding/main/Onefolio/Onefolio-1.5.11-release.apk). Use Python 3.12 with cryptography, Node.js 24, Java and [Apktool 2.11.1](https://github.com/iBotPeaches/Apktool/releases/tag/v2.11.1). The expected JAR SHA-256 is 56d59c524fc764263ba8d345754d8daf55b1887818b15cd3b594f555d249e2db. The builder verifies the input checksum. Keep any local signing identity private. Only the original signer can update an official installation.
 
 ```sh
-python build.py Onefolio-1.5.10-release.apk
+python build.py Onefolio-1.5.11-release.apk apktool.jar
 python sign.py sign unsigned.apk local.apk /path/to/your-signing.p12
 python sign.py verify local.apk
 ```
@@ -76,12 +84,13 @@ For the published release put both official APKs in the extracted directory. The
 
 ```sh
 set -e
-python sign.py verify Onefolio-1.5.11-release.apk Onefolio-1.5.10-release.apk
-grep -E 'Onefolio-1\.5\.(10|11)-release\.apk$' SHA256SUMS | sha256sum -c -
-unzip -oq Onefolio-1.5.11-release.apk -d checked
+python sign.py verify Onefolio-1.5.12-release.apk Onefolio-1.5.11-release.apk
+grep -E 'Onefolio-1\.5\.(11|12)-release\.apk$' SHA256SUMS | sha256sum -c -
+python native1512-tests.py Onefolio-1.5.11-release.apk Onefolio-1.5.12-release.apk apktool.jar
+unzip -oq Onefolio-1.5.12-release.apk -d checked
 www=checked/assets/www
-for file in *1511-tests.mjs; do node "$file" "$www/app.js"; done
-for file in *1511-play.cjs; do node "$file" "$www"; done
+for file in *1512-tests.mjs; do node "$file" "$www/app.js"; done
+for file in *1512-play.cjs; do node "$file" "$www"; done
 ```
 
-The patch contains the changes from 1.5.10 to 1.5.11 and two offline tests. Synthetic data exercises transport, parsing, the seven-day cache boundary, ticker isolation, stale observations and the mobile layout. No live credentials or OCC data files are distributed. The signed APK was tested via its extracted WebView and signature verification. No live account or physical phone was used.
+The ZIP contains changes from 1.5.11 to 1.5.12 and offline tests with synthetic inputs. Checks cover calendar parsing, refresh and fallback, EPS, date selection, units, time zones, the Android URL policy and the mobile layout. No credentials, live response documents or signing keys are included. The released APK was checked via its signature and extracted code. No order transmission or physical phone installation was tested.
