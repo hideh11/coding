@@ -5,7 +5,7 @@ from upgrade_ui import ROOT, URL, session
 
 
 def run(browser):
-    ctx, page, js, click, _, errors = session(browser, os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.6.apk'))
+    ctx, page, js, click, _, errors = session(browser, os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.7.apk'))
     ctx.add_init_script('window.Turn={expand:()=>{},pause:()=>{},ready:()=>{},keyboard:()=>{}}')
     page.goto(URL + '?live')
     page.set_viewport_size({'width': 258, 'height': 187})

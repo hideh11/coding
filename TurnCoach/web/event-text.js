@@ -201,8 +201,11 @@
   ];
   // Only an observed result can change stages. An announced move, ability
   // or item never implies a target, successful action or number of stages.
-  const direction = /^(.*?)([이가])((?:매우)?크게|대폭|[1-6](?:단계|랭크))?(올라갔다|올랐다|상승했다|상승하였다|떨어졌다|내려갔다|하락했다|하락하였다)$/;
+  const direction = /^(.+?)[이가도](?:함께|동시에|각각|모두)?((?:매우)?크게|대폭|[1-6](?:단계|랭크))?(올라갔다|올랐다|상승했다|상승하였다|떨어졌다|내려갔다|하락했다|하락하였다)$/;
   const extreme = /^(.+?)[이가](최고치|최대치|최저치|최소치)까지(올라갔다|떨어졌다|내려갔다)$/;
+  // A named stat that cannot go any higher/lower gives an absolute
+  // observation. A generic failure or an ability blocking a drop does not.
+  const capped = /^(.+?)[이가은는도](?:더(?:는|이상은?)?|이이상은?)(올라가지않는다|오르지않는다|올라갈수없다|오를수없다|떨어지지않는다|내려가지않는다|떨어질수없다|내려갈수없다)$/;
   function statKeys(text) {
     const keys = [];
     for (const part of text.split(/와|과|,|및/)) {
@@ -213,11 +216,16 @@
     return keys;
   }
   function boost(s) {
+    const cap = s.match(capped);
+    if (cap) {
+      const value = /^[오올]/.test(cap[2]) ? 6 : -6;
+      return statKeys(cap[1]).map((key) => ({ kind: 'boost', key, value, absolute: true }));
+    }
     // A combined positive/negative report carries a direction for each
     // clause. Do not infer a second stat from an unstated move effect.
-    const joint = s.match(/^(.+?)(올라가|올랐|떨어지|떨어졌|내려가|내려갔)고,?(.+)$/);
+    const joint = s.match(/^(.+?)(오르|올라가|올랐|상승하|상승했|떨어지|떨어졌|내려가|내려갔|하락하|하락했)고,?(.+)$/);
     if (!joint) return singleBoost(s);
-    const left = singleBoost(joint[1] + (/^올/.test(joint[2]) ? '올라갔다' : '떨어졌다'));
+    const left = singleBoost(joint[1] + (/^(?:오|올|상승)/.test(joint[2]) ? '올라갔다' : '떨어졌다'));
     const right = singleBoost(joint[3]);
     if (!left.length || !right.length || left.some((a) => right.some((b) => b.key === a.key))) return [];
     return [...left, ...right];
@@ -234,8 +242,8 @@
     const fixed = s.replace(/떨어셨다$/, '떨어졌다').replace(/올라갔따$/, '올라갔다');
     const m = fixed.match(direction);
     if (!m) return [];
-    const n = m[3] === '매우크게' ? 3 : /^(크게|대폭)$/.test(m[3]) ? 2 : Number(m[3]?.[0]) || 1;
-    const value = /^(?:올|상승)/.test(m[4]) ? n : -n;
+    const n = m[2] === '매우크게' ? 3 : /^(크게|대폭)$/.test(m[2]) ? 2 : Number(m[2]?.[0]) || 1;
+    const value = /^(?:올|상승)/.test(m[3]) ? n : -n;
     return statKeys(m[1]).map((key) => ({
       kind: 'boost', key, value, ...(fixed !== s ? { review: true } : {}),
     }));
@@ -276,7 +284,7 @@
   function reviewRank(lines, roster) {
     if (lines.length < 2 || lines.length > 3 || lines.some((line) => line.length > 90)) return [];
     const changes = boost(clean(lines[lines.length - 1]));
-    if (!changes.length) return [];
+    if (!changes.length || changes.some((e) => e.absolute)) return [];
     const parts = lines.map(clean);
     // Only tolerate a short band of segmentation noise between actor
     // and outcome. Never swallow a move, another action or a negation.
@@ -391,7 +399,7 @@
     const emit = (kind, value, extra = {}) => result.push({ kind, value, side, species: name, ...extra });
     const possessed = rest.startsWith('의');
     const effect = rest.replace(/^(?:의|[은는이가])/, '');
-    const boosts = /^(?:의|은|는)/.test(rest) ? boost(effect) : [];
+    const boosts = liveActor(who) && /^(?:의|은|는)/.test(rest) ? boost(effect) : [];
     if ((/^(?:쓰러졌다|기절했다)$/.test(effect) && !possessed) || hpLoss.test(rest)) emit('faint', true);
     else if (possessed && announced && selectable(who, moves.get(effect))) emit('move', moves.get(effect));
     else if (effect === '도발에넘어가버렸다') emit('volatile', true, { key: 'taunted' });
@@ -437,7 +445,7 @@
           ];
         return [];
       }
-      if (target && target.rest.startsWith('의') && target.side === side)
+      if (liveActor(target) && target.rest.startsWith('의') && target.side === side)
         return boost(target.rest.slice(1)).map((e) => ({ ...e, side, species: target.species }));
       const stolen = target?.rest.match(/^(?:으)?로부터(.+?)[을를]빼앗았다$/);
       if (stolen && items.has(stolen[1]) && who.side !== target.side) {

@@ -116,6 +116,46 @@ def run(browser):
         workers[1].deliver('상대 팬텀의\\n새도볼!',98);
     }""")
     assert js("current.then(o=>o.conf<85 && EventText.parse(o.text,ctx)[0].value==='Shadow Ball')")
+    # Only identical readings (apart from whitespace) can promote a low
+    # confidence stat limit. Never change the actor, stat or sign silently.
+    for message, value in [
+        ("한카리아스의 특수공격은 더 이상 올라가지 않는다!", 6),
+        ("한카리아스의 특수공격은 더 오를 수 없다!", 6),
+        ("한카리아스의 특수공격이 더 떨어지지 않는다!", -6),
+        ("한카리아스의 특수공격이 올랐다!", 1),
+        ("한카리아스의 특수공격이 내려갔다!", -1),
+    ]:
+        result = js("""async message => {
+            const reading=reader.read(frame,true);
+            workers[1].deliver(message,72);
+            const retry=reader.busy;
+            workers[1].deliver(message.replace('특수공격', '특수 공격'),96);
+            const out=await reading;
+            const [e]=EventText.parse(out.text,ctx);
+            return [retry,out.conf,e.key,e.value,!!e.absolute];
+        }""", message)
+        assert result == [True, 96, 'spa', value, abs(value) == 6], (message, result)
+    assert js("""async () => {
+        const reading=reader.read(frame,true);
+        workers[1].deliver('한카리아스의 특수방어는 더 올라가지 않는다!',81);
+        workers[1].deliver('한카리아스의 특수공격은 더 올라가지 않는다!',99);
+        const out=await reading;
+        return out.conf<80 && EventText.parse(out.text,ctx)[0].key==='spd';
+    }""")
+    assert js("""async () => {
+        const team=[{species:'Floette-Mega',selected:true,moves:['Calm Mind']}];
+        const reading=reader.read(frame,true);
+        workers[1].deliver('플라테의 특수방어가 더 올라가지 않는다!',94);
+        workers[1].deliver('플라엣테의 특수방어가 더 올라가지 않는다!',99);
+        const out=await reading;
+        const [e]=EventText.parse(out.text,{...ctx,team});
+        return out.conf<80 && e.key==='spd' && e.absolute && e.value===6;
+    }""")
+    assert js("""async () => {
+        const reading=reader.read(frame,true);
+        workers[1].deliver('플라테의 명상!',94);
+        return (await reading).text==='플라테의 명상!';
+    }""")
     # A second pass may fix a short name, but must never silently change
     # sides or promote a repaired spelling to automatic confirmation.
     js("""() => {
@@ -200,10 +240,18 @@ def run(browser):
             ("항복으로 대전이 중지되었습니다.", 1200, [["end", "", "unknown"]]),
             ("상대 팬텀의/섀도볼!", 960, [["move", "", "Shadow Ball"]]),
             ("상대 루카리오의/인파이트!", 960, [["move", "", "Close Combat"]]),
+            ("상대 루카리오의/공격은 더 이상 내려가지 않는다!", 1200, [["boost", "atk", -6]]),
+            ("플라엣테의/특수공격과 특수방어가 함께 올라갔다!", 1200,
+             [["boost", "spa", 1], ["boost", "spd", 1]]),
+            ("플라엣테의/특수방어가 더 올라가지 않는다!", 1200, [["boost", "spd", 6]]),
+            ("플라엣테의/특수공격과 특수방어는 더 이상 올라가지 않는다!", 1200,
+             [["boost", "spa", 6], ["boost", "spd", 6]]),
         ]
         for index, (message, width, expected) in enumerate(messages):
             if message.startswith("상대 루카리오"):
                 js("ctx.foe={species:'Lucario'}")
+            if message.startswith("플라엣테"):
+                js("ctx.team=[{species:'Floette-Mega',selected:true,moves:['Calm Mind','Moonblast']}]")
             result = js("""async ([message,width,manual])=>{
               const out=await reader.read(draw(message,width),manual);
               const events=EventText.parse(out?.text,ctx).map(e=>[e.kind,e.key,e.value]);

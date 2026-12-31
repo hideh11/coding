@@ -398,10 +398,13 @@ function analysis() {
     ${btn('manualCalc', '수동 계산', 'sub')}${btn('reset', icon('again', 16) + ' 새 대전', 'plain')}</div></div>`;
   const bar = `<div class="row tools">${btn('field', icon('field', 17) + ' ' + (S.field.weather ? weather[S.field.weather] : '필드 설정') + (S.field.isTrickRoom ? ' · 트릭룸' : ''), 'plain')}${badge(live ? (held ? '고정' : waiting ? '미확인' : S.source) : S.source, 'violet')}</div>`;
   const problem = live && waiting && !held && !r.forcedReplacement;
+  const inStatus = problem && notice.startsWith('상태 확인 · ');
   const hero = ReplayPanel.phase()
     ? `<div class="card empty"><b>종료된 대전입니다.</b>${btn('bookCurrent', '대전 복기', 'primary wide')}</div>`
     : photoPending() && !mine()?.selected
       ? ''
+    : inStatus
+      ? `<div class="card empty"><b>${h(notice)}</b>${TrackPanel.canReviewStatus() ? btn('reviewStatus','적용 대상 확인','primary') : '<p>상태 확인을 닫으면 기술 추천을 다시 표시합니다.</p>'}</div>`
     : problem || !a
       ? `<div class="card empty"><b>${h(problem ? notice : r.threat)}</b><p>${r.forcedReplacement ? '후속의 HP와 상대 출전 기록을 확인하세요.' : '출전 중인 내 포켓몬과 상대의 이름·HP를 확인하세요.'}</p>${manualRow()}</div>`
       : suggestion(a, 0);
@@ -450,12 +453,13 @@ function compact() {
   }
   const a = rank().actions[0],
     inLog = waiting && !held && notice.startsWith('대전 기록 · '),
-    ribbon = !inLog && TrackPanel.ribbon(),
-    problem = inLog || (waiting && !held && !result.forcedReplacement);
-  return `<div class="compact"><div class="row smallNames">${btn('state', h(pn(mine()?.species).replace(/^메가/, 'M')) + ' ' + TrackPanel.health(mine()), 'plain', 'own')}${TrackPanel.mini()}${btn('state', problem ? (reading?.foe?.formAmbiguous ? '폼 선택' : '상대 확인') : h(shortName(S.foe.species).replace(/^메가/, 'M') || '상대') + (S.foe.formGuess ? '? ' : ' ') + TrackPanel.health(S.foe), 'plain', 'foe')}</div>
- <button data-a="unfold" class="recommend"><b>${inLog ? '대전 기록' : problem ? '화면 확인 중' : h(a?.title || (result.forcedReplacement ? '출전 후보 없음' : '대전 정보 확인'))}</b><small>${h(inLog ? notice.slice('대전 기록 · '.length) : problem ? notice : compactReason(a))}</small></button>
+    inStatus = waiting && !held && notice.startsWith('상태 확인 · '),
+    ribbon = !inLog && !inStatus && TrackPanel.ribbon(),
+    problem = inLog || inStatus || (waiting && !held && !result.forcedReplacement);
+  return `<div class="compact"><div class="row smallNames">${btn('state', h(pn(mine()?.species).replace(/^메가/, 'M')) + ' ' + TrackPanel.health(mine()), 'plain', 'own')}${TrackPanel.mini()}${btn('state', problem && !(inStatus && S.foe.species) ? (reading?.foe?.formAmbiguous ? '폼 선택' : '상대 확인') : h(shortName(S.foe.species).replace(/^메가/, 'M') || '상대') + (S.foe.formGuess ? '? ' : ' ') + TrackPanel.health(S.foe), 'plain', 'foe')}</div>
+ <button data-a="${inStatus && TrackPanel.canReviewStatus() ? 'reviewStatus' : 'unfold'}" class="recommend"><b>${inStatus ? '상태 확인 · 랭크' : inLog ? '대전 기록' : problem ? '화면 확인 중' : h(a?.title || (result.forcedReplacement ? '출전 후보 없음' : '대전 정보 확인'))}</b><small>${h(inStatus ? notice.slice('상태 확인 · '.length) : inLog ? notice.slice('대전 기록 · '.length) : problem ? notice : compactReason(a))}</small></button>
  <div class="triple">${btn('hold', held ? '인식 재개' : '일시 정지', 'soft')}${btn('iconScan', '선출 인식', 'sub pv-trigger')}${held ? btn('finish', '대전 종료', 'soft tc-finish') : btn('unfold', '상세 · 수정', 'sub')}</div>
- <div class="foot">${!problem && a ? btn('log', '기록', 'plain pv-log', 0) : ''}${photoPending() ? btn('lineup', '선출 ' + team().length + '/3', 'plain pv-log') : ''}${ribbon || `${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : inLog ? '기록을 닫으면 대전 화면을 다시 읽습니다' : notice)}`}</div></div>`;
+ <div class="foot">${!problem && a ? btn('log', '기록', 'plain pv-log', 0) : ''}${photoPending() ? btn('lineup', '선출 ' + team().length + '/3', 'plain pv-log') : ''}${ribbon || `${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : inStatus ? '상태 확인을 닫으면 추천을 다시 표시합니다' : inLog ? '기록을 닫으면 대전 화면을 다시 읽습니다' : notice)}`}</div></div>`;
 }
 function party() {
   const n = team().length;
@@ -500,7 +504,7 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.14.6 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 추정은 11월 M-C 폼별 표본에 12월 27일 싱글 도구 통계 일부와 보만다의 기술 순위를 반영합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.14.7 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 추정은 11월 M-C 폼별 표본에 12월 27일 싱글 도구 통계 일부와 보만다의 기술 순위를 반영합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
  <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 파티와 대전 기록은 기기에 저장됩니다. 모델·평가 데이터와 복기 파일은 직접 내보낼 수 있습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
@@ -634,9 +638,14 @@ function analyze() {
       }
     }
   }
+  if (live && (ownKey || reading.multiple || (okName(o) && ownIndex !== S.active)))
+    TrackPanel.statusPlate('own', stableOwn && ownIndex === S.active);
   repeat = key === lastObserved ? repeat + 1 : 1;
   lastObserved = key;
   const recognized = okName(f) && okHp(f) && !reading.multiple;
+  if (live && (reading.multiple || (key && repeat < 2) ||
+      (okName(f) && !sameSlot(f.name, TrackPanel.activeFoe()?.species))))
+    TrackPanel.statusPlate('foe', false);
   if (live && (!recognized || repeat < 2)) {
     forgetFrame();
     if (ownChanged) save();
@@ -661,6 +670,7 @@ function analyze() {
   }
   if (recognized) {
     recall(f.name, f.hp);
+    if (live) TrackPanel.statusPlate('foe', true);
     if (f.formSource === 'estimate') S.foe.formGuess = true;
     else if (f.formSource) delete S.foe.formGuess;
     S.source = '화면 인식';
@@ -679,7 +689,12 @@ function analyze() {
   if (ownIndex === -1 || !okHp(o)) {
     notice = ownIndex === -1 ? '내 출전 정보 확인 필요' : '내 HP는 입력값 사용';
     if (recognized) S.source = '상대 인식 · 내 정보 확인';
-  } else notice = S.foe.formGuess ? '상대 폼 추정 · 아이콘 확인 중' : '양쪽 인식 · HP 추정';
+  } else {
+    const boosts = mine()?.boosts;
+    const summary = Object.keys(BattleState.stats).filter(k => boosts?.[k])
+      .map(k => BattleState.stats[k] + (boosts[k] > 0 ? '+' : '') + boosts[k]).join(' · ');
+    notice = S.foe.formGuess ? '상대 폼 추정 · 아이콘 확인 중' : summary ? '내 ' + summary : '양쪽 인식 · HP 추정';
+  }
   if (
     (ownIndex !== -1 && BattleState.dead(S.team[ownIndex]) && o.hp > 0) ||
     (recognized && BattleState.dead(S.foe) && f.hp > 0)
@@ -734,7 +749,24 @@ async function loadFrame(url, auto) {
     c.height = Math.round(k * img.naturalHeight);
     const ctx = c.getContext('2d');
     ctx.drawImage(img, 0, 0, c.width, c.height);
-    lastFrame = ctx.getImageData(0, 0, c.width, c.height);
+    const frame = ctx.getImageData(0, 0, c.width, c.height);
+    const status = StatusRanks.scan(frame);
+    if (status) {
+      // A status screen contains neither a clock boundary nor two HP
+      // plates. Never reuse it as a command, dialogue, or history frame.
+      if (!auto) return TrackPanel.reviewStatus(status);
+      lastStamp = Date.now();
+      lastFrame = reading = null;
+      lastObserved = lastOwn = '';
+      repeat = 0;
+      waiting = true;
+      const prior = notice;
+      notice = '상태 확인 · ' + TrackPanel.statusFrame(status);
+      if (notice !== prior) render();
+      return;
+    }
+    TrackPanel.endStatus();
+    lastFrame = frame;
     lastStamp = Date.now();
     if (auto) {
       const history = HistoryVision.scan(lastFrame);
@@ -770,7 +802,7 @@ async function loadFrame(url, auto) {
   } catch (e) {
     notice = '이미지를 인식할 수 없습니다.';
     if (auto) {
-      TrackPanel.interrupt();
+      TrackPanel.interrupt(true);
       forgetFrame();
       render();
     } else tip(notice);
@@ -782,7 +814,7 @@ async function loadFrame(url, auto) {
 }
 window.liveFrame = (s) => loadFrame('data:image/jpeg;base64,' + s, true);
 window.lostFrame = () => {
-  TrackPanel.interrupt();
+  TrackPanel.interrupt(true);
   if (!held && page === 0 && !modal) {
     forgetFrame();
     notice = '화면 공유 상태 확인';
@@ -813,6 +845,7 @@ function scanPage() {
  <p><b>1</b> 선출 화면에서는 오른쪽 아이콘 6개를 읽어 추천합니다. 대전 중에는 아래 방법으로 이름과 체력을 읽습니다.</p>
  <p><b>2</b> 연습 화면의 오른쪽 위 상대 이름과 HP, 왼쪽 아래 내 이름과 HP를 모두 보이게 합니다.</p>
  <p><b>3</b> 이름이 틀리면 정답을 선택하고 학습하세요. HP는 색이 채워진 길이로 추정합니다.</p>
+ <p><b>4</b> 게임의 ‘상태 확인’ 캡처를 불러오면 선택된 쪽의 랭크를 확인하고 적용할 수 있습니다.</p>
  <small>한국어 가로 화면 전용입니다. 같은 이름의 폼은 아이콘과 선출 명단을 대조합니다. 판독이 어려우면 후보를 눌러 주세요. 새 이미지를 읽으면 자동 판독된 정보가 바뀝니다.</small></div>`;
   if (!lastFrame)
     return (
@@ -925,7 +958,7 @@ function sync() {
   if (!live) return;
   native?.expand(expanded || page !== 0 || !!modal);
   const paused = ReplayPanel.phase() || held || page !== 0 || !!modal;
-  if (paused) TrackPanel.interrupt();
+  if (paused) TrackPanel.interrupt(true);
   native?.pause(paused);
 }
 function render() {

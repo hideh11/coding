@@ -315,9 +315,9 @@ for (const text of [
   '턴 0',
   '상대\n한카리아스가 쓰러졌다!',
   '상대 쓰러졌다!',
-  '상대 팬텀의 공격이 더 떨어지지 않는다!',
+  '상대 팬텀의 공격이 떨어지지 않는다!',
   '상대 팬텀의 능력은 떨어지지 않는다!',
-  '한카리아스의 특수방어가 더 올라가지 않는다!',
+  '한카리아스의 특수방어가 올라가지 않는다!',
   '팬텀이 쓰러졌다!',
   '상대 팬텀이 쓰러졌다?',
   '한카리아스에게는 효과가 없는 것 같다...',
@@ -415,7 +415,7 @@ for (const text of [
   '한카리아스의 지진?',
   '한카리아스의 지진',
   '한카리아스의 지진은 실패했다!',
-  '한카리아스의 방어\n가 더 올라가지 않는다!',
+  '한카리아스의 방어\n가 올라가지 않는다!',
   '한카리아스의 지진\n밖에 쓸 수 없다!',
   '한카리아스의 지진이 봉인되었다!',
   '한카리아스의 지진의 PP를 회복했다!',
@@ -505,7 +505,7 @@ for (const line of ['상대 한카리아스', '상대 한카리아스의 용성�
   '상대 한카리아스의 특수공격이', '고릴타의 공격이 떨어졌다!', '상대 팬텀의', '상대의']) {
   assert.equal(EventText.rankPrefix(line, z), null);
 }
-for (const line of ['떨어졌다!', '공격이 더 올라가지 않는다!', '방어가 떨어졌다?',
+for (const line of ['떨어졌다!', '공격이 올라가지 않는다!', '방어가 떨어졌다?',
   '상대 고릴타의 공격이 올라갔다!', '용성군!', '상대 한카리아스의 특공이 떨어졌다!',
   '특수공격이 크게 떨어졌다! 그러나 실패했다!', '공격이 아마 내려갔다!']) {
   assert.deepEqual(EventText.rankResult(line, z, prefix), []);
@@ -539,6 +539,58 @@ for (const ignored of [
   '팬텀의\n특수공격이 떨어졌다!',
   '특수공격이 크게 떨어졌다!',
 ]) expect(ignored, []);
+
+// A ceiling is a measurement, not another +1. Only the named stats
+// belong to the result, even if the announced move usually raises two.
+const floette = {
+  team: [{ species: 'Floette-Mega', selected: true, moves: ['Calm Mind', 'Moonblast'] }],
+  active: 0, foe: { species: 'Gyarados' },
+};
+const calm = ['move', 'own', 'Floette-Mega', '', 'Calm Mind'];
+const raise = (key) => ['boost', 'own', 'Floette-Mega', key, 1];
+const max = (key) => ['boost', 'own', 'Floette-Mega', key, 6, 'absolute'];
+expect('플라엣테의 명상!', [calm], floette);
+expect('플라엣테의 명상! 그러나 실패하고 말았다!', [calm], floette);
+expect('플라엣테의 명상! 플라엣테의 특수공격이 올라갔다!', [calm, raise('spa')], floette);
+for (const result of [
+  '특수공격과 특수방어가 함께 올라갔다',
+  '특수 공격 및 특수 방어가 각각 1단계 상승했다',
+  '특수공격이 오르고 특수방어도 올랐다',
+  '특공이 상승하고 특방이 상승하였다',
+]) expect('플라엣테의\n' + result + '!', [raise('spa'), raise('spd')], floette);
+expect('플라엣테의 특수공격과 특수방어가 함께 올랐다!\n메가플라엣테의 특공이 올랐다!',
+  [raise('spa'), raise('spd')], floette);
+for (const result of [
+  '특수공격과 특수방어가 더 이상 올라가지 않는다',
+  '특수공격과 특수방어는 더 이상은 오르지 않는다',
+  '특공과 특방은 더는 올라갈 수 없다',
+  '특공과 특방은 이 이상 오를 수 없다',
+]) expect('메가플라엣테의\n' + result + '!', [max('spa'), max('spd')], floette);
+expect('플라엣테의 특수공격은 더 이상 올라가지 않는다! 플라엣테의 특수방어가 올랐다!',
+  [max('spa'), raise('spd')], floette);
+expect('플라엣테의 특수방어가 더 올라가지 않는다! 플라엣테의 특수방어는 더 이상 올라가지 않는다!',
+  [max('spd')], floette);
+expect('한카리아스의 특수방어가 더 올라가지 않는다!', [own('boost', 6, 'spd', 'absolute')]);
+expect('한카리아스의 방어\n가 더 올라가지 않는다!', [own('boost', 6, 'def', 'absolute')], choice());
+expect('상대 팬텀의 공격이 더 떨어지지 않는다!', [foe('boost', -6, 'atk', 'absolute')]);
+expect('상대 팬텀의 방어는 더 이상 내려가지 않는다!', [foe('boost', -6, 'def', 'absolute')]);
+assert.deepEqual(EventText.rankResult('공격이 더 올라가지 않는다!', z, prefix).map(
+  (e) => [e.side, e.species, e.key, e.value, e.absolute]), [['foe', 'Garchomp-Mega-Z', 'atk', 6, true]]);
+for (const ignored of [
+  '플라엣테의 명상은 더 이상 올라가지 않는다!',
+  '플라엣테의 능력은 더 이상 올라가지 않는다!',
+  '특수공격과 특수방어가 더 이상 올라가지 않는다!',
+  '플라엣테의 특공과 특수공격이 더 이상 올라가지 않는다!',
+  '플라엣테의 특수방어가 더 이상 올라가지 않는다?',
+  '플라엣테의 특수방어가 더 이상 올라가지 않을 때',
+  '플라엣테의 특수공격이 더 이상',
+  '상대 플라엣테의 특수방어는 더 오르지 않는다!',
+  '갸라도스의 공격이 더 올라가지 않는다!',
+  '상대 갸라도스의 위협으로 공격이 더 떨어지지 않는다!',
+]) expect(ignored, [], floette);
+expect('플라엣테의 특수공격은 더 이상 올라가지 않는다!', [],
+  { ...floette, team: [{ ...floette.team[0], hpPercent: 0 }] });
+expect('상대 팬텀의 공격이 더 떨어지지 않는다!', [], { ...ctx, foe: {}, preview });
 
 assert.equal(JSON.stringify(ctx), snapshot);
 console.log('Korean battle message cases passed:', checked);

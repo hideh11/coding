@@ -20,6 +20,22 @@
       (env.CHAMPIONS_DATA?.[key] || []).map((entry) => entry.ko),
     ),
   );
+  // A hint to retry at a different scale. Only the event parser decides
+  // whether a stat, actor and direction are explicit enough to apply.
+  function rankNotice(text) {
+    return /올라갔|올랐|내려갔|떨어졌|(?:상승|하락)(?:했|하였)|(?:올라가|오르|내려가|떨어지)지않는다|(?:올라갈|오를|내려갈|떨어질)수없다/.test(
+      text.replace(/\s/g, ''),
+    );
+  }
+  // The OCR can swallow an interior syllable (플라엣테 → 플라테).
+  // Preserve both ends and at least three observed syllables.
+  function missingMiddle(name, read) {
+    if (read.length < 3 || name.length !== read.length + 1) return false;
+    for (let i = 1; i < read.length; i++) {
+      if (name.slice(0, i) + name.slice(i + 1) === read) return true;
+    }
+    return false;
+  }
 
   // Suggest a spelling repair only when a single name in the entire dex
   // differs by one syllable and at most one jamo. Never use these results
@@ -60,7 +76,8 @@
     const match = text.match(/^((?:상대\s*)?)([가-힣]{2,8}?)(?=[의은는이가](?:\s|$)|\s+쓰러졌다)/);
     let corrected = text;
     if (match && !names.includes(match[2])) {
-      const candidates = names.filter((name) => closeName(name, match[2]));
+      const rank = text[match[0].length] === '의' && rankNotice(text) && !/[!?。.]\s*[^!?。.\s]/.test(text);
+      const candidates = names.filter((name) => closeName(name, match[2]) || (rank && missingMiddle(name, match[2])));
       if (candidates.length === 1) corrected = match[1] + candidates[0] + text.slice(match[0].length);
     }
     corrected = corrected.replace(/(기합의(?:머리)?띠로\s*)버렸다/g, '$1버텼다');
@@ -254,17 +271,19 @@
         // change in actor, sign, degree or stat always needs review.
         const stripSpace = (s) => s.normalize('NFKC').replace(/\s/g, '');
         const first = pending.rankPass;
-        if (out && stripSpace(first.text) === stripSpace(out.text))
+        // Compare the raw readings. A guessed spelling that happens to
+        // match a later pass must not turn into automatic confirmation.
+        if (out && stripSpace(pending.rankInput) === stripSpace(text))
           resolve(out.conf > first.conf ? out : first);
         else resolve({ ...first, conf: Math.min(79, first.conf) });
         return;
       }
-      if (out && !pending.first && pending.alternate && out.conf < 85 &&
-          /(?:올라갔|떨어졌|상승했|하락했)/.test(out.text.replace(/\s/g, ''))) {
+      if (out && !pending.first && pending.alternate && out.conf < 85 && rankNotice(out.text)) {
         try {
           const next = pending.alternate();
           if (next && !next.history) {
             pending.rankPass = out;
+            pending.rankInput = text;
             pending.alternate = null;
             instance.postMessage(next);
             return;

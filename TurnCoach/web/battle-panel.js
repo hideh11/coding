@@ -306,7 +306,11 @@ window.TrackPanel = (() => {
       tip(t.turn + '턴 · ' + reason);
     }
   }
-  function interrupt() {
+  let statusSample = null, statusReview = null;
+  const confirmed = {};
+  function interrupt(disconnected = false) {
+    if (disconnected) confirmed.own = confirmed.foe = null;
+    statusSample = null;
     forgetCounter();
     rankPrefix = null;
     historySample = null;
@@ -404,6 +408,7 @@ window.TrackPanel = (() => {
 
   function reset() {
     blockedHeader = null;
+    statusReview = confirmed.own = confirmed.foe = null;
     clearScreens();
     interrupt();
     turnCheck = false;
@@ -557,7 +562,8 @@ window.TrackPanel = (() => {
    <h3>최근 변화</h3><ol>${log || '<li>아직 기록이 없습니다.</li>'}</ol>
    ${toggle('autoTurns', '플로팅 중 턴 자동 추적', watchOn())}
    <small>명령 화면이 돌아오면 HP, 교체, 기술 메시지와 선택 시간을 비교합니다. 턴이 밀렸다면 게임의 ‘로그 확인’에서 최신 페이지를 약 2초간 보여 주세요. 마지막으로 끝난 턴을 두 번 확인해 다음 턴으로 맞춥니다. 예를 들어 로그가 6턴이면 현재는 7턴입니다.</small>
-   ${toggle('autoRead', '플로팅 중 한국어 메시지 자동 인식', S.autoMessages !== false)}
+   ${toggle('autoRead', '플로팅 중 메시지·랭크 자동 인식', S.autoMessages !== false)}
+   <small>양쪽 이름과 HP가 보인 뒤 게임의 ‘상태 확인’을 열고 원하는 쪽을 선택하세요. 같은 랭크 표를 두 번 읽으면 해당 포켓몬의 7개 랭크를 맞춥니다. 표와 위쪽 아이콘을 가리지 마세요.</small>
    <small>실험 기능입니다. 화면 하단의 짧은 문구는 놓칠 수 있습니다. 확실하지 않은 결과는 확인 후 적용합니다. 기절을 잘못 읽었다면 직접 HP를 수정하세요.</small></div>`,
     );
     el('autoTurns').onchange = (e) => {
@@ -623,6 +629,7 @@ window.TrackPanel = (() => {
     prune();
   }
   function resetRanks(side) {
+    for (const key of ['own', 'foe']) if (side === 'both' || side === key) confirmed[key] = null;
     rankPrefix = null;
     for (const key of lastRanks.keys())
       if (side === 'both' || key.startsWith(side + ':')) lastRanks.delete(key);
@@ -632,6 +639,90 @@ window.TrackPanel = (() => {
       );
       if (!pending.events.length) pending = null;
     }
+  }
+  // Only the selected side is visible. Take its identity from the last
+  // stable plate in this match, never from a roster default or old save.
+  function statusPlate(side, stable) {
+    const p = target({ side });
+    confirmed[side] = stable && p?.species && !B.dead(p)
+      ? { species: p.species, turn: B.info(S).turn, tracker: S.tracker, at: Date.now() }
+      : null;
+  }
+  function statusText(boosts) {
+    return Object.keys(B.stats).filter(k => boosts[k])
+      .map(k => B.stats[k] + signed(boosts[k])).join(' · ') || '모든 랭크 0';
+  }
+  function statusTarget(found) {
+    if (!found?.boosts || !['own','foe'].includes(found.side) || remoteState || finished()) return;
+    const p = target(found);
+    if (!p?.species || B.dead(p) || (found.side === 'own' && !p.selected)) return;
+    if (Object.keys(B.stats).every(k => Number.isInteger(found.boosts[k]) && Math.abs(found.boosts[k]) <= 6)) return p;
+  }
+  function setStatus(found) {
+    const p = statusTarget(found);
+    if (!p) return false;
+    const { side, boosts } = found;
+    epoch++;
+    rankPrefix = null;
+    // Evidence from before the snapshot must not be added to it again.
+    if (pending) {
+      pending.events = pending.events.flatMap(e => {
+        if (e.kind !== 'boost' && e.kind !== 'clearBoosts') return [e];
+        if (e.side !== 'both') return e.side === side ? [] : [e];
+        const other = side === 'own' ? 'foe' : 'own';
+        const species = target({side:other})?.species;
+        return species ? [{ ...e, side:other, species }] : [];
+      });
+      if (!pending.events.length) pending = null;
+    }
+    record(() => {
+      // Zero is also an observation. It suppresses a second application
+      // of entry effects (e.g. Intimidate) in Coach.observedRanks.
+      if (Object.keys(B.stats).every(k => p.boosts?.[k] === boosts[k])) return;
+      p.boosts = { ...boosts };
+      B.note(S, who({side, species:p.species}) + ' 랭크 · ' + statusText(boosts), '상태 확인');
+    });
+    return true;
+  }
+  function reviewStatus(found) {
+    statusReview = null;
+    if (!found?.boosts) return tip('위쪽 선택 아이콘과 랭크 표 전체가 보이도록 해 주세요.');
+    const mon = statusTarget(found);
+    if (!mon) return tip('먼저 대전 중인 포켓몬을 확인하세요.');
+    statusReview = { found, mon, tracker: S.tracker, match: match() };
+    ask('상태 확인 · ' + who({side:found.side, species:mon.species}),
+      h(statusText(found.boosts)) + '<br>표시되지 않은 랭크는 0이 됩니다. 캡처와 같은 포켓몬인지 확인하세요.',
+      'applyStatus', '7개 랭크 적용');
+  }
+  function statusFrame(found) {
+    // Block late dialogue and never feed a status page to the turn clock.
+    epoch++;
+    historyFrame(null);
+    forgetCounter();
+    watch.reset();
+    rankPrefix = null;
+    const p = statusTarget(found);
+    if (!p || S.autoMessages === false) {
+      statusSample = null;
+      if (S.autoMessages === false) return '메시지·랭크 자동 인식 꺼짐';
+      return found.incomplete ? '선택 아이콘과 랭크 표를 확인하세요' : '출전 포켓몬을 먼저 확인하세요';
+    }
+    const now = Date.now(), { side, boosts } = found;
+    const key = JSON.stringify([match(), side, p.species, boosts]);
+    const label = (side === 'own' ? '내 ' : '상대 ') + shortName(p.species).replace(/^메가/, 'M');
+    if (statusSample?.key !== key || now - statusSample.at > 4000) {
+      statusSample = { key, at: now };
+      return label + ' · 한 번 더 확인 중';
+    }
+    statusSample.at = now;
+    const anchor = confirmed[side];
+    if (!statusSample.done && (!anchor || anchor.tracker !== S.tracker || anchor.species !== p.species ||
+        anchor.turn !== S.tracker.turn || now - anchor.at > 30000)) {
+      statusSample.review = found;
+      return label + ' · 눌러서 적용 대상 확인';
+    }
+    if (!statusSample.done) statusSample.done = setStatus(found);
+    return label + ' · ' + statusText(boosts);
   }
   const faintId = (e) => ['faint', e.side, e.species].join(':');
 
@@ -974,6 +1065,7 @@ window.TrackPanel = (() => {
   }
   function read() {
     if (!lastFrame) return tip('캡처를 불러오거나 화면 공유를 시작하세요.');
+    if (StatusRanks.scan(lastFrame)) return tip('상태 화면은 캡처 불러오기에서 랭크를 확인하세요.');
     // Manual dialogue recognition must not replay an entire previous turn.
     const log = HistoryVision.scan(lastFrame);
     if (log) return tip(log.latest && log.turn && log.turn < 999
@@ -1031,6 +1123,11 @@ window.TrackPanel = (() => {
     watchFrame,
     counter,
     historyFrame,
+    statusFrame,
+    statusPlate,
+    reviewStatus,
+    endStatus: () => { statusSample = null; },
+    canReviewStatus: () => !!statusSample?.review,
     interrupt,
     applyTerrain,
     process,
@@ -1040,6 +1137,20 @@ window.TrackPanel = (() => {
     resetRanks,
     commands: {
       track: show,
+      reviewStatus: () => {
+        if (statusSample?.review) reviewStatus(statusSample.review);
+      },
+      applyStatus: () => {
+        if (modal !== 'ask' || !statusReview) return;
+        const item = statusReview;
+        statusReview = null;
+        closeSheet();
+        if (remoteState || item.tracker !== S.tracker || item.match !== match() ||
+            item.mon !== target(item.found) || !setStatus(item.found))
+          return tip('대전 상태가 바뀌어 보정하지 않았습니다.');
+        go(0);
+        tip('상태 확인 화면의 랭크를 적용했습니다.');
+      },
       toggleScreen: (path) => setScreen(path),
       screenSkip: (path) => { hints.delete(path); pruneScreens(); render(); show(); },
       screenYes: (path) => {
@@ -1108,6 +1219,7 @@ window.TrackPanel = (() => {
         epoch++;
         lastRanks.clear();
         clearScreens();
+        confirmed.own = confirmed.foe = null;
         blockedHeader = undo.history || null;
         Object.assign(S, undo.before);
         previousFoe = S.tracker?.lastFoe || null;

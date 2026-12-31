@@ -539,6 +539,55 @@
     !['Unnerve', 'As One (Glastrier)', 'As One (Spectrier)'].includes(attacker?.ability);
   const cures = (p, effect, field) =>
     itemOn(p, field) && (p.item === 'Lum Berry' || p.item === cureBerry[effect]);
+  const stageNames = {
+    atk: '공격', def: '방어', spa: '특공', spd: '특방', spe: '스피드', accuracy: '명중', evasion: '회피',
+  };
+  const fixedDamage = new Set(['Seismic Toss', 'Night Shade', 'Super Fang', 'Final Gambit', 'Endeavor']);
+  // Score only the stages still obtainable and usable in this matchup.
+  // A capped boost or a self-inflicted drop never qualifies a move for advice.
+  function setup(m, p, foe, field, danger) {
+    if (p.ability === 'Contrary') return null;
+    const useful = new Set(['spe']);
+    if (foe.ability !== 'Unaware' || p.ability === 'Mold Breaker') {
+      useful.add('accuracy');
+      for (const name of moveList(p)) {
+        const move = moves.get(name);
+        if (move.category === 'Status' || fixedDamage.has(name) || move.overrideOffensivePokemon === 'target')
+          continue;
+        useful.add(move.overrideOffensiveStat || (move.category === 'Physical' ? 'atk' : 'spa'));
+      }
+    }
+    if (foe.ability !== 'Unaware') {
+      useful.add('evasion');
+      for (const hit of danger.attacks) {
+        if (hit.harmless || hit.m.ignoreDefensive || hit.m.willCrit || fixedDamage.has(hit.m.name)) continue;
+        const category = hit.r?.move?.category || hit.m.category;
+        useful.add(hit.m.overrideDefensiveStat || (category === 'Physical' ? 'def' : 'spd'));
+      }
+    }
+    const factor = (p.ability === 'Simple' ? 2 : 1) * (m.name === 'Growth' && field.weather === 'Sun' ? 2 : 1);
+    let possible = 0, gain = 0, cost = 0;
+    const changes = [], drops = [];
+    for (const [key, value] of Object.entries(m.boosts)) {
+      const current = p.boosts?.[key] || 0;
+      const delta = clamp(current + value * factor, -6, 6) - current;
+      possible += Math.max(0, value * factor);
+      if (delta < 0) {
+        cost -= delta;
+        drops.push(stageNames[key] + ' ' + delta);
+      }
+      if (delta > 0 && useful.has(key)) {
+        gain += delta;
+        changes.push(stageNames[key] + ' +' + delta);
+      }
+    }
+    if (!gain) return null;
+    return {
+      score: (32 * gain) / (possible + cost) - 58 * danger.loss - 63 * danger.ko - 24 * (danger.worst?.ko || 0),
+      reason: '기대 효과 · ' + changes.join(' · '),
+      detail: drops.length ? '사용 시 ' + drops.join(' · ') : '상대가 능력치 변화를 초기화할 수 있습니다.',
+    };
+  }
   function status(m, p, foe, field, danger) {
     if ((p.item === 'Assault Vest' && itemOn(p, field)) || p.taunted) return null;
     const priority = m.priority + Number(p.ability === 'Prankster');
@@ -556,26 +605,7 @@
         reason: '상대 기술을 확인합니다.',
         detail: '연속 사용 시 실패하거나 상대가 능력치를 올릴 수 있습니다.',
       };
-    if (
-      m.target === 'self' &&
-      m.boosts &&
-      Object.entries(m.boosts).some(([k, v]) => v > 0 && (p.boosts?.[k] || 0) < 6)
-    ) {
-      if (foe.ability === 'Unaware' && p.ability !== 'Mold Breaker' && !m.boosts.spe) return null;
-      const useful = Object.entries(m.boosts).some(
-        ([k, v]) =>
-          v > 0 &&
-          (p.boosts?.[k] || 0) < 6 &&
-          ((k !== 'atk' && k !== 'spa') ||
-            moveList(p).some((n) => moves.get(n).category === (k === 'atk' ? 'Physical' : 'Special'))),
-      );
-      if (!useful || p.ability === 'Contrary') return null;
-      return {
-        score: 32 - 58 * danger.loss - 63 * danger.ko - 24 * (danger.worst?.ko || 0),
-        reason: '다음 턴을 위해 능력치를 올립니다.',
-        detail: '상대가 능력치 변화를 초기화할 수 있습니다.',
-      };
-    }
+    if (m.target === 'self' && m.boosts) return setup(m, p, foe, field, danger);
     const effect = m.name === 'Yawn' ? 'slp' : m.status;
     if (effect) {
       const types = B.getDefensiveTypes(foe);
