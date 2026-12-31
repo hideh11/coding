@@ -151,6 +151,10 @@ const maushold = mon('Maushold', ['Population Bomb'], { ability: 'Technician' })
 const bomb = (a, t) => run(a, t)['Population Bomb'];
 assert.deepEqual(bomb(maushold, plain).hits, [1, 10]);
 assert(Math.abs(bomb(maushold, { ...plain, hpPercent: 1 }).koFloor - 0.9) < 1e-9);
+for (const hits of [1, 2, 5, 10]) {
+  const hit = run(maushold, { ...plain, hpPercent: 1 }, { hits })['Population Bomb'];
+  assert(Math.abs(hit.koFloor - 0.9) < 1e-9);
+}
 const bad = target('Garchomp', { item: 'Rocky Helmet', ability: 'Rough Skin' });
 assert.deepEqual(bomb(maushold, bad).hits, [1, 4]);
 const last = bomb({ ...maushold, hpPercent: 5 }, bad);

@@ -127,7 +127,9 @@
   function weights(hit, a, field, n) {
     const { m, acc } = hit;
     const w = Array(n).fill(0);
-    if (field.hits || a.ability === 'Skill Link') w[n - 1] = acc;
+    // On per-hit accuracy moves a selected count caps attempts. An earlier
+    // hit can still KO even when the next check would have missed.
+    if (a.ability === 'Skill Link' || (field.hits && !m.multiaccuracy)) w[n - 1] = acc;
     else if (Array.isArray(m.multihit) && m.multihit[0] === 2 && n === 5) {
       // Same 2/3/4/5-hit distribution as the Champions simulation.
       for (let i = 1; i < 5; i++) w[i] = acc * (i <= 2 ? 0.35 : 0.15);
@@ -230,7 +232,14 @@
     return {
       low: shown(low),
       high: shown(high),
+      minDamage: low,
       maxDamage: high,
+      rawMinDamage: rawLow,
+      rawMaxDamage: rawHigh,
+      currentHP: hp,
+      maxHP: max,
+      moveType: r.move.type,
+      priority: hit.priority,
       onHitKO: low === hp,
       critical: !!r.critical?.applied,
       category: r.move.category || m.category,

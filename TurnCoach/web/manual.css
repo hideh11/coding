@@ -1,0 +1,68 @@
+/* Standalone matchup. All controls live inside the same sheet in both WebViews. */
+.mc-head .sub { font-size:14px; min-height:34px; padding:6px 12px; border-radius:10px }
+.mc-head .inline { flex-wrap:wrap; justify-content:flex-end }
+.mc-head h1 { flex-shrink:0 }
+.mc { font-size:14px; font-variant-numeric:tabular-nums }
+.mc-intro, .mc-help, .mc-speed { font-size:13px; color:var(--gray); margin:0 0 10px }
+.mc-speed { text-align:center; margin:8px 0 }
+.mc-cards { gap:8px }
+.mc-card { flex-direction:column; align-items:stretch; justify-content:start; gap:3px; border:1px solid #dadaf5;
+  border-radius:14px; padding:11px; background:#f7f7ff; text-align:left; min-width:0 }
+.mc-card + .mc-card { border-color:#f4d9df; background:#fff8fa }
+.mc-label { display:flex; align-items:center; justify-content:space-between; color:#5041c8; font-size:12px; font-weight:720 }
+.mc-card + .mc-card .mc-label { color:#b32f50 }
+.mc-card b { font-size:16px }
+.mc-hp { font-size:13px; font-weight:680 }
+.mc-card small { color:#525674; font-size:12px; font-weight:500 }
+.mc-card em { font-size:11px; color:#656981; font-weight:560; font-style:normal; margin-top:auto; padding-top:3px }
+.mc-field { width:100%; padding:9px 10px; font-size:13px; border:1px solid var(--line); color:var(--violet); margin:2px 0 13px }
+.mc-field span { flex:1; text-align:left }
+.mc-field svg { flex-shrink:0 }
+.mc-tabs { display:flex; background:#f1f2f8; padding:3px; gap:4px; border-radius:12px }
+.mc-tabs button { flex:1; min-height:37px; color:#595f7a; border-radius:10px }
+.mc-tabs [aria-pressed=true] { background:var(--violet); color:white }
+.mc-tabs [data-i="1"][aria-pressed=true] { background:#af365e }
+.mc-empty { padding:22px 0; text-align:center }
+#mcRows { margin:0 0 12px }
+.mc-legend { margin-top:10px; font-size:12px; color:var(--gray) }
+.mc-result { display:grid; grid-template-columns:minmax(0,1fr) auto; border-bottom:1px solid var(--line); padding:10px 1px; gap:3px 5px }
+.mc-add { display:block; color:var(--violet); padding:12px; width:100%; margin:8px 0; border:1px dashed #cac7ef }
+.mc-name { justify-content:flex-start; color:var(--ink); font-size:16px; min-height:30px; text-align:left }
+.mc-name svg { color:#7772b6; flex-shrink:0 }
+.mc-pct { font-weight:760; font-size:16px; color:#4835c4; text-align:right; align-self:center }
+.mc-kinds, .mc-note, .mc-left, .mc-out, .mc-line { grid-column:1/-1; min-width:0 }
+.mc-kinds, .mc-note, .mc-left { color:var(--gray); font-size:12px }
+.mc-out, .mc-left, .mc-title, .mc-health { display:flex; gap:5px; justify-content:space-between; align-items:center; flex-wrap:wrap }
+.mc-out { font-size:14px; font-weight:620; margin:2px 0 }
+.mc-ko, #mcError { color:#b0274f; font-weight:700 }
+.mc-line { height:6px; border-radius:4px; overflow:hidden; background:#eff0f7; position:relative }
+.mc-line b, .mc-line i { position:absolute; top:0;left:0;height:100% }
+.mc-line i { background:#a1e2cd }
+.mc-line b { background:#1b9a77 }
+.mc-left { margin-top:2px }
+.sheetBody .mc-left .mc-hits { display:flex; align-items:center; gap:6px; margin:0 }
+.mc-hits select { width:70px; height:31px; font-size:13px; padding:1px 4px; border-radius:8px }
+.mc-roster { display:flex; gap:5px; flex-wrap:wrap; margin-bottom:9px }
+.mc-roster .soft { font-size:12px; padding:4px 8px; min-height:31px; border-radius:8px }
+.mc-roster:empty { display:none }
+.mc-health { padding:4px 0; margin-bottom:9px }
+.mc-health input { width:68px; text-align:center; flex:1; min-width:44px }
+.mc-health select { width:60px }
+.mc-health input, .mc-health select { height:39px }
+.mc-health output, .mc-stat output, #mcTotal { color:#5140be; font-weight:680 }
+.mc-title { margin:3px 0 5px }
+.mc-title button { font-size:13px }
+.mc-stat { display:grid; grid-template-columns:1fr 1.3fr 1.3fr 1fr; gap:6px; align-items:center; text-align:center; margin-bottom:5px }
+.mc-stat input, .mc-stat select { height:36px; font-size:15px; padding:3px; text-align:center; border-radius:9px }
+.mc-caption { color:var(--gray); font-size:12px }
+.mc-moves { gap:6px }
+#mcError { font-size:13px; margin:10px 0 }
+.mc button:disabled { opacity:.5; cursor:default }
+@media(max-width:360px) {
+  .mc-head .inline { gap:5px }
+  .mc-head .sub,.mc-head .plain { font-size:12px; padding:4px 6px }
+  .mc-card { padding:8px }
+  .mc-card b, .mc-name, .mc-pct { font-size:14px }
+  .mc-intro,.mc-help,.mc-speed { font-size:12px }
+  .mc-health { font-size:12px }
+}

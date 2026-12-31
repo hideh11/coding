@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from upgrade_ui import ROOT, URL, session
 
-APK = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.5.apk')
+APK = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.6.apk')
 
 
 def run(browser):

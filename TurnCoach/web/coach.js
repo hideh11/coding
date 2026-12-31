@@ -392,7 +392,9 @@
       const key = ['Grassy', 'Electric'].includes(field.terrain) ? 'def' : 'spd';
       if (Number.isInteger(p.boosts?.[key])) p = { ...p, item: '' };
     }
-    if (p.abilityOn) {
+    // The manual calculator imports the observed total once. Its explicit
+    // entry switch then means "add this effect to the staged value".
+    if (p.abilityOn && !field.manualEntry) {
       const intimidated = p.ability === 'Intimidate' && Number.isInteger(other.boosts?.atk);
       const special = p.ability === 'Special Order' && Number.isInteger(p.boosts?.spa);
       if (intimidated || special) p = { ...p, abilityOn: false };
@@ -968,6 +970,7 @@
     rank,
     learn,
     opponent,
+    observedRanks,
     usage,
     attack,
     entry,

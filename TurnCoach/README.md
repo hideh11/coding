@@ -1,8 +1,16 @@
-# 턴코치 랩 1.14.5
+# 턴코치 랩 1.14.6
 
 한국어 포켓몬 챔피언스 싱글배틀 연습과 복기용 Android 앱입니다. 내 파티를 등록해 두면 화면에 보이는 이름과 HP 바를 읽고, 현재 기술과 교체 후보를 비교합니다. 게임 조작은 플레이어가 직접 합니다.
 
-**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.14.5.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.14.5-source.zip)
+**[Android APK 받기](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.14.6.apk)** · [처음 사용하는 방법](docs/TurnCoach-1.0.0-KO.md) · [소스 ZIP](https://raw.githubusercontent.com/hideh11/coding/main/TurnCoach/dist/TurnCoach-1.14.6-source.zip)
+
+## 1.14.6 · 수동 데미지 계산
+
+[자동 인식 원리와 수동 계산 사용법](docs/TurnCoach-1.14.6-KO.md) · [APK 체크섬](dist/TurnCoach-1.14.6.apk.sha256)
+
+- **대전 분석 → 수동 계산**에서 현재 대전을 복사해 비교합니다. 내 파티가 비어 있어도 양쪽 포켓몬과 폼을 검색할 수 있습니다. 플로팅에서는 **상세 · 수정**으로 들어가세요.
+- 내 공격과 상대 공격을 전환하고 기술을 눌러 변경합니다. 양쪽 능력 포인트와 랭크, 성격, 특성, 도구, HP, 상태 이상, 날씨와 장막을 조정할 수 있습니다.
+- 이론 피해, 명중 후 남는 HP, 명중률을 반영한 1타 기절 확률을 구분합니다. 닫으면 계산용 변경이 사라지고 대전은 그대로 유지됩니다.
 
 ## 1.14.5 · 사진 파티 저장 후 대전 분석 이어가기
 
@@ -276,13 +284,14 @@ node tests/mobile-items.cjs
 node tests/replay_fit.cjs
 python3 -B renew/report.py --check
 python3 -B tools/embed_items.py
-python3 build_android.py --output local-build/TurnCoach-1.14.5.apk
+python3 build_android.py --output local-build/TurnCoach-1.14.6.apk
 ```
 
 빌드할 때 한국어 문자 인식용 [Tesseract.js-core 6.1.1](https://www.npmjs.com/package/tesseract.js-core/v/6.1.1)과 [tessdata_fast 한국어 모델](https://github.com/tesseract-ocr/tessdata_fast)을 확인된 SHA-256으로 검증하고 APK에 포함합니다. 라이선스는 Apache 2.0이며 앱의 **학습 기록 → 라이선스 보기**에서 확인할 수 있습니다. 기기에서 네트워크 다운로드를 하지 않습니다. 개발용 web 폴더만 열면 이 두 리소스가 없으므로 OCR은 APK로 검사하세요. [한국어 이벤트 규칙](web/event-text.js)은 [공개 다국어 말뭉치](https://github.com/abcboy101/poke-corpus/tree/454bdc303e0b10f24035c36fe6b489b53b1f8513)에서 대전 메시지의 표기와 조사를 확인했습니다.
 
 ```sh
-export QA_APK=local-build/TurnCoach-1.14.5.apk
+export QA_APK=local-build/TurnCoach-1.14.6.apk
+python3 -B tests/manual_ui.py
 python3 -B tests/photo_match_ui.py
 python3 -B tests/photo_live_ui.py
 python3 -B tests/trio_sim_ui.py
@@ -310,9 +319,9 @@ python3 -B tests/upgrade_ui.py
 
 상대별 선출과 새 추천 파티 설명은 `python3 -B tests/trio_ui.py`와 `python3 -B tests/squad_guides_ui.py`로 확인합니다. 위의 `QA_APK`와 Python Playwright, Chromium이 필요합니다.
 
-기기 학습은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.14.5.apk python3 tests/device_ui.py`로 시험합니다. 같은 환경 변수와 `python3 tests/device_trial.py`를 사용하면 시드 20261225의 확장 60경기를 재현합니다. 기존 22팀은 `QA_LEGACY=1`도 지정합니다.
+기기 학습은 Python Playwright와 Chromium을 설치한 뒤 `QA_APK=local-build/TurnCoach-1.14.6.apk python3 tests/device_ui.py`로 시험합니다. 같은 환경 변수와 `python3 tests/device_trial.py`를 사용하면 시드 20261225의 확장 60경기를 재현합니다. 기존 22팀은 `QA_LEGACY=1`도 지정합니다.
 
-선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`, `python3 tests/forecast_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.14.5.apk.sha256`에서 확인할 수 있습니다.
+선택적으로 Python Playwright와 Chromium으로 `python3 tests/ui.py`, `python3 tests/policy_ui.py`, `python3 tests/selfplay_ui.py`, `python3 tests/forecast_ui.py`를 실행합니다. 이미 설치한 Chromium을 사용할 때는 `CHROME` 환경 변수에 실행 파일 경로를 지정하세요. Node.js는 20 이상을 권장합니다. 배포본의 SHA-256은 `dist/TurnCoach-1.14.6.apk.sha256`에서 확인할 수 있습니다.
 
 최초 로컬 빌드는 프로젝트의 `private-signing`에 별도의 서명키를 만듭니다. 이 폴더는 비공개로 두세요. 직접 만든 키로 서명한 파일은 공개 APK와 서명이 달라 덮어쓸 수 없습니다. 서명키와 테스트에 사용한 게임 캡처는 배포본에 포함하지 않습니다.
 
