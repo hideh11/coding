@@ -254,11 +254,17 @@ function recall(n, hp) {
   delete S.tracker.lastFoe;
   const old = S.foe,
     prior = seenFoe(n);
+  const number = sp(n)?.num;
+  // The battle allows only one entry per Pokédex number. A different
+  // appliance or regional form read from the HUD cannot revive a KO.
+  const down = number && hp !== undefined && [old, ...Object.values(S.seen)]
+    .some(p => sp(p?.species)?.num === number && BattleState.dead(p));
   if (old.species && sp(old.species)?.num !== sp(n)?.num && S.source !== '예시') {
     RivalPanel.leave(old);
     const left = copy(old);
     BattleState.exit(left);
     S.seen[left.species] = left;
+    TrackPanel.depart('foe', left);
   }
   if (old.species !== n) {
     const correcting = old.formGuess && sp(n)?.num === sp(old.species)?.num;
@@ -278,6 +284,7 @@ function recall(n, hp) {
     );
   }
   S.seen = ForecastPanel.observed(S.seen, S.foe);
+  if (down) BattleState.hp(S.foe, 0);
   if (hp === null && !BattleState.dead(S.foe)) S.foe.hpPercent = null;
   else if (hp !== undefined) observeHP(S.foe, hp, '상대');
 }
@@ -289,7 +296,10 @@ function activate(i, via = '직접') {
     if (BattleState.dead(mine()) && tracker.downAtBoundary !== S.active) tracker.afterFaint = i;
     else delete tracker.afterFaint;
     delete tracker.downAtBoundary;
-    if (mine()) clearSelections(mine());
+    if (mine()) {
+      TrackPanel.depart('own', mine());
+      clearSelections(mine());
+    }
     TrackPanel.resetRanks('own');
     RivalPanel.reset();
     S.active = i;
@@ -507,7 +517,7 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.14.8 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 추정은 11월 M-C 폼별 표본에 12월 27일 싱글 도구 통계 일부와 보만다의 기술 순위를 반영합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.14.9 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 추정은 11월 M-C 폼별 표본에 12월 27일 싱글 도구 통계 일부와 보만다의 기술 순위를 반영합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
  <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 파티와 대전 기록은 기기에 저장됩니다. 모델·평가 데이터와 복기 파일은 직접 내보낼 수 있습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
@@ -624,9 +634,15 @@ function analyze() {
   // Each bar stabilizes independently. An animation can obscure only the other side.
   const ownKey = ownIndex !== -1 && okHp(o) && !reading.multiple ? [o.name, o.hp].join('/') : '';
   const stableOwn = live ? !!ownKey && lastOwn === ownKey : ownIndex !== -1 && !reading.multiple;
+  const checking = live ? TrackPanel.pendingBench() : [];
+  const heldOwn = ownIndex >= 0 && ownIndex !== S.active && checking.includes(S.team[ownIndex]);
+  if (live && !reading.multiple) {
+    if (ownKey && ownIndex === S.active) TrackPanel.healthPlate('own', o);
+    if (key && sameSlot(f.name, TrackPanel.activeFoe()?.species)) TrackPanel.healthPlate('foe', f);
+  }
   lastOwn = ownKey;
   let ownChanged = false;
-  if (stableOwn) {
+  if (stableOwn && !heldOwn) {
     const p = S.team[ownIndex];
     // Do not commit a reserve on a transient name, a zero-HP plate, or
     // an unrelated menu. Live discovery needs two agreeing battle frames.
@@ -648,6 +664,16 @@ function analyze() {
   repeat = key === lastObserved ? repeat + 1 : 1;
   lastObserved = key;
   const recognized = okName(f) && okHp(f) && !reading.multiple;
+  const returning = live && recognized && f.hp > 0 &&
+    Object.values(S.seen).find(p => sp(p.species)?.num === sp(f.name)?.num);
+  if (heldOwn || (returning && (BattleState.dead(returning) || checking.includes(returning)))) {
+    // A repeated stale plate must not overwrite the new active, drop a
+    // pending knockout, or silently revive an old slot in another form.
+    waiting = true;
+    notice = heldOwn || checking.includes(returning) ? '기절 여부 확인 필요 · 상단 확인' : '기절 기록 유지 · HP 직접 확인';
+    if (ownChanged) save();
+    return;
+  }
   if (live && (reading.multiple || (key && repeat < 2) ||
       (okName(f) && !sameSlot(f.name, TrackPanel.activeFoe()?.species))))
     TrackPanel.statusPlate('foe', false);

@@ -10,7 +10,7 @@ from upgrade_ui import ROOT, URL, session
 
 
 def run(browser):
-    apk = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.8.apk')
+    apk = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.9.apk')
     ctx, page, js, click, _, errors = session(browser, apk)
     ctx.add_init_script("window.Turn={expand:()=>{},pause:()=>{},ready:()=>{},keyboard:()=>{}}")
     js("""()=>{

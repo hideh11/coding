@@ -134,7 +134,9 @@
     const reverse = { ...field, attackerSide: field.defenderSide || {}, defenderSide: field.attackerSide || {}, beatUpParty: [foe] };
     const f = ranked.forecast;
     const roster = g.TurnForecast.roster(ctx);
-    const reserve = !roster.complete || roster.targets.length > 0;
+    // Use the same hazard and knockout mask as the class probabilities.
+    // Trapping only blocks a direct switch, not an attacking pivot.
+    const reserve = roster.consistent && f?.reserve !== false && (!roster.complete || roster.targets.length > 0);
     const pool = candidates(ranked, ctx, foe);
     const likely = C.choiceItem(foe) && C.itemActive(foe,field) &&
       pool.some(x=>x.name===raw.liveFit?.likelyRepeat) ? raw.liveFit.likelyRepeat : '';
@@ -201,7 +203,8 @@
       choices.push({ row, score: value * x.priorWeight * (0.1 + group) });
     }
     if (f?.p > 0 && reserve && roster.consistent && !C.trapped(raw, me, field)) {
-      const target = f.targets?.find(t => t.prob > 0 && roster.targets.some(p => p.species === t.species));
+      const target = f.targets?.find(t => t.prob > 0 && !C.fainted(t) && !t.pendingFaint &&
+        roster.targets.some(p => p.species === t.species));
       if (target || !roster.complete) choices.push({
         row: {
           kind: 'swap', name: target?.species || '', source: '교체 예측',

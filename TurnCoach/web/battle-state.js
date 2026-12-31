@@ -52,6 +52,19 @@ window.BattleState = (() => {
   };
   const dead = (p) =>
     !!p && (p.fainted === true || p.hpPercent === 0 || p.currentHP === 0 || p.status === 'fnt');
+  const dex = new Map(CHAMPIONS_DATA.species.map(p => [p.name, p.num]));
+  // A named faint can finish OCR after its replacement has entered. Never
+  // redirect a late message to the new active, an unselected or a preview slot.
+  function bench(s, e) {
+    if (e.kind !== 'faint' || !e.bench || !dex.has(e.species)) return;
+    const own = e.side === 'own';
+    if (!own && e.side !== 'foe') return;
+    const active = own ? s.team[s.active] : s.foe?.species ? s.foe : s.tracker?.lastFoe;
+    if (dex.get(active?.species) === dex.get(e.species)) return;
+    const entries = own ? s.team.filter(p => p?.selected) : Object.values(s.seen || {});
+    const found = entries.filter(p => p?.species === e.species);
+    return found.length === 1 ? found[0] : undefined;
+  }
   const clamp = (n, l, u) => Math.min(u, Math.max(l, n));
   function info(s) {
     return (s.tracker ??= { turn: 1, timers: {}, log: [] });
@@ -303,7 +316,7 @@ window.BattleState = (() => {
       return true;
     }
     if (!['own', 'foe'].includes(e.side)) return false;
-    const p = e.side === 'own' ? own : foe;
+    const p = e.bench ? bench(s,e) : e.side === 'own' ? own : foe;
     if (!p?.species || p.species !== e.species || dead(p)) return false;
     let extra = '';
     switch (e.kind) {
@@ -375,7 +388,8 @@ window.BattleState = (() => {
       default:
         return false;
     }
-    note(s, describe(e) + extra, via, e.kind === 'move' ? e.side : '', e.kind === 'boost' ? e.sourceTurn : undefined);
+    note(s, describe(e) + extra, via, e.kind === 'move' ? e.side : '',
+      e.kind === 'boost' || e.kind === 'faint' ? e.sourceTurn : undefined);
     return true;
   }
   return {
@@ -384,6 +398,7 @@ window.BattleState = (() => {
     note,
     hp,
     dead,
+    bench,
     fresh,
     exit,
     get,

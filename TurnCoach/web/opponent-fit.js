@@ -88,23 +88,18 @@
   function spreads(prior, stats, fixed, mixedOrder) {
     if (fixed) return [prior];
     const map = new Map();
-    const budget = sum(prior);
+    // Leave unassigned points unknown. Inferring a slower opponent or a
+    // weaker attack says nothing about where the remaining points went.
+    // If the budget is exceeded, trim unmeasured stats before measured ones.
+    const trim = [...keys.filter(k => !stats.includes(k)), ...keys.filter(k => stats.includes(k))];
     const add = changes => {
       const p = { ...prior, ...changes };
       let excess = sum(p) - 66;
-      for (const k of keys) {
+      for (const k of trim) {
         if (excess <= 0) break;
         if (k in changes) continue;
         const take = Math.min(excess, p[k]);
         p[k] -= take; excess -= take;
-      }
-      // Reallocate freed points outside the measured dimensions first.
-      let available = budget-sum(p);
-      for (const k of keys) {
-        if (available<=0) break;
-        if (stats.includes(k)) continue;
-        const added = Math.min(available,32-p[k]);
-        available -= added; p[k] += added;
       }
       if (!legal(p)) return;
       const id = stats.map(k => p[k]).join(',');
@@ -167,7 +162,7 @@
       return item;
     }
     const effects = new Map();
-    function evaluate(p, nature, item) {
+    function evaluate(p, nature, item, repeated) {
       const observed = r.foe.item || item;
       if (!effects.has(observed)) {
         const name = effect(observed);
@@ -199,20 +194,29 @@
       const v = table[index];
       if (order || !v) return v;
       const slot = ours && !r.exact ? p.hp : 0;
-      if (v.support[slot] !== undefined) return v.support[slot];
+      const prior = v.support[slot];
+      if (prior) return repeated ? prior.mass : prior.single;
       const hp = ours ? maxHP(p) : v.hp;
-      let support = 0;
+      let mass = 0, single = 0;
       for (const roll of v.rolls) {
         if (roll.damage <= 0) continue;
         if (r.exact) {
-          if (r.delta === roll.damage) support += roll.probability;
+          if (r.delta === roll.damage) {
+            mass += roll.probability;
+            single = 1;
+          }
         } else {
           const err = Math.abs(100*roll.damage/hp - r.delta);
-          if (err <= 2) support += roll.probability * (1 - err/3);
+          if (err <= 2) {
+            mass += roll.probability * (1 - err/3);
+            // A single low roll can be genuine. Two rounded HP readings
+            // alone can account for one point of percentage difference.
+            single = Math.max(single, 1 / Math.max(1,err));
+          }
         }
       }
-      v.support[slot] = support;
-      return support;
+      v.support[slot] = {mass,single};
+      return repeated ? mass : single;
     }
     return evaluate;
   }
@@ -305,18 +309,28 @@
       if (!hp.has(p.hp)) hp.set(p.hp, B.priorityContext({species:s.name,points:p},{}).maxHP);
       return hp.get(p.hp);
     };
+    // Repeated damage to the same side and stat provides information on
+    // the distribution of rolls. Speed and unrelated hits do not.
     const evaluate = prepared.slice().sort((a,b) =>
-      Number(a.kind !== 'order')-Number(b.kind !== 'order')).map(r => cached(source.get(r),r,maxima));
+      Number(a.kind !== 'order')-Number(b.kind !== 'order')).map(r => {
+        const check = cached(source.get(r),r,maxima);
+        const repeated = r.kind === 'damage' && prepared.some(t =>
+          t !== r && t.ours === r.ours && t.stat === r.stat);
+        return (p,n,it) => check(p,n,it,repeated);
+      });
     const accepted = [];
     let fewest = prepared.length;
     for (const p of list) {
-      const offset = keys.reduce((d,k) => d+Math.abs(p[k]-prior[k]),0);
+      // Count a transfer once, with equal cost for unreassigned points.
+      const added = keys.reduce((d,k) => d+Math.max(0,p[k]-prior[k]),0);
+      const removed = keys.reduce((d,k) => d+Math.max(0,prior[k]-p[k]),0);
+      const offset = Math.max(added,removed);
       for (const n of names) for (const it of pool) {
         out.tested++;
         let misses = 0;
         // Tie-break using proximity to the existing species prior. Keep
         // soft damage evidence from overfitting a single lucky damage roll.
-        let score = -offset/96 - (n===nature?0:0.42) - (it===item?0:0.61);
+        let score = -offset/48 - (n===nature?0:0.42) - (it===item?0:0.61);
         for (const check of evaluate) {
           const weight = check(p,n,it);
           if (!weight) {

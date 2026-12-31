@@ -12,13 +12,26 @@ window.ForecastPanel = (() => {
     const unique = new Map();
     for (const p of Object.values(seen || {})) {
       const n = dex(p?.species);
-      if (n && n !== dex(foe?.species)) unique.set(n, p);
+      // A still-healthy snapshot under a base/Mega alias must not replace
+      // a knockout when reloading a battle or changing the active slot.
+      if (n && n !== dex(foe?.species) && !BattleState.dead(unique.get(n))) unique.set(n, p);
     }
     return Object.fromEntries([...unique.values()].map((p) => [p.species, p]));
   }
   function context() {
     const { team, active, foe, field, model, seen, preview } = S;
-    return { team, active, foe, field, model, seen, preview };
+    const result = { team, active, foe, field, model, seen, preview, lastFoe: S.tracker?.lastFoe };
+    // Never persist an unconfirmed KO. Suppress just that reserve while
+    // awaiting confirmation, keeping its place among the three participants.
+    for (const p of TrackPanel.pendingBench()) {
+      const paused = { ...p, hpPercent: null, currentHP: undefined, pendingFaint: true };
+      const i = team.indexOf(p);
+      if (i >= 0) {
+        if (result.team === team) result.team = team.slice();
+        result.team[i] = paused;
+      } else result.seen = { ...result.seen, [p.species]: paused };
+    }
+    return result;
   }
   function apply(ranked, ctx) {
     if (!ranked.actions.length) return ranked;
@@ -73,7 +86,9 @@ window.ForecastPanel = (() => {
           .join('');
         body += `<div class="fc-target"><span>직접 교체한다면</span><b>${h(pn(top.species))} ${percent(top.prob)}</b></div>
         ${more ? `<details><summary>나머지 교체 후보</summary><div class="fc-more">${more}</div></details>` : ''}`;
-      } else if (!f.targets.length) body += '<small>출전 기록상 교체할 수 있는 포켓몬이 없습니다.</small>';
+      } else if (!f.targets.length) body += f.reserve
+        ? '<small>현재 상대는 직접 교체할 수 없습니다.</small>'
+        : '<small>출전 기록상 교체 가능한 후속이 없습니다. 기절 확인이 필요한 후속도 잠시 제외합니다.</small>';
       if (f.enabled && f.changed)
         body += `<p class="fc-change">추천 변경 · ${h(f.before)} → ${h(result.actions[0].title)}</p>`;
     } else {
@@ -267,6 +282,9 @@ window.ForecastPanel = (() => {
       localStorage.setItem(key, JSON.stringify(next));
     } catch {
       return tip('설정을 저장하지 못했습니다. 이전 내용을 유지합니다.');
+    }
+    for (const prior of Object.values(S.seen)) {
+      if (seen[prior.species]?.hpPercent !== prior.hpPercent) TrackPanel.edited('foe', prior.species);
     }
     S = next;
     if (bench.length || S.tracker?.book) save();

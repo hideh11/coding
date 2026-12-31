@@ -64,6 +64,7 @@ window.RivalPanel = (() => {
         likelyRepeat: choice ? [...recent][0] : '',
         species: raw.species, best: solved.best, used: solved.used,
         stats: solved.stats || [], samples: solved.extremes || solved.candidates || [],
+        closest: solved.candidates || [],
       };
     }
     return foe;
@@ -256,7 +257,7 @@ window.RivalPanel = (() => {
     const observed = result?.best && !raw.formGuess;
     const note = !observed ? raw.formGuess ? '상대 폼을 확인한 뒤 보정할 수 있습니다.' :
       result?.reason || '같은 턴의 두 기술 또는 한 번의 공격 전후 HP가 필요합니다.' :
-      '관측 '+result.used+'건과 일치하는 표본 중 대표 조합입니다. 미관측 수치는 기존 샘플의 영향을 받습니다.';
+      '관측 '+result.used+'건과 일치하는 대표 조합입니다. 근거가 부족한 잔여 포인트는 미배정으로 남을 수 있습니다.';
     const item = itemName(build.item) + (raw.itemState==='removed' ? ' (제거)' :
       raw.itemState==='used' || raw.itemConsumed ? ' (소모)' : '');
     const lines = observed && result.stats?.length ?

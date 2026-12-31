@@ -23,13 +23,16 @@
       past = new Map();
     for (const species of ctx.preview || [])
       if (num(species)) lineup.set(num(species), { species, hpPercent: 100, seen: false });
-    for (const p of Object.values(ctx.seen || {})) {
+    // A plate can disappear before the next one stabilizes. The previous
+    // opponent may still be in lastFoe instead of the reserve map.
+    for (const p of [ctx.lastFoe, ...Object.values(ctx.seen || {})]) {
       const k = num(p?.species);
       if (k && k !== current && past.get(k)?.hpPercent !== 0)
         past.set(k, {
           species: p.species,
           seen: true,
           hpPercent: health(p),
+          ...(p.pendingFaint ? { pendingFaint: true } : {}),
           status: p.status || '',
           ...(p.itemState ? { itemState: p.itemState } : {}),
           ...(p.itemConsumed ? { itemConsumed: true } : {}),
@@ -44,10 +47,10 @@
         (lineup.has(current) && [...past.keys()].every((k) => lineup.has(k)))) &&
       lineup.size <= 6 &&
       past.size <= 2;
-    const possible = past.size === 2 ? new Map(past) : new Map([...lineup, ...past]);
+    const possible = past.size >= 2 ? new Map(past) : new Map([...lineup, ...past]);
     possible.delete(current);
     const targets = [...possible.values()]
-      .filter((p) => p.hpPercent > 0)
+      .filter((p) => p.hpPercent > 0 && !p.pendingFaint)
       .sort((a, b) => num(a.species) - num(b.species));
     return {
       consistent,
@@ -235,7 +238,8 @@
   function probabilities(f, model) {
     const { complete, x, z } = f;
     const scores = z.map((row, j) =>
-      f.invalidTargets?.[j] ? -Infinity : row.reduce((v, a, i) => v + model.target[i] * a, 0),
+      f.invalidTargets?.[j] || !f.targets[j] || g.Coach?.fainted(f.targets[j]) || f.targets[j].pendingFaint
+        ? -Infinity : row.reduce((v, a, i) => v + model.target[i] * a, 0),
     );
     const highest = max(scores);
     const denom = Number.isFinite(highest) ? scores.reduce((s, v) => s + Math.exp(v - highest), 0) : 0;
@@ -263,7 +267,7 @@
           ? 1 - p
           : 0
         : (1 - p - pivot) * predict(model.status, x);
-    return { p, attack: Math.max(0, 1 - p - pivot - status), pivot, status, targets, complete };
+    return { p, attack: Math.max(0, 1 - p - pivot - status), pivot, status, targets, complete, reserve: !noReserve };
   }
   function switchTarget(t, field) {
     return Coach.entry(Coach.opponent(t).foe, field, field.defenderSide || {})?.p || null;

@@ -5,7 +5,7 @@ from upgrade_ui import ROOT, URL, session
 
 
 def run(browser):
-    ctx, page, js, click, upgrade, errors = session(browser, os.environ.get('QA_APK', ROOT/'dist/TurnCoach-1.14.8.apk'))
+    ctx, page, js, click, upgrade, errors = session(browser, os.environ.get('QA_APK', ROOT/'dist/TurnCoach-1.14.9.apk'))
     ctx.add_init_script('window.Turn={expand:()=>{},pause:()=>{},keyboard:()=>{},ready:()=>{}}')
     js("""()=>{
       S.team[0].item='none'; S.example=false;S.source='직접 입력';

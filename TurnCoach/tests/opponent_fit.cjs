@@ -84,6 +84,46 @@ assert.ok(run([tied,{...tied,first:'own'}],foe).best);
 const offGrid = { ...order, me:{...me, nature:'Serious', points:{spe:5}} };
 const equal = run([offGrid,{...offGrid,first:'own'}],{...raw,item:'none',nature:'Serious'});
 assert.deepEqual(equal.ranges.spe,[26,26]);
+// A lower speed cap or a weak hit does not establish that the remaining
+// points went into HP and defence. The old fit turned HP 2 into 32 here.
+const shark = {species:'Garchomp', nature:'Jolly', ability:'Rough Skin', item:'none', hpPercent:100};
+const speedCap = {...order, me:{...me,points:{spe:8}}, foe:shark, foeMove:'Dragon Claw', first:'own'};
+const slower = run([speedCap],shark);
+assert.ok(slower.best.points.spe <= 8);
+const weakHit = {...incoming, foe:shark, move:'Earthquake', beforeHP:185, afterHP:110};
+const weaker = run([weakHit],shark);
+assert.equal(weaker.best.points.atk,0);
+for (const measured of [slower,weaker,run([speedCap,weakHit],shark)]) {
+  assert.ok(measured.best);
+  for (const k of ['hp','def','spd']) {
+    const v = TURN_PRIOR.Garchomp.points[k];
+    assert.deepEqual(measured.ranges[k],[v,v]);
+  }
+}
+const scizor = {species:'Scizor',ability:'Technician',nature:'Adamant',points:{hp:32,atk:32,spd:2},hpPercent:100};
+const punch = estimate => B.calculate(scizor,C.effective({...shark,...estimate,hpPercent:31}),'Bullet Punch');
+assert.equal(punch(slower.best).immediateKOChance,1);
+const bulky = {...shark,points:{hp:32,atk:32,def:2}};
+const confirmed = run([speedCap],bulky);
+assert.ok(punch(confirmed.best).immediateKOChance < 1);
+assert.equal(confirmed.best.points.hp,32);
+// One ordinary low roll does not outweigh the prior. Keep compatible bulky
+// alternatives, and use roll frequencies when the same defence is tested
+// more than once. Dropping one observation must restore the single-hit fit.
+const dragon = {species:'Dragonite',ability:'Inner Focus',nature:'Adamant',item:'none',hpPercent:100};
+const slide = {...outgoing,foe:dragon,move:'Rock Slide',after:46};
+const normal = B.calculate(C.effective(me),C.effective({...dragon,points:TURN_PRIOR.Dragonite.points}),'Rock Slide');
+assert.equal(Math.round(normal.min*100/normal.maxHP),54);
+const initial = run([slide],dragon);
+assert.deepEqual(initial.best.points,TURN_PRIOR.Dragonite.points);
+assert.ok(initial.ranges.def[1] > 0);
+const unrelated = {...order,foe:dragon,foeMove:'Dragon Claw',first:'own'};
+assert.deepEqual(run([slide,unrelated],dragon).best,initial.best);
+const repeated = run([slide,{...slide,before:84,after:30}],dragon);
+assert.ok(repeated.best.points.def > 0 || repeated.best.points.hp > initial.best.points.hp);
+assert.deepEqual(run([slide],dragon).best,initial.best);
+const tank = run([{...slide,after:64}],dragon);
+assert.ok(tank.best.points.hp >= 16 && tank.best.points.def >= 16);
 const glide = {...order,me:{species:'Rillaboom',nature:'Adamant',hpPercent:100},
   ownMove:'Grassy Glide',field:{terrain:'Grassy'}};
 const ignored = [
@@ -121,4 +161,4 @@ const matchZ = run([{...order,foe:z,foeMove:'Draco Meteor'}],z);
 assert.ok(matchZ.best && matchZ.items.length===1 && matchZ.best.item==='Garchompite Z');
 assert.equal(run([{...order,foe:z,foeMove:'Draco Meteor'}],{...z,item:'Choice Scarf'}).best,null);
 assert.equal(run([order],{...raw,points:{spe:33}}).best,null);
-console.log('Opponent fit passed: damage rolls, observed stages, screens, speed ties, order, items and fixed forms.');
+console.log('Opponent fit passed: damage rolls, single and repeated hits, priority KO, observed stages, screens, speed ties, order, items and fixed forms.');

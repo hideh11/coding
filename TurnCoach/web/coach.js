@@ -8,7 +8,8 @@
   const species = byName(data.species),
     moves = byName(data.moves);
   const items = byName(data.items),
-    abilities = byName(data.abilities);
+    abilities = byName(data.abilities),
+    natures = byName(data.natures);
   const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
   const percent = (x) => Math.round(x * 100) + '%';
   const span = (r) => r.minPercent + '~' + r.maxPercent + '%';
@@ -370,6 +371,34 @@
     return { foe, opts, source, inferred: inferred.length ? ' · 가정 ' + inferred.join('/') : '' };
   }
 
+  // The single prior can be a bulky set even for an attacker. For an
+  // unmeasured target, test one legal offensive spread as a conditional
+  // alternative. Do not change the opponent used for the main calculation.
+  function offensiveAlternative(raw, inferred, defense) {
+    if (raw.points || raw.evs || Number.isFinite(raw.currentHP)) return null;
+    const fit = raw.liveFit?.species === inferred.species ? raw.liveFit : null;
+    const measured = new Set(fit?.stats || []);
+    if (measured.has('hp') || measured.has(defense)) return null;
+    const points = { ...inferred.points };
+    if (!(points.hp > 2 || points[defense] > 0)) return null;
+    const nature = natures.get(inferred.nature);
+    const offense = ['atk','spa'].includes(nature?.plus) ? nature.plus :
+      (points.atk || 0) >= (points.spa || 0) ? 'atk' : 'spa';
+    const offensiveItem = ['Choice Band','Choice Specs','Choice Scarf','Life Orb'].includes(inferred.item);
+    // Avoid treating a defensive/support set as a speed attacker just
+    // because the theoretical 0/0 damage maximum would get a KO.
+    if (!offensiveItem && (!(points[offense] > 0) ||
+        ![offense,'spe'].includes(nature?.plus) || nature?.minus === 'spe')) return null;
+    points.hp = Math.min(2, points.hp || 0);
+    points[defense] = 0;
+    for (const k of [offense, 'spe']) {
+      if (measured.has(k)) continue;
+      const left = 66 - Object.values(points).reduce((sum, v) => sum + v, 0);
+      points[k] = Math.min(32, (points[k] || 0) + left);
+    }
+    const target = { ...inferred, points };
+    return B.validatePokemon(target).valid ? target : null;
+  }
   function accuracy(m, a, b, field, hits) {
     if (m.accuracy === true || [a.ability, b.ability].includes('No Guard')) return 1;
     if (
@@ -1018,6 +1047,7 @@
     rank,
     learn,
     opponent,
+    offensiveAlternative,
     observedRanks,
     usage,
     attack,

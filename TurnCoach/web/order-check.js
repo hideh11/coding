@@ -281,6 +281,9 @@
       const first = damaging && (mainHits.length ? mainHits.map((h) => h.priority) : [0]).every(
         (theirs) => !order(mine, theirs, scenarios[0].speed, me, foe, field, true).before,
       );
+      // A different investment can also change the opponent's speed.
+      // Only a strictly higher bracket preserves order across those builds.
+      const priorityLead = damaging && mine > 0 && mainHits.every(h => h.priority < mine);
       let canFallFirst = false;
       let worst;
       for (const plan of scenarios) {
@@ -333,6 +336,7 @@
       if (!worst) {
         result.set(action, {
           first,
+          priorityLead,
           canFallFirst,
           note: '',
           summary: '',
@@ -369,6 +373,7 @@
       const penalty = Math.round(100 * risk * (plan.main ? cost : 9)) / 100;
       result.set(action, {
         first,
+        priorityLead,
         canFallFirst,
         note,
         summary,

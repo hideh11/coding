@@ -18,7 +18,7 @@ from upgrade_ui import bundle
 
 
 def run(browser):
-    default = ROOT / 'dist/TurnCoach-1.14.8.apk'
+    default = ROOT / 'dist/TurnCoach-1.14.9.apk'
     target = os.getenv('QA_APK')
     current = bundle(Path(target)) if target else bundle(default) if default.exists() else None
     prior = os.getenv('QA_PREVIOUS_PHOTO')

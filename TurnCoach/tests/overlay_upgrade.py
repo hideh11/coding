@@ -14,7 +14,7 @@ from upgrade_ui import ROOT, TYPES, bundle
 
 ORIGIN = 'https://turncoach.invalid'
 OLD = Path(os.getenv('QA_PREVIOUS_130', ROOT / 'dist/TurnCoach-1.13.0.apk'))
-CURRENT = Path(os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.8.apk'))
+CURRENT = Path(os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.9.apk'))
 
 
 def run(browser):

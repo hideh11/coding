@@ -64,7 +64,9 @@ assert.equal(scenario['Grassy Glide'].text, '21~43.3%');
 assert.equal(scenario['Wood Hammer'].text, '46.4~70%');
 assert.equal(scenario['Wood Hammer'].koFloor, 0);
 assert.equal(scenario['Wood Hammer'].koCeiling, 1);
-assert(scenario['Wood Hammer'].penalty > 0);
+assert.equal(scenario['Wood Hammer'].reference, '70%');
+assert.equal(scenario['Wood Hammer'].penalty, 0, 'Unsupported max bulk is a bound, not a ranking penalty');
+assert.equal(scenario['Grassy Glide'].reference, '36.2~43.3%');
 assert.match(scenario['Wood Hammer'].note, /이론 46.4~93.7%/);
 assert.match(scenario['Knock Off'].note, /도구 없음/);
 const bulky = target(rotom.species, {

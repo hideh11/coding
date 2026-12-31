@@ -72,6 +72,7 @@ window.TrackPanel = (() => {
     pending = null;
   const recent = new Map();
   const lastRanks = new Map();
+  const departures = new Map(), zeroPlates = new Map();
   // Never persist camera observations, menu state or countdown readings.
   const watch = TurnWatch.create();
   let turnCheck = false;
@@ -193,18 +194,21 @@ window.TrackPanel = (() => {
       if (!out?.text) return;
       const parsed = EventText.parse(out.text, ctx());
       const changes = parsed.filter(isScreen);
-      // Never replay a log automatically. Only propose unrecorded changes
-      // for an active combatant and keep each proposal on its source turn.
+      // Never replay a log automatically. A named knockout may describe
+      // a Pokémon already replaced; a rank change must still be active.
       const ranks = parsed.filter((e) => e.kind === 'boost' &&
         e.species === target(e)?.species && !B.dead(target(e)) &&
         lastRanks.get(rankId(e))?.turn !== completed &&
         !tracker.log.some((line) => line.turn === completed && line.text.includes(' ' + B.stats[e.key] + ' ') &&
           (e.side === 'foe' ? line.text.startsWith('상대 ') : line.text.startsWith('내 '))));
-      if (ranks.length && !pending) pending = {
-        events: ranks.map((e) => ({ ...e, baseline: stage(e), review: true, sourceTurn: completed })),
+      // The history screen shows a completed turn. A KO there can recover
+      // a missing bench record, never overwrite a currently visible slot.
+      const review = [...ranks, ...namedFaints(out.text, true).filter(e => e.bench)];
+      if (review.length && !pending) pending = {
+        events: review.map((e) => ({ ...e, baseline: stage(e), review: true, sourceTurn: completed })),
         match: match(), history: true,
       };
-      if (!changes.length && !ranks.length) return;
+      if (!changes.length && !review.length) return;
       for (const e of changes) suggest(e, completed, '최신 대전 기록');
       render();
     } catch {
@@ -309,7 +313,11 @@ window.TrackPanel = (() => {
   let statusSample = null, statusReview = null;
   const confirmed = {};
   function interrupt(disconnected = false) {
-    if (disconnected) confirmed.own = confirmed.foe = null;
+    if (disconnected) {
+      confirmed.own = confirmed.foe = null;
+      departures.clear();
+      zeroPlates.clear();
+    }
     statusSample = null;
     forgetCounter();
     rankPrefix = null;
@@ -334,17 +342,20 @@ window.TrackPanel = (() => {
     const t = B.info(S);
     if (finished() || !Number.isInteger(to) || to <= t.turn || to > 999) return false;
     if (!fromMenu) interrupt();
-    // Keep just the immediately preceding turn's rank corrections. Other
-    // pending events are not safe to carry into a new command.
-    const carry = (fromMenu || fromLog) && to === t.turn + 1 && pending && pending.match === match() && !pending.history
-      ? pending.events.filter((e) => e.kind === 'boost' && !e.carried &&
-          e.species === target(e)?.species && !B.dead(target(e)) && e.baseline === stage(e)) : [];
+    // A named outgoing slot stays unavailable pending review. Other
+    // corrections are only valid across one automatic turn boundary.
+    const adjacent = (fromMenu || fromLog) && to === t.turn + 1;
+    const carry = pending && !pending.history ? pending.events.filter((e) =>
+      e.species === target(e)?.species && !B.dead(target(e)) &&
+      (e.bench || (adjacent && pending.match === match() && !e.carried &&
+        (e.kind === 'faint' || (e.kind === 'boost' && e.baseline === stage(e)))))) : [];
     pending = null;
     turnCheck = false;
     const changed = record(() => {
       if (B.advance(S, to, via)) {
         B.note(S, to + '턴 시작', via);
-        if (carry.length) pending = { events: carry.map((e) => ({ ...e, carried: true, sourceTurn: to - 1 })), match: match() };
+        if (carry.length) pending = { events: carry.map((e) => e.bench ? e :
+          { ...e, carried: true, sourceTurn: to - 1 }), match: match() };
       }
     });
     if (changed && undo) undo.turn = true;
@@ -402,7 +413,7 @@ window.TrackPanel = (() => {
     // an independently confirmed turn or be replayed on a different matchup.
     const skipped = !!pending;
     if (advance(hit.next, '명령 복귀 · ' + hit.cause, true))
-      tip(hit.next + '턴 · ' + hit.cause + (pending ? ' · 직전 랭크 확인' :
+      tip(hit.next + '턴 · ' + hit.cause + (pending ? ' · 직전 기록 확인' :
         skipped ? ' · 미확인 메시지 제외' : ''));
   }
 
@@ -416,6 +427,8 @@ window.TrackPanel = (() => {
     epoch++;
     undo = pending = null;
     recent.clear();
+    departures.clear();
+    zeroPlates.clear();
     lastRanks.clear();
     window.MessageReader?.reset();
   }
@@ -523,7 +536,7 @@ window.TrackPanel = (() => {
       .map((e) => `<li><b>${e.turn}턴</b> ${h(e.text)} <small>${h(e.via)}</small></li>`)
       .join('');
     const preview = pending
-      ? `<div class="tc-pending"><b>${pending.history ? '최신 기록 ' + pending.events[0].sourceTurn + '턴 · 아직 적용되지 않은 변화만 선택' : pending.events.some((e) => e.carried) ? '직전 턴 랭크 확인' : '메시지 확인'}</b>${pending.events.map((e, i) => toggle('event' + i, h(B.describe(e)), !pending.history)).join('')}<div class="pair">${btn('trackDismiss', '무시', 'soft')}${btn('trackAccept', '반영', 'primary')}</div></div>`
+      ? `<div class="tc-pending"><b>${pending.history ? '최신 기록 ' + pending.events[0].sourceTurn + '턴 · 아직 적용되지 않은 변화만 선택' : pending.events.some((e) => e.carried) ? '직전 턴 변화 확인' : pendingBench().length ? '기절 확인 · 확인 전까지 후속에서 제외' : '메시지 확인'}</b>${pending.events.map((e, i) => toggle('event' + i, h(B.describe(e)), !pending.history)).join('')}<div class="pair">${btn('trackDismiss', '무시', 'soft')}${btn('trackAccept', '반영', 'primary')}</div></div>`
       : '';
     sheet(
       'track',
@@ -594,7 +607,36 @@ window.TrackPanel = (() => {
   function match(turn = B.info(S).turn) {
     return JSON.stringify([S.spSlot, S.active, slotId(mine()?.species), slotId(activeFoe()?.species), turn]);
   }
-  const target = (e) => (e.side === 'own' ? mine() : activeFoe());
+  const target = (e) => e.bench ? B.bench(S, e) : e.side === 'own' ? mine() : activeFoe();
+  function healthPlate(side, bar) {
+    // A single good frame is a hint, not proof. A second zero is handled
+    // normally by observeHP. A later positive reading cancels this hint.
+    const p = target({side});
+    if (bar.hp === 0 && bar.hpConfidence >= .85 && bar.confidence >= .85 && p?.species && !B.dead(p))
+      zeroPlates.set(side, {species:p.species, at:Date.now()});
+    else zeroPlates.delete(side);
+  }
+  function depart(side, p) {
+    const zero = zeroPlates.get(side);
+    departures.delete(side);
+    zeroPlates.delete(side);
+    if (!p?.species || B.dead(p)) return;
+    const now = Date.now(), t = B.info(S);
+    departures.set(side, {p, tracker:t, turn:t.turn, at:now});
+    const e = {kind:'faint', key:'', side, species:p.species, value:true, bench:true, sourceTurn:t.turn};
+    if (pending?.history) return;
+    const existing = pending?.events.find(x => x.kind === 'faint' && x.side === side && x.species === p.species);
+    if (existing) existing.bench = true;
+    else if (zero?.species === p.species && now - zero.at < 8000) {
+      pending ??= { events:[], match:match() };
+      pending.events.push(e);
+      tip(who(e) + ' HP 0 추정 · 확인 전까지 후속에서 제외');
+    }
+  }
+  function pendingBench() {
+    if (!pending || pending.history) return [];
+    return pending.events.filter(e => e.bench).map(target).filter(p => p && !B.dead(p));
+  }
   const who = (e) => (e.side === 'own' ? '내 ' : '상대 ') + shortName(e.species);
   const signed = (n) => (n > 0 ? '+' : '') + n;
   const eventId = (e) => JSON.stringify([e.kind, e.side, e.kind === 'boost' ? slotId(e.species) : e.species, e.key, e.value, e.item, e.absolute]);
@@ -604,12 +646,15 @@ window.TrackPanel = (() => {
     pruneScreens();
     if (!pending) return;
     if (pending.match !== match()) {
-      pending = null;
-      return;
+      // Only an explicit KO tied to the departed slot survives a switch.
+      pending.events = pending.events.filter(e => !pending.history && e.bench && e.kind === 'faint' &&
+        target(e) && !B.dead(target(e)));
+      pending.match = match();
     }
     // A pending relative change is valid only against the observed rank.
     // An independent edit must not add that delta a second time.
     pending.events = pending.events.filter((e) => {
+      if (e.bench) return !!target(e) && !B.dead(target(e));
       if (e.kind !== 'boost') return !e.species || e.species === target(e)?.species;
       if (B.dead(target(e)) || !sameSlot(e.species, target(e)?.species) || stage(e) !== e.baseline) return false;
       e.species = target(e).species;
@@ -622,7 +667,10 @@ window.TrackPanel = (() => {
   }
   function edited(side, species, before, after) {
     epoch++;
+    zeroPlates.delete(side);
+    if (departures.get(side)?.p.species === species) departures.delete(side);
     if (!pending || !species) return;
+    pending.events = pending.events.filter(e => e.kind !== 'faint' || e.side !== side || e.species !== species);
     for (const e of pending.events) {
       if (e.kind === 'boost' && e.side === side && e.species === species &&
           (before?.[e.key] || 0) !== (after?.[e.key] || 0)) markRank(e);
@@ -734,6 +782,7 @@ window.TrackPanel = (() => {
     if (duplicate) return label + ' · 이미 HP 0으로 기록됨';
     const verdict = MatchBook.outcome();
     if (verdict) return label + ' · ' + (verdict === 'unknown' ? '결과 확인' : MatchBook.labels[verdict]);
+    if (e.bench) return label + ' · 후속 후보에서 제외';
     if (e.side === 'foe') return label + ' · 상대 후속 대기';
     if (mine()?.species !== e.species) return label + ' · 후속 후보에서 제외';
     return label + (team().some((x) => !B.dead(x)) ? ' · 다음 출전 선택' : ' · 선출 전원 기절');
@@ -802,7 +851,7 @@ window.TrackPanel = (() => {
         }
         if (e.kind === 'faint') recent.set(faintId(e), Date.now());
         if (e.kind === 'boost') markRank(e);
-        if (e.kind === 'clearBoosts' || e.kind === 'faint') resetRanks(e.side);
+        if (e.kind === 'clearBoosts' || (e.kind === 'faint' && !e.bench)) resetRanks(e.side);
         if (e.kind === 'move') lastRanks.clear();
         const message = e.kind === 'boost'
           ? who(e) + ' ' + B.stats[e.key] + ' → ' + signed(target(e).boosts[e.key])
@@ -817,7 +866,7 @@ window.TrackPanel = (() => {
       else if (applied.some((e) => isScreen(e) && e.value && !e.elapsed)) watch.signal('장막·순풍 시작', true);
       else if (applied.some((e) => !e.elapsed && ['side', 'field', 'terrain', 'weather'].includes(e.kind)))
         watch.signal('진영·필드 변화');
-      else if (applied.some((e) => !e.elapsed && ['boost', 'status', 'faint', 'clearBoosts'].includes(e.kind)))
+      else if (applied.some((e) => !e.elapsed && !e.bench && ['boost', 'status', 'faint', 'clearBoosts'].includes(e.kind)))
         watch.signal('대전 상태 변화');
     }
     if (end) {
@@ -901,7 +950,32 @@ window.TrackPanel = (() => {
     }
     return out;
   }
-  function process(text, score, manual, late = false) {
+  // Bind only an explicit result sentence to a known participant. Never
+  // infer a KO from the names in preview, an isolated log row, or a switch.
+  function namedFaints(text, history = false) {
+    if (typeof text !== 'string') return [];
+    const line = text.normalize('NFKC').replace(/\s/g, '');
+    if (!/(?:쓰러졌다|기절했다)/.test(line) || (!history && /로그|기록|리플레이|다시보기|턴/.test(line))) return [];
+    const foe = activeFoe(), seen = { ...S.seen };
+    if (foe?.species) seen[foe.species] = foe;
+    const entries = EventText.parse(text, { team:S.team, active:-1, seen });
+    const found = [];
+    for (const e of entries) {
+      if (e.kind !== 'faint' || !/(?:쓰러졌다|기절했다)$/.test(e.text.replace(/\s/g, ''))) continue;
+      e.bench = target(e)?.species !== e.species;
+      const p = target(e);
+      if (!p || B.dead(p) || (e.side === 'own' && !p.selected)) continue;
+      if (e.bench && !history) {
+        const last = departures.get(e.side);
+        if (last?.p !== p || last.tracker !== S.tracker || S.tracker.turn - last.turn > 1 ||
+            Date.now() - last.at > 8000) continue;
+        e.sourceTurn = last.turn;
+      }
+      found.push(e);
+    }
+    return found;
+  }
+  function process(text, score, manual, late = false, previous = null) {
     if (ReplayPanel.phase()) return;
     for (const [k, time] of recent) if (Date.now() - time > 7500) recent.delete(k);
     prune();
@@ -909,14 +983,23 @@ window.TrackPanel = (() => {
     const queued = new Set(pending?.events.map(eventId) || []);
     let duplicateRank;
     const now = Date.now();
-    if (!manual && !late && score >= 85 && typeof text === 'string' &&
+    if (!manual && !late && !previous && score >= 85 && typeof text === 'string' &&
         text.includes('메가') && readEvolution(text)) {
       rankPrefix = null;
       return;
     }
-    if (!manual && !late) RivalPanel.caution(text);
-    let raw = EventText.parse(text, ctx());
-    if (!manual) {
+    if (!manual && !late && !previous) RivalPanel.caution(text);
+    let raw;
+    if (previous) {
+      raw = namedFaints(text).filter(e => e.bench && previous[e.side] === e.species);
+      if (!raw.length) return;
+    } else {
+      raw = EventText.parse(text, ctx());
+      if (!manual && departures.size) {
+        for (const e of namedFaints(text)) if (e.bench && !raw.some(x => eventId(x) === eventId(e))) raw.push(e);
+      }
+    }
+    if (!manual && !previous) {
       const prior = rankPrefix;
       rankPrefix = null;
       if (!raw.length && !late && prior && prior.match === match() && now >= prior.at && now - prior.at <= 2200)
@@ -927,7 +1010,7 @@ window.TrackPanel = (() => {
       }
     }
     if (raw.some((e) => e.review)) score = Math.min(79, score);
-    const failed = EventText.failed(text);
+    const failed = !previous && EventText.failed(text);
     if (failed) {
       for (const e of raw) if (B.screenEvent(e)) e.failed = true;
       if (!manual && lastCast) {
@@ -941,7 +1024,13 @@ window.TrackPanel = (() => {
     }
     if (late) {
       eventTurn--;
-      raw = raw.filter((e) => isScreen(e) || (e.kind === 'boost' &&
+      // A delayed capture can contain several lines from the previous
+      // turn. A mixed result is not sufficient to zero an active HP bar.
+      // A switch already identified by name can still recover a bench KO.
+      const onlyFaints = raw.every(e => e.kind === 'faint');
+      raw = raw.filter((e) => isScreen(e) || (e.kind === 'faint' && (e.bench || onlyFaints) &&
+        /쓰러졌다|기절했다/.test(e.text.replace(/\s/g, ''))) ||
+        (e.kind === 'boost' &&
         e.species === target(e)?.species && !B.dead(target(e)) &&
         lastRanks.get(rankId(e))?.turn !== B.info(S).turn))
         .map((e) => ({ ...e, elapsed: 1, carried: true, sourceTurn: eventTurn }));
@@ -1052,6 +1141,7 @@ window.TrackPanel = (() => {
     const turn = match(),
       number = B.info(S).turn,
       tracker = B.info(S),
+      actors = { own:mine()?.species, foe:activeFoe()?.species },
       id = epoch;
     try {
       const at = Date.now();
@@ -1060,7 +1150,11 @@ window.TrackPanel = (() => {
       if (id !== epoch || tracker !== B.info(S) ||
           (manual ? modal !== 'track' : !!modal || held || page !== 0 || S.autoMessages === false)) return;
       const late = !manual && tracker.turn === number + 1 && match(number) === turn && Date.now() - at < 3500;
-      if (match() !== turn && !late) return;
+      if (match() !== turn && !late) {
+        if (!manual && out?.text && tracker.turn >= number && tracker.turn <= number + 1 && Date.now() - at < 3500)
+          process(out.text, out.conf || 0, false, tracker.turn !== number, actors);
+        return;
+      }
       if (out?.text) process(out.text, out.conf || 0, manual, late);
       else if (manual) tip('읽을 수 있는 메시지가 없습니다.');
     } catch {
@@ -1129,6 +1223,9 @@ window.TrackPanel = (() => {
     historyFrame,
     statusFrame,
     statusPlate,
+    healthPlate,
+    depart,
+    pendingBench,
     reviewStatus,
     endStatus: () => { statusSample = null; },
     canReviewStatus: () => !!statusSample?.review,
@@ -1201,6 +1298,7 @@ window.TrackPanel = (() => {
       trackPreview: () => process(el('battleText').value, 100, true),
       trackDismiss: () => {
         pending = null;
+        render();
         show();
       },
       trackAccept: () => {
@@ -1214,6 +1312,7 @@ window.TrackPanel = (() => {
             '확인',
           );
         else tip('출전 포켓몬이나 턴이 바뀌어 이전 메시지를 건너뛰었습니다.');
+        render();
         show();
       },
       trackUndo: () => {
@@ -1222,6 +1321,8 @@ window.TrackPanel = (() => {
         turnCheck = false;
         epoch++;
         lastRanks.clear();
+        departures.clear();
+        zeroPlates.clear();
         clearScreens();
         confirmed.own = confirmed.foe = null;
         RivalPanel.reset();

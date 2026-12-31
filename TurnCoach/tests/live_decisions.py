@@ -7,7 +7,7 @@ from upgrade_ui import ROOT, URL, session
 
 
 def run(browser):
-    app = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.8.apk')
+    app = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.9.apk')
     ctx, page, js, click, _, errors = session(browser, app)
     ctx.add_init_script("""window.Turn={
         expand:()=>{},pause:v=>{window.paused=v},ready:()=>{},keyboard:()=>{}
@@ -148,6 +148,24 @@ def run(browser):
     js("()=>{signal('한카리아스의 스피드가 올라갔다!')}")
     assert js("first().name==='Earthquake' && first().choice==='finish'")
     assert '선공 1타' in page.locator('.hero').inner_text()
+    js("""()=>{
+        reset();
+        S.team=[mon('Dragonite',['Extreme Speed','Ice Spinner'],20,
+                     {ability:'Multiscale',points:{atk:32,spe:32}}),
+                 mon('Snorlax',['Body Slam']),mon('Gengar',['Shadow Ball'])];
+        S.foe={...blank('Gyarados',33),boosts:{spe:1}};
+        render();
+    }""")
+    assert js("first().name==='Extreme Speed' && first().choice==='spread'")
+    assert '공격형이면 1타 가능' in page.locator('.recommend small').inner_text()
+    assert '선공 1타 예상' not in page.locator('.recommend small').inner_text()
+    compact('conditional')
+    click('unfold')
+    assert 'HP 2·방어 0' in page.locator('.hero').inner_text()
+    js("()=>{S.foe.points={hp:31,atk:15,def:20};render()}")
+    assert js("first().kind==='switch' && first().choice==='counter'")
+    assert '공격형이면 1타' not in page.locator('.hero').inner_text()
+    print('Priority finish and explicit bulk correction passed in the floating overlay')
     assert not errors, errors
     print('Live finish, possible finish, survival switch and speed boost reranking passed')
     ctx.close()
