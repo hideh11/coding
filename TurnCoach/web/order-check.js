@@ -16,6 +16,18 @@
 
   function speedPlans(me, raw, foe, field) {
     const base = B.battleSpeeds(me, foe, field);
+    const fit = raw.liveFit;
+    if (fit?.species === foe.species && fit.stats.includes('spe')) {
+      const scenarios = [{foe,speed:base,tag:'',main:true}];
+      for (const sample of fit.samples) {
+        const alternative = C.effective({ ...foe, ...sample });
+        const speed = B.battleSpeeds(me, alternative, field);
+        scenarios.push({foe:alternative,speed,tag:'관측 일치 후보',main:false});
+      }
+      const speeds = scenarios.map(x=>x.speed.defender);
+      return { scenarios, text:'스피드 내 ' + base.attacker + ' · 상대 ' +
+        fmt(Math.min(...speeds),Math.max(...speeds)) + ' 추정 · 행동 순서 반영' + (field.isTrickRoom ? ' · 트릭룸' : '') };
+    }
     const hidden = !raw.nature || !(raw.points || raw.evs);
     const allowScarf = !species.get(foe.species)?.requiredItem && !knownItem(raw) && !field.isMagicRoom && foe.ability !== 'Klutz';
     const items = [allowScarf && foe.item === 'Choice Scarf' ? '' : foe.item];
@@ -234,7 +246,7 @@
     const fixed = C.lockedMove(raw, field);
     const legal = (name) => moves.has(name) && species.get(raw.species).moves.includes(name);
     const supplied = [...new Set((raw.moves || []).filter(legal))].slice(0, 4);
-    const confirmed = new Set(fixed ? [fixed] : supplied.length ? supplied : [raw.lastUsed?.name]);
+    const confirmed = new Set(fixed ? [fixed] : supplied.length ? supplied : [raw.lastUsed?.name, ...ctx.observedMoves || []]);
     const candidates = fixed
       ? [fixed]
       : supplied.length

@@ -84,6 +84,8 @@
             ability: p.ability,
             moves: p.moves,
             lastUsed: p.lastUsed,
+            observedMoves: p.observedMoves,
+            liveFit: p.liveFit,
             trapped: p.trapped,
             firstTurn: p.firstTurn,
             taunted: p.taunted,

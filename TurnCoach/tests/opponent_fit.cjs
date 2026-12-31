@@ -1,0 +1,124 @@
+'use strict';
+// Numerical checks for the live opponent estimator. All rows are synthetic.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+global.window = global;
+for (const name of ['data','engine.bundle','prior','coach','opponent-fit']) {
+  vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../web', name+'.js'),'utf8'),{filename:name+'.js'});
+}
+const B = BattleEngine, C = Coach;
+B.setData(CHAMPIONS_DATA);
+const me = { species:'Garchomp', nature:'Jolly', ability:'Rough Skin', item:'none',
+  points:{hp:2,atk:32,spe:32}, hpPercent:100 };
+const raw = { species:'Gyarados', hpPercent:100 };
+const foe = { ...raw, ability:'Moxie', nature:'Adamant', points:{atk:32,spe:32,hp:2}, item:'Choice Scarf' };
+const order = { kind:'order', me, foe:raw, field:{}, first:'foe', ownMove:'Dragon Claw', foeMove:'Waterfall' };
+const outgoing = { kind:'damage', me, foe:raw, field:{}, side:'own', move:'Dragon Claw', before:100, after:48 };
+const incoming = { kind:'damage', me, foe:raw, field:{}, side:'foe', move:'Waterfall', beforeHP:185, afterHP:101 };
+function run(rows, known = raw) {
+  const source = JSON.stringify([rows,known]);
+  const r = OpponentFit.solve(known, {}, {}, rows);
+  assert.equal(JSON.stringify([rows,known]),source);
+  assert.equal(r.used+r.ignored,rows.length);
+  assert.ok(r.tested >= r.matched && r.matched >= r.candidates.length);
+  assert.ok(r.candidates.length<=5 && r.extremes.length<=12);
+  for (const x of [...r.candidates, ...r.extremes]) {
+    assert.ok(B.validatePokemon(C.effective({...known,...x})).valid);
+    assert.deepEqual(Object.keys(x.points),['hp','atk','def','spa','spd','spe']);
+    assert.ok(r.items.includes(x.item) && r.natures.includes(x.nature));
+    if (known.item) assert.equal(x.item,known.item);
+    if (known.nature) assert.equal(x.nature,known.nature);
+    if (known.points) for (const [k,v] of Object.entries(known.points)) assert.equal(x.points[k],v);
+  }
+  if (r.best) assert.deepEqual(r.candidates[0],r.best);
+  return r;
+}
+assert.equal(run([]).best,null);
+const scarf = run([order]);
+assert.deepEqual(scarf.items,['Choice Scarf']);
+assert.equal(scarf.best.item,'Choice Scarf');
+assert.deepEqual(scarf.stats,['spe']);
+const all = run([outgoing, incoming, order]);
+assert.equal(all.used,3);
+assert.ok(all.best);
+assert.deepEqual(all.items,['Choice Scarf']);
+assert.equal(all.conflicts,0);
+for (const c of [all.best,...all.extremes]) {
+  const p = {...raw,...c,ability:'Intimidate'};
+  const speed = B.battleSpeeds(C.effective(me),p);
+  assert.ok(speed.defender>=speed.attacker);
+  assert.ok(B.calculate(p,C.effective(me),'Waterfall').rolls.includes(84));
+  const r = B.calculate(C.effective(me),p,'Dragon Claw');
+  assert.ok(r.rolls.some(d => Math.abs(100*d/r.maxHP-52)<=2));
+}
+const band = {...incoming,afterHP:49};
+const high = run([band]);
+assert.deepEqual(high.items,['Choice Band']);
+assert.deepEqual(high.ranges.atk,[32,32]);
+assert.ok(high.natures.every(n => CHAMPIONS_DATA.natures.find(t=>t.name===n).plus==='atk'));
+const conflict = run([band,order]);
+assert.ok(conflict.conflicts && !conflict.best && !conflict.matched);
+// The same high damage is possible without a band at +1. Do not
+// retroactively apply a current boost to an earlier observation.
+const boosted = run([{...band,foe:{...raw,boosts:{atk:1}}}],{...raw,item:'none'});
+assert.ok(boosted.best);
+assert.equal(run([band],{...raw,item:'none',boosts:{atk:1}}).best,null);
+const special = {...me,nature:'Modest',points:{hp:2,spa:32,spe:32}};
+const meteor = {...outgoing,me:special,move:'Draco Meteor',after:79};
+const vest = run([meteor]);
+assert.deepEqual(vest.items,['Assault Vest']);
+assert.deepEqual(vest.stats,['hp','spd']);
+assert.ok(vest.ranges.spd[0]>=16);
+assert.equal(run([meteor],{...raw,observedMoves:['Protect']}).best,null);
+assert.equal(run([order],{...raw,choiceHint:null}).best,null);
+assert.ok(run([{...order,field:{isTrickRoom:true}}],{...raw,item:'none'}).best);
+assert.ok(run([{...order,field:{defenderSide:{isTailwind:true}}}],{...raw,item:'none'}).best);
+assert.equal(run([{...order,field:{isMagicRoom:true}}]).best,null);
+assert.equal(run([order],{...raw,item:'Quick Claw'}).used,0);
+const tied = { ...order,me:foe,foe,ownMove:'Waterfall' };
+assert.ok(run([tied,{...tied,first:'own'}],foe).best);
+// Neutral Garchomp with five speed points and neutral Gyarados
+// with 26 both have 127 Speed. A coarse grid alone misses this tie.
+const offGrid = { ...order, me:{...me, nature:'Serious', points:{spe:5}} };
+const equal = run([offGrid,{...offGrid,first:'own'}],{...raw,item:'none',nature:'Serious'});
+assert.deepEqual(equal.ranges.spe,[26,26]);
+const glide = {...order,me:{species:'Rillaboom',nature:'Adamant',hpPercent:100},
+  ownMove:'Grassy Glide',field:{terrain:'Grassy'}};
+const ignored = [
+  glide, {...order,ownMove:'Protect'}, {...order,first:'ally'}, {...order,foeMove:'Avalanche'},
+  {...order,foe:{...raw,species:'Gyarados-Mega'}}, {...incoming,afterHP:0}, {...incoming,afterHP:186},
+  {...incoming,critical:true}, {...incoming,indirect:true}, {...incoming,hits:2}, {...outgoing,after:0},
+  {...outgoing,move:'Scale Shot'}, {...outgoing,move:'Protect'}, {...outgoing,move:'unknown'},
+  {...outgoing,after:101}, {...incoming,move:'Dragon Claw'}, null, {}
+];
+assert.equal(run(ignored).used,0);
+assert.equal(run([...ignored,order]).used,1);
+// Exact current HP requires an actual damage roll, not just its two bounds.
+const fixed = {...foe,item:'Choice Band'};
+const roll = B.calculate(fixed,C.effective(me),'Waterfall');
+for (const hit of new Set(roll.rolls)) {
+  const r = run([{...incoming,foe:fixed,beforeHP:roll.maxHP,afterHP:roll.maxHP-hit}],fixed);
+  assert.ok(r.best && r.matched===1);
+}
+const hole = Array.from({length:roll.max-roll.min},(_,i)=>i+roll.min).find(d=>!roll.rolls.includes(d));
+assert.ok(hole);
+assert.equal(run([{...incoming,foe:fixed,afterHP:185-hole}],fixed).best,null);
+// A mutable manual observation must invalidate its earlier cached evidence.
+const revised = {...incoming};
+assert.notEqual(run([revised]).best.item,'Choice Band');
+revised.afterHP=49;
+assert.equal(run([revised]).best.item,'Choice Band');
+revised.field={attackerSide:{isReflect:true}};
+assert.equal(run([revised]).best,null);
+const screen = {attackerSide:{isReflect:true}};
+const blocked = B.calculate(fixed,C.effective(me),'Waterfall',{defenderSide:{isReflect:true}});
+assert.ok(run([{...incoming,foe:fixed,field:screen,afterHP:185-blocked.min}],fixed).best);
+assert.equal(run([{...incoming,foe:fixed,field:screen,afterHP:185-roll.max}],fixed).best,null);
+const z = {species:'Garchomp-Mega-Z',hpPercent:100};
+const matchZ = run([{...order,foe:z,foeMove:'Draco Meteor'}],z);
+assert.ok(matchZ.best && matchZ.items.length===1 && matchZ.best.item==='Garchompite Z');
+assert.equal(run([{...order,foe:z,foeMove:'Draco Meteor'}],{...z,item:'Choice Scarf'}).best,null);
+assert.equal(run([order],{...raw,points:{spe:33}}).best,null);
+console.log('Opponent fit passed: damage rolls, observed stages, screens, speed ties, order, items and fixed forms.');

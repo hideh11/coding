@@ -54,10 +54,19 @@
     const statsKnown = hpKnown && !!input.nature;
     const base = C.effective(inferred);
     const out = [{ target: base, label: '' }];
+    const fit = input.liveFit;
+    const measured = fit?.species === base.species && fit.stats.includes(def) && fit.stats.includes('hp');
+    if (measured) {
+      for (const sample of fit.samples) {
+        const target = C.effective({ ...base, ...sample });
+        if (!hpKnown && Number.isFinite(input.hpPercent)) delete target.currentHP;
+        out.push({target, label:'관측에 맞는 내구 후보'});
+      }
+    }
     const bulk = { ...base };
     // The two changed stats cost 64 points in total. Never copy a full
     // offensive 66-point spread on top of that; never overwrite known stats.
-    if (!statsKnown) {
+    if (!measured && !statsKnown) {
       if (!hpKnown) bulk.points = { hp: 32, [def]: 32 };
       if (!input.nature) bulk.nature = def === 'def' ? 'Bold' : 'Calm';
       const label = [
@@ -82,7 +91,7 @@
       !input.itemState &&
       !input.itemLost &&
       !input.itemConsumed;
-    if (unknownItem) {
+    if (unknownItem && !measured) {
       // A removable item is a prerequisite for the Knock Off boost. For
       // special attacks compare an Assault Vest only when consistent with
       // the *observed* moves. Do not use imputed moves to exclude this build.

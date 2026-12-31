@@ -5,7 +5,7 @@ from upgrade_ui import ROOT, URL, session
 
 
 def run(browser):
-    apk = os.environ.get('QA_APK', ROOT / 'dist/TurnCoach-1.14.7.apk')
+    apk = os.environ.get('QA_APK', ROOT / 'dist/TurnCoach-1.14.8.apk')
     ctx, page, js, click, _, errors = session(browser, apk)
     page.set_default_timeout(5000)
 

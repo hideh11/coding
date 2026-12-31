@@ -41,7 +41,8 @@ window.ManualPanel = (() => {
   }
   function currentFoe(src) {
     if (!sp(src?.species)) return null;
-    const forecast = Coach.opponent(copy(src), field, copy(S.seen || {}));
+    const calibrated = RivalPanel.informed(src);
+    const forecast = Coach.opponent(copy(calibrated), field, copy(S.seen || {}));
     const guess = [];
     if (forecast.foe.species !== src.species || src.formGuess) guess.push('폼');
     if (!src.nature) guess.push('성격');
@@ -49,8 +50,9 @@ window.ManualPanel = (() => {
     if (!src.ability && !src.abilityState) guess.push('특성');
     if (!src.item && !src.itemState && !src.itemConsumed && !src.itemLost) guess.push('도구');
     if (!src.moves?.some(Boolean) && !src.lockedMove && !src.choiceMove) guess.push('기술');
-    return profile(forecast.foe, guess.length ? '추정 포함' : '대전 정보',
-      guess.length ? '불러올 때 추정한 항목 · ' + guess.join(', ') : '');
+    return profile(forecast.foe, calibrated.liveFit ? '관측 반영 · 추정' : guess.length ? '추정 포함' : '대전 정보',
+      (calibrated.liveFit ? '대전 관측 반영 · ' : '') +
+      (guess.length ? '불러올 때 추정한 항목 · ' + guess.join(', ') : ''));
   }
   function open() {
     if (!B.dataStatus().revision) B.setData(d);

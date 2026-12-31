@@ -408,6 +408,7 @@ window.TrackPanel = (() => {
 
   function reset() {
     blockedHeader = null;
+    RivalPanel.reset();
     statusReview = confirmed.own = confirmed.foe = null;
     clearScreens();
     interrupt();
@@ -563,7 +564,7 @@ window.TrackPanel = (() => {
    ${toggle('autoTurns', '플로팅 중 턴 자동 추적', watchOn())}
    <small>명령 화면이 돌아오면 HP, 교체, 기술 메시지와 선택 시간을 비교합니다. 턴이 밀렸다면 게임의 ‘로그 확인’에서 최신 페이지를 약 2초간 보여 주세요. 마지막으로 끝난 턴을 두 번 확인해 다음 턴으로 맞춥니다. 예를 들어 로그가 6턴이면 현재는 7턴입니다.</small>
    ${toggle('autoRead', '플로팅 중 메시지·랭크 자동 인식', S.autoMessages !== false)}
-   <small>양쪽 이름과 HP가 보인 뒤 게임의 ‘상태 확인’을 열고 원하는 쪽을 선택하세요. 같은 랭크 표를 두 번 읽으면 해당 포켓몬의 7개 랭크를 맞춥니다. 표와 위쪽 아이콘을 가리지 마세요.</small>
+   <small>대전 중 상승·하락 결과가 보이면 실시간으로 랭크를 기록합니다. 누락을 보정하려면 양쪽 이름과 HP가 보인 뒤 게임의 ‘상태 확인’을 열고 원하는 쪽을 선택하세요. 같은 랭크 표를 두 번 읽으면 해당 포켓몬의 7개 랭크를 맞춥니다. 표와 위쪽 아이콘을 가리지 마세요.</small>
    <small>실험 기능입니다. 화면 하단의 짧은 문구는 놓칠 수 있습니다. 확실하지 않은 결과는 확인 후 적용합니다. 기절을 잘못 읽었다면 직접 HP를 수정하세요.</small></div>`,
     );
     el('autoTurns').onchange = (e) => {
@@ -776,6 +777,7 @@ window.TrackPanel = (() => {
   function acceptBatch(events, via, feedback) {
     if (!events.length || ReplayPanel.phase()) return [];
     const applied = [];
+    const multipleMoves = events.filter(e => e.kind === 'move').length > 1;
     const end = events.find((e) => e.kind === 'end');
     const options = {};
     if (end) options.finish = { result: end.value, via: via === '화면' ? '종료 문구' : '결과 확인' };
@@ -787,6 +789,7 @@ window.TrackPanel = (() => {
           continue;
         }
         applied.push(e);
+        if (e.kind === 'move') RivalPanel.moved(e, via, multipleMoves);
         if (isScreen(e)) {
           hints.delete(screenPath(e));
           if (hud?.screen === e.key) hud = null;
@@ -911,6 +914,7 @@ window.TrackPanel = (() => {
       rankPrefix = null;
       return;
     }
+    if (!manual && !late) RivalPanel.caution(text);
     let raw = EventText.parse(text, ctx());
     if (!manual) {
       const prior = rankPrefix;
@@ -1220,6 +1224,7 @@ window.TrackPanel = (() => {
         lastRanks.clear();
         clearScreens();
         confirmed.own = confirmed.foe = null;
+        RivalPanel.reset();
         blockedHeader = undo.history || null;
         Object.assign(S, undo.before);
         previousFoe = S.tracker?.lastFoe || null;

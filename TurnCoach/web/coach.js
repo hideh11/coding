@@ -290,8 +290,11 @@
         x.prior.moves.some(([n, rate]) => n === observed && rate >= 0.3)) &&
       !options.some((x) => x.name !== 'Garchomp-Mega-Z' &&
         x.prior.moves.some(([n, rate]) => n === observed && rate >= 0.2));
+    // A fit is bound to its actual observed form. Never carry a speed or
+    // bulk estimate across a speculative mega evolution.
+    const live = input.liveFit?.species === base.name ? input.liveFit : null;
     const chosen = revealed || (!spent(input) && !otherMega && forced
-      ? forced : zProfile ? 'Garchomp-Mega-Z' : project ? lead.name : base.name);
+      ? forced : live ? base.name : zProfile ? 'Garchomp-Mega-Z' : project ? lead.name : base.name);
     const build = species.get(chosen) || base;
     // A pre-evolution ability (e.g. Intimidate) is compatible with holding
     // the stone. Retain the observed form and ability in that case.
@@ -331,6 +334,12 @@
       opts = [[observed, 1], ...opts.filter(([n]) => n !== observed)].slice(0, 4);
       source = '관측 포함';
     }
+    if (!known.length && input.observedMoves?.length) {
+      const used = [...new Set(input.observedMoves)].filter(n => s.moves.includes(n) && moves.has(n));
+      const hits = used.filter(n => moves.get(n).category !== 'Status' && !blocked.has(n));
+      opts = [...hits.map(n=>[n,1]), ...opts.filter(([n])=>!used.includes(n)).slice(0,Math.max(0,4-used.length))];
+      if (used.length) source = '관측 포함';
+    }
     // Never infer an item lock from the usage prior. Only the player's
     // observations can establish which move the opponent already used.
     opts = opts.filter(([name]) => canUseMove(input, name, field));
@@ -343,11 +352,20 @@
       nature: input.nature || prior?.nature || 'Serious',
       points: input.points || input.evs || prior?.points || {},
     };
+    const applied = live?.best && s.name === live.species;
+    delete foe.liveFit;
+    delete foe.observedMoves;
+    if (applied) {
+      if (!input.points && !input.evs) foe.points = live.best.points;
+      if (!input.nature) foe.nature = live.best.nature;
+      if (!input.item && !spent(input) && !s.requiredItem) foe.item = live.best.item === 'none' ? '' : live.best.item;
+    }
     const inferred = inferredMega ? [(build.ko || build.name) + (s === base ? ' 기술군' : '')] : [];
     if (!input.ability && !noAbility(input)) inferred.push(abilities.get(ability)?.ko || ability);
     if (!spent(input) && (!input.item || (input.item !== item && s.requiredItem)))
-      inferred.push(items.get(item)?.ko || '도구 없음');
-    if (!(input.points || input.evs) || !input.nature) inferred.push(prior ? 'M-C 배분' : '기본 배분');
+      inferred.push(items.get(foe.item)?.ko || '도구 없음');
+    if (applied) inferred.push('관측 ' + live.used + '건 반영');
+    else if (!(input.points || input.evs) || !input.nature) inferred.push(prior ? 'M-C 배분' : '기본 배분');
     if (fixed) source = '상대 ' + (moves.get(fixed)?.ko || fixed) + ' 고정';
     return { foe, opts, source, inferred: inferred.length ? ' · 가정 ' + inferred.join('/') : '' };
   }

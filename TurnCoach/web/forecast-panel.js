@@ -59,7 +59,7 @@ window.ForecastPanel = (() => {
     return '';
   }
   function summary(f) {
-    const status = f?.enabled ? '추천 반영 중' : S.forecastOn ? '반영 대기' : '보기 전용';
+    const status = f?.enabled ? '교체 예측 반영 중' : S.forecastOn ? '교체 예측 대기' : '교체 예측 보기 전용';
     let body = '';
     if (f) {
       body += distribution(f);
@@ -86,6 +86,7 @@ window.ForecastPanel = (() => {
     }
     return `<section class="card fc-card">
       <div class="row"><h2>상대 행동 예측</h2>${badge(status, f?.enabled ? 'green' : '')}</div>
+      ${live && waiting && !held ? '' : RivalPanel.summary(result)}
       ${body}
       ${btn('fcOpen', icon('party', 16) + ' 상대 파티 · 선출 추천 <span>' + S.preview.length + '/6</span>' + icon('arrow', 14), 'fc-open')}
     </section>`;

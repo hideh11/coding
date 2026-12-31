@@ -255,6 +255,7 @@ function recall(n, hp) {
   const old = S.foe,
     prior = seenFoe(n);
   if (old.species && sp(old.species)?.num !== sp(n)?.num && S.source !== '예시') {
+    RivalPanel.leave(old);
     const left = copy(old);
     BattleState.exit(left);
     S.seen[left.species] = left;
@@ -262,7 +263,7 @@ function recall(n, hp) {
   if (old.species !== n) {
     const correcting = old.formGuess && sp(n)?.num === sp(old.species)?.num;
     const same = sameSlot(old.species, n) || correcting;
-    if (!same) TrackPanel.resetRanks('foe');
+    if (!same) { TrackPanel.resetRanks('foe'); RivalPanel.reset(); }
     S.foe = prior ? copy(prior) : correcting ? { ...copy(old), species: n, ability: '' } : blank(n);
     if (prior && prior.species !== n) applyForm(S.foe, n, false);
     if (sp(n)?.mega) {
@@ -290,6 +291,7 @@ function activate(i, via = '직접') {
     delete tracker.downAtBoundary;
     if (mine()) clearSelections(mine());
     TrackPanel.resetRanks('own');
+    RivalPanel.reset();
     S.active = i;
     if (next) {
       next.boosts = {};
@@ -321,7 +323,7 @@ function resetBattle() {
 }
 function rank() {
   const a = {
-    ...ForecastPanel.context(),
+    ...RivalPanel.decorate(ForecastPanel.context()),
     lastFoe: S.tracker?.lastFoe || previousFoe,
     timers: S.tracker?.timers,
     hudTerrain: S.tracker?.hudTerrain,
@@ -455,11 +457,12 @@ function compact() {
     inLog = waiting && !held && notice.startsWith('대전 기록 · '),
     inStatus = waiting && !held && notice.startsWith('상태 확인 · '),
     ribbon = !inLog && !inStatus && TrackPanel.ribbon(),
-    problem = inLog || inStatus || (waiting && !held && !result.forcedReplacement);
+    problem = inLog || inStatus || (waiting && !held && !result.forcedReplacement),
+    rival = !problem && !ribbon && !held && !result.forcedReplacement && RivalPanel.compact(result);
   return `<div class="compact"><div class="row smallNames">${btn('state', h(pn(mine()?.species).replace(/^메가/, 'M')) + ' ' + TrackPanel.health(mine()), 'plain', 'own')}${TrackPanel.mini()}${btn('state', problem && !(inStatus && S.foe.species) ? (reading?.foe?.formAmbiguous ? '폼 선택' : '상대 확인') : h(shortName(S.foe.species).replace(/^메가/, 'M') || '상대') + (S.foe.formGuess ? '? ' : ' ') + TrackPanel.health(S.foe), 'plain', 'foe')}</div>
  <button data-a="${inStatus && TrackPanel.canReviewStatus() ? 'reviewStatus' : 'unfold'}" class="recommend"><b>${inStatus ? '상태 확인 · 랭크' : inLog ? '대전 기록' : problem ? '화면 확인 중' : h(a?.title || (result.forcedReplacement ? '출전 후보 없음' : '대전 정보 확인'))}</b><small>${h(inStatus ? notice.slice('상태 확인 · '.length) : inLog ? notice.slice('대전 기록 · '.length) : problem ? notice : compactReason(a))}</small></button>
  <div class="triple">${btn('hold', held ? '인식 재개' : '일시 정지', 'soft')}${btn('iconScan', '선출 인식', 'sub pv-trigger')}${held ? btn('finish', '대전 종료', 'soft tc-finish') : btn('unfold', '상세 · 수정', 'sub')}</div>
- <div class="foot">${!problem && a ? btn('log', '기록', 'plain pv-log', 0) : ''}${photoPending() ? btn('lineup', '선출 ' + team().length + '/3', 'plain pv-log') : ''}${ribbon || `${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : inStatus ? '상태 확인을 닫으면 추천을 다시 표시합니다' : inLog ? '기록을 닫으면 대전 화면을 다시 읽습니다' : notice)}`}</div></div>`;
+ <div class="foot">${!problem && a ? btn('log', '기록', 'plain pv-log', 0) : ''}${photoPending() ? btn('lineup', '선출 ' + team().length + '/3', 'plain pv-log') : ''}${ribbon || rival || `${problem ? '' : ForecastPanel.compact(result.forecast)}${a?.q != null ? h(PolicyPanel.marker()) + ' · ' : ''}${S.example ? '예시 파티 · ' : ''}${h(held ? '입력 고정' : inStatus ? '상태 확인을 닫으면 추천을 다시 표시합니다' : inLog ? '기록을 닫으면 대전 화면을 다시 읽습니다' : notice)}`}</div></div>`;
 }
 function party() {
   const n = team().length;
@@ -504,7 +507,7 @@ function journal() {
      )
      .join('') || '<div class="card empty">대전 분석에서 선택한 행동을 기록해 보세요.</div>'
  }
- ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.14.7 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 추정은 11월 M-C 폼별 표본에 12월 27일 싱글 도구 통계 일부와 보만다의 기술 순위를 반영합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
+ ${section('데이터와 사용 범위')}<div class="card info"><b>턴코치 랩 1.14.8 · 비공식 연습 도구</b><p>싱글 M-D · 2026.12.09 데이터<br>상대 추정은 11월 M-C 폼별 표본에 12월 27일 싱글 도구 통계 일부와 보만다의 기술 순위를 반영합니다. 상대 행동 확률은 M-D 모의대전으로 추정합니다.</p>
  <small>화면 공유 중에도 이미지를 저장하거나 전송하지 않습니다. 파티와 대전 기록은 기기에 저장됩니다. 모델·평가 데이터와 복기 파일은 직접 내보낼 수 있습니다.</small>
  <p>공식 대회 및 랭크배틀 등 외부 조언이 허용되지 않는 환경에서는 사용하지 마세요.</p>
  ${btn('license', '라이선스 보기', 'plain')}</div>`;
@@ -638,6 +641,8 @@ function analyze() {
       }
     }
   }
+  if (live && (reading.multiple || (okName(o) && ownIndex !== S.active) ||
+      (okName(f) && !sameSlot(f.name, TrackPanel.activeFoe()?.species)))) RivalPanel.reset();
   if (live && (ownKey || reading.multiple || (okName(o) && ownIndex !== S.active)))
     TrackPanel.statusPlate('own', stableOwn && ownIndex === S.active);
   repeat = key === lastObserved ? repeat + 1 : 1;
@@ -701,6 +706,8 @@ function analyze() {
   ) {
     notice = '기절 기록 유지 · HP 직접 확인';
   }
+  if (live && stableOwn && ownIndex === S.active && recognized && o.hpConfidence >= .8 && f.hpConfidence >= .8)
+    RivalPanel.plate();
   save();
 }
 async function readTerrain(c, auto) {
@@ -761,6 +768,7 @@ async function loadFrame(url, auto) {
       repeat = 0;
       waiting = true;
       const prior = notice;
+      RivalPanel.reset();
       notice = '상태 확인 · ' + TrackPanel.statusFrame(status);
       if (notice !== prior) render();
       return;
@@ -779,6 +787,7 @@ async function loadFrame(url, auto) {
         lastObserved = lastOwn = '';
         repeat = 0;
         const prior = notice;
+        RivalPanel.reset();
         notice = '대전 기록 · ' + TrackPanel.historyFrame(history, c);
         if (notice !== prior) render();
         return;
@@ -814,6 +823,7 @@ async function loadFrame(url, auto) {
 }
 window.liveFrame = (s) => loadFrame('data:image/jpeg;base64,' + s, true);
 window.lostFrame = () => {
+  RivalPanel.reset();
   TrackPanel.interrupt(true);
   if (!held && page === 0 && !modal) {
     forgetFrame();
@@ -958,7 +968,7 @@ function sync() {
   if (!live) return;
   native?.expand(expanded || page !== 0 || !!modal);
   const paused = ReplayPanel.phase() || held || page !== 0 || !!modal;
-  if (paused) TrackPanel.interrupt(true);
+  if (paused) { TrackPanel.interrupt(true); RivalPanel.reset(); }
   native?.pause(paused);
 }
 function render() {
@@ -1016,6 +1026,11 @@ window.appBack = () => {
     const b = chooser.back;
     chooser = null;
     b();
+    return true;
+  }
+  if (modal === 'rvForm') {
+    if (remoteState) closeSheet();
+    else RivalPanel.commands.rival();
     return true;
   }
   if (ManualPanel.back()) return true;
@@ -1686,6 +1701,7 @@ function lineup() {
   );
 }
 const actions = {
+  ...RivalPanel.commands,
   ...ManualPanel.commands,
   ...ReplayPanel.commands,
   ...TrackPanel.commands,
@@ -1892,6 +1908,9 @@ document.addEventListener('click', (e) => {
       'bookDeleted',
       'usedMove',
       'saveState',
+      'rvSave',
+      'rvToggle',
+      'rvRemove',
       'applyField',
       'trackAccept',
       'screenYes',
