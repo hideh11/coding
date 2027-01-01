@@ -16,9 +16,9 @@ window.ManualPanel = (() => {
   // A freshly chosen species stays in that exact form. Statistical
   // projection of an evolution is reserved for importing a live opponent.
   function preset(name) {
-    const q = Coach.opponent({ species: name, item: 'none', hpPercent: 100 }, field).foe;
-    q.item = sp(name).requiredItem || window.TURN_PRIOR?.[name]?.item || '';
-    return profile(q, '추천값', '기술과 배분은 통계 또는 습득기 기준입니다.');
+    const {foe:q, spreadSource} = Coach.opponent({ species: name, item: 'none', hpPercent: 100 }, field);
+    q.item = sp(name).requiredItem || Coach.topSpread(name)?.item || '';
+    return profile(q, '추천값', '내구 기준 · ' + spreadSource + ' / 기술은 통계 또는 습득기 기준입니다.');
   }
   function profile(input, tag, info = '') {
     if (!sp(input?.species)) return null;
@@ -51,7 +51,7 @@ window.ManualPanel = (() => {
     if (!src.item && !src.itemState && !src.itemConsumed && !src.itemLost) guess.push('도구');
     if (!src.moves?.some(Boolean) && !src.lockedMove && !src.choiceMove) guess.push('기술');
     return profile(forecast.foe, calibrated.liveFit ? '관측 반영 · 추정' : guess.length ? '추정 포함' : '대전 정보',
-      (calibrated.liveFit ? '대전 관측 반영 · ' : '') +
+      (calibrated.liveFit ? '대전 관측 반영 · ' : '') + '내구 기준 · ' + forecast.spreadSource + ' / ' +
       (guess.length ? '불러올 때 추정한 항목 · ' + guess.join(', ') : ''));
   }
   function open() {

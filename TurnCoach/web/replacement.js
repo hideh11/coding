@@ -90,7 +90,7 @@
       if (C.fainted(p) || !knownHP(p)) continue;
       try {
         const hp = withHealth(p, field);
-        const projected = C.opponent(reserve(hp)).foe;
+        const projected = C.opponent(reserve(hp), field, ctx.seen).foe;
         const entered = C.entry(projected, field, field.defenderSide || {});
         if (!entered) continue;
         // Keep observed moves and items, not the engine's imputed loadout.

@@ -7,7 +7,7 @@ from zipfile import ZipFile
 from playwright.sync_api import sync_playwright
 from device_ui import ROOT, URL, TYPES
 
-with ZipFile(os.getenv("QA_APK", ROOT / "dist/TurnCoach-1.14.9.apk")) as z:
+with ZipFile(os.getenv("QA_APK", ROOT / "dist/TurnCoach-1.14.10.apk")) as z:
     assets = {k[7:]: z.read(k) for k in z.namelist() if k.startswith('assets/')}
 errors = []
 
@@ -48,7 +48,7 @@ with sync_playwright() as pw:
     js(setup)
     js("()=>{recall('Rotom-Heat',70);S.field.terrain='Grassy';render()}")
     assert js("rank().actions.find(a=>a.name==='Grassy Glide').reason.includes('36.2~43.3%')")
-    assert js("rank().actions.find(a=>a.name==='Grassy Glide').detail.includes('21~43.3%')")
+    assert js("rank().actions.find(a=>a.name==='Grassy Glide').detail.includes('내구 기준 · 사용률 1위 배분')")
     assert js("rank().actions.find(a=>a.name==='Wood Hammer').riskLevel===1")
     assert js("rank().actions.find(a=>a.name==='Grassy Glide').riskLevel===0")
     assert js("rank().speedText.includes('95~151')")

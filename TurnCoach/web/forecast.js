@@ -31,6 +31,10 @@
         past.set(k, {
           species: p.species,
           seen: true,
+          ...(ctx.liveRoster ? {
+            points: p.points || p.evs, nature: p.nature, ability: p.ability, item: p.item,
+            observedMoves: p.observedMoves, liveFit: p.liveFit,
+          } : {}),
           hpPercent: health(p),
           ...(p.pendingFaint ? { pendingFaint: true } : {}),
           status: p.status || '',
@@ -81,6 +85,10 @@
       ...(p.itemConsumed ? { itemConsumed: true } : {}),
       ...(p.itemLost ? { itemLost: true } : {}),
       ...(p.abilityState ? { abilityState: p.abilityState } : {}),
+      ...(ctx.liveRoster && (p === foe || p.seen) ? {
+        points: p.points || p.evs, nature: p.nature, ability: p.ability, item: p.item,
+        observedMoves: p.observedMoves, liveFit: p.liveFit,
+      } : {}),
       ...(p === foe
         ? {
             item: p.item,
@@ -209,7 +217,7 @@
     const blocked = Coach.trapped(foe, me, field);
     const invalidTargets = targets.map((t) => {
       if (!field.defenderSide?.isSR && !field.defenderSide?.spikes) return false;
-      return !Coach.entry(Coach.opponent(t).foe, field, field.defenderSide || {});
+      return !switchTarget(t, field, ctx.seen);
     });
     // A confirmed Choice lock constrains the move if the opponent stays.
     // Never turn a prior on the opponent's item into a hard restriction.
@@ -269,15 +277,15 @@
         : (1 - p - pivot) * predict(model.status, x);
     return { p, attack: Math.max(0, 1 - p - pivot - status), pivot, status, targets, complete, reserve: !noReserve };
   }
-  function switchTarget(t, field) {
-    return Coach.entry(Coach.opponent(t).foe, field, field.defenderSide || {})?.p || null;
+  function switchTarget(t, field, seen) {
+    return Coach.entry(Coach.opponent(t, field, seen).foe, field, field.defenderSide || {})?.p || null;
   }
   function prepare(ranked, ctx, f, model) {
     const forecast = probabilities(f, model);
     const { p, targets, status } = forecast;
     const active = ctx.team[ctx.active || 0];
     const field = { ...ctx.field, beatUpParty: ctx.team.filter((v) => v && v.selected && health(v) > 0) };
-    const entry = targets.map((t) => ({ foe: switchTarget(t, field), prob: t.prob }));
+    const entry = targets.map((t) => ({ foe: switchTarget(t, field, ctx.seen), prob: t.prob }));
     const knobs = ranked.actions.map((a) => {
       const k = [0, 0, 0, 0, 0, 0];
       if (!forecast.complete) return k;

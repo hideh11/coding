@@ -8,8 +8,7 @@
   const species = byName(data.species),
     moves = byName(data.moves);
   const items = byName(data.items),
-    abilities = byName(data.abilities),
-    natures = byName(data.natures);
+    abilities = byName(data.abilities);
   const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
   const percent = (x) => Math.round(x * 100) + '%';
   const span = (r) => r.minPercent + '~' + r.maxPercent + '%';
@@ -244,11 +243,17 @@
       forms.get(base).add(to);
     }
   }
+  // Nature and six point values come from one weighted spread.
+  // Aegislash changes stance without changing its training.
+  function topSpread(form) {
+    const row = g.TURN_PRIOR?.[form === 'Aegislash-Blade' ? 'Aegislash-Shield' : form];
+    return row?.count > 0 ? row : null;
+  }
   function usage(name) {
     const rows = [];
     let total = 0;
     for (const form of [name, ...(forms.get(name) || [])]) {
-      const prior = g.TURN_PRIOR?.[form === 'Aegislash-Blade' ? 'Aegislash-Shield' : form];
+      const prior = topSpread(form);
       if (!(prior?.count > 0)) continue;
       rows.push({ name: form, prior, share: prior.count });
       total += prior.count;
@@ -301,6 +306,8 @@
     // the stone. Retain the observed form and ability in that case.
     const s = input.ability && !build.abilities.includes(input.ability) ? base : build;
     const prior = options.find((x) => x.name === build.name)?.prior;
+    // A projected move pool can differ from the form actually taking damage.
+    const spread = topSpread(s.name);
     const inferredMega = build !== base;
     const recent = build.name === 'Salamence-Mega';
     const ability = noAbility(input) ? '' : input.ability || prior?.ability || s.abilities[0];
@@ -350,14 +357,14 @@
       ability,
       item,
       moves: opts.map((x) => x[0]),
-      nature: input.nature || prior?.nature || 'Serious',
-      points: input.points || input.evs || prior?.points || {},
+      nature: input.nature || spread?.nature || 'Serious',
+      points: { ...(input.points || input.evs || spread?.points) },
     };
     const applied = live?.best && s.name === live.species;
     delete foe.liveFit;
     delete foe.observedMoves;
     if (applied) {
-      if (!input.points && !input.evs) foe.points = live.best.points;
+      if (!input.points && !input.evs) foe.points = { ...live.best.points };
       if (!input.nature) foe.nature = live.best.nature;
       if (!input.item && !spent(input) && !s.requiredItem) foe.item = live.best.item === 'none' ? '' : live.best.item;
     }
@@ -365,40 +372,17 @@
     if (!input.ability && !noAbility(input)) inferred.push(abilities.get(ability)?.ko || ability);
     if (!spent(input) && (!input.item || (input.item !== item && s.requiredItem)))
       inferred.push(items.get(foe.item)?.ko || '도구 없음');
+    const manual = input.points || input.evs;
+    let spreadSource = manual ? '직접 입력' : applied ? '관측 ' + live.used + '건 반영'
+      : spread ? '사용률 1위 배분' : '통계 없음 · 기본 배분';
+    if (input.nature && !manual) spreadSource += ' · 성격 직접 입력';
     if (applied) inferred.push('관측 ' + live.used + '건 반영');
-    else if (!(input.points || input.evs) || !input.nature) inferred.push(prior ? 'M-C 배분' : '기본 배분');
+    else if (!manual) inferred.push(spreadSource);
+    else if (!input.nature) inferred.push(spread ? '1위 배분의 성격' : '기본 성격');
     if (fixed) source = '상대 ' + (moves.get(fixed)?.ko || fixed) + ' 고정';
-    return { foe, opts, source, inferred: inferred.length ? ' · 가정 ' + inferred.join('/') : '' };
+    return { foe, opts, source, spreadSource, inferred: inferred.length ? ' · 가정 ' + inferred.join('/') : '' };
   }
 
-  // The single prior can be a bulky set even for an attacker. For an
-  // unmeasured target, test one legal offensive spread as a conditional
-  // alternative. Do not change the opponent used for the main calculation.
-  function offensiveAlternative(raw, inferred, defense) {
-    if (raw.points || raw.evs || Number.isFinite(raw.currentHP)) return null;
-    const fit = raw.liveFit?.species === inferred.species ? raw.liveFit : null;
-    const measured = new Set(fit?.stats || []);
-    if (measured.has('hp') || measured.has(defense)) return null;
-    const points = { ...inferred.points };
-    if (!(points.hp > 2 || points[defense] > 0)) return null;
-    const nature = natures.get(inferred.nature);
-    const offense = ['atk','spa'].includes(nature?.plus) ? nature.plus :
-      (points.atk || 0) >= (points.spa || 0) ? 'atk' : 'spa';
-    const offensiveItem = ['Choice Band','Choice Specs','Choice Scarf','Life Orb'].includes(inferred.item);
-    // Avoid treating a defensive/support set as a speed attacker just
-    // because the theoretical 0/0 damage maximum would get a KO.
-    if (!offensiveItem && (!(points[offense] > 0) ||
-        ![offense,'spe'].includes(nature?.plus) || nature?.minus === 'spe')) return null;
-    points.hp = Math.min(2, points.hp || 0);
-    points[defense] = 0;
-    for (const k of [offense, 'spe']) {
-      if (measured.has(k)) continue;
-      const left = 66 - Object.values(points).reduce((sum, v) => sum + v, 0);
-      points[k] = Math.min(32, (points[k] || 0) + left);
-    }
-    const target = { ...inferred, points };
-    return B.validatePokemon(target).valid ? target : null;
-  }
   function accuracy(m, a, b, field, hits) {
     if (m.accuracy === true || [a.ability, b.ability].includes('No Guard')) return 1;
     if (
@@ -1041,13 +1025,14 @@
       source: ctx.source,
       speed: danger?.speed,
       opponent: ctx.foe,
+      spreadSource: ctx.spreadSource,
     };
   }
   g.Coach = {
     rank,
     learn,
     opponent,
-    offensiveAlternative,
+    topSpread,
     observedRanks,
     usage,
     attack,

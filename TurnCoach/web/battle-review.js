@@ -8,7 +8,7 @@
   const cost = (n) => (Number.isFinite(n) && n > 0 ? n : 0);
   // Keep the score intact for replay and show why the best tactical option
   // can outrank a higher forecast score. Never invent an unavailable move.
-  const tactical = { finish: 4, chance: 3, spread: 2, counter: 1, '': 0 };
+  const tactical = { finish: 3, chance: 2, counter: 1, '': 0 };
   const compare = (a, b) =>
     a.riskLevel - b.riskLevel || tactical[b.choice] - tactical[a.choice] ||
     b.reliablePriority - a.reliablePriority || b.score - a.score;
@@ -17,11 +17,7 @@
     if (o?.reply) return 'counter';
     if (!o?.first || !d || sacrifice.has(a.name) || ['frz', 'slp'].includes(me.status))
       return '';
-    if (!(d.koBase > 0)) {
-      // Only promote a conditional finish when at least half the rolls on
-      // the actual comparison build KO and its speed cannot flip the order.
-      return o.priorityLead && d.alternative?.ko >= 0.5 && me.status !== 'par' ? 'spread' : '';
-    }
+    if (!(d.koBase > 0)) return '';
     return d.onHitKO && d.koFloor >= 1 - 1e-8 && a.name !== 'Sucker Punch' && me.status !== 'par'
       ? 'finish'
       : 'chance';
@@ -90,11 +86,6 @@
             a.name === 'Sucker Punch' ? '상대 공격 시 선공 마무리' : '현재 상대에게 먼저 공격해 쓰러뜨릴 수 있습니다.',
             detail,
           );
-        } else if (choice === 'spread') {
-          const title = d.alternative.label === '공격형' ? '공격형이면 1타 가능' : '배분에 따라 1타 가능';
-          reason = join(a.name === 'Sucker Punch' && '상대 공격 시', title,
-            '대표 배분 ' + d.reference, '우선도 +' + o.priority);
-          detail = join('대표 배분은 버티지만 다른 배분에서는 먼저 쓰러뜨릴 수 있습니다.', detail);
         } else if (choice === 'counter') {
           const { name, hp, maxHP, incoming, conditional } = o.reply;
           reason = join('행동 전 기절 대비', incoming);

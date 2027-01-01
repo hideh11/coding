@@ -40,6 +40,22 @@ const scarf = run([order]);
 assert.deepEqual(scarf.items,['Choice Scarf']);
 assert.equal(scarf.best.item,'Choice Scarf');
 assert.deepEqual(scarf.stats,['spe']);
+// A 13-point Scarf Gyarados already moves first. Rounding Speed up to 16
+// and funding it out of HP used to drop the usage spread's 31 HP to 15.
+assert.equal(scarf.best.points.spe,13);
+for (const k of ['hp','def','spd'])
+  assert.equal(scarf.best.points[k],TURN_PRIOR.Gyarados.points[k]);
+// More Speed without an item requires a +Speed nature here. Of the
+// equivalent natures, preserve the prior's defences and -SpA modifier.
+const fast = run([{...order,me:{...me,nature:'Serious',points:{spe:22}}}],{...raw,item:'none'});
+assert.equal(fast.best.nature,'Jolly');
+// Receiving a powerful attack tests the foe's Attack. Spending its spare
+// Speed on Attack fits this hit without changing any defensive point.
+const bird = {species:'Staraptor',item:'none',ability:'Intimidate',nature:'Jolly',hpPercent:100};
+const braver = run([{...incoming,foe:bird,move:'Brave Bird',afterHP:65}],bird);
+assert.equal(braver.best.points.atk,32);
+assert.equal(braver.best.points.hp,TURN_PRIOR.Staraptor.points.hp);
+assert.deepEqual(braver.stats,['atk']);
 const all = run([outgoing, incoming, order]);
 assert.equal(all.used,3);
 assert.ok(all.best);
@@ -84,6 +100,19 @@ assert.ok(run([tied,{...tied,first:'own'}],foe).best);
 const offGrid = { ...order, me:{...me, nature:'Serious', points:{spe:5}} };
 const equal = run([offGrid,{...offGrid,first:'own'}],{...raw,item:'none',nature:'Serious'});
 assert.deepEqual(equal.ranges.spe,[26,26]);
+// The tie also has to work with a change in bulk. Testing 26 Speed only
+// against the old defence yielded no matching spread for a 50% hit.
+const tieRows = [offGrid,{...offGrid,first:'own'},{...outgoing,after:50}];
+const tiedFoe = {...raw,item:'none',nature:'Serious'};
+const joint = run(tieRows,tiedFoe);
+assert.deepEqual(joint.ranges.spe,[26,26]);
+assert.ok(joint.best.points.def < TURN_PRIOR.Gyarados.points.def);
+assert.deepEqual(run([...tieRows].reverse(),tiedFoe).best,joint.best);
+for (const c of [joint.best,...joint.extremes]) {
+  const hit = B.calculate(C.effective(me),C.effective({...tiedFoe,...c,ability:'Intimidate'}),'Dragon Claw');
+  assert.ok(hit.rolls.some(d=>Math.abs(100*d/hit.maxHP-50)<=2));
+}
+assert.equal(run(tieRows,{...tiedFoe,evs:TURN_PRIOR.Gyarados.points}).best,null);
 // A lower speed cap or a weak hit does not establish that the remaining
 // points went into HP and defence. The old fit turned HP 2 into 32 here.
 const shark = {species:'Garchomp', nature:'Jolly', ability:'Rough Skin', item:'none', hpPercent:100};
@@ -124,6 +153,25 @@ assert.ok(repeated.best.points.def > 0 || repeated.best.points.hp > initial.best
 assert.deepEqual(run([slide],dragon).best,initial.best);
 const tank = run([{...slide,after:64}],dragon);
 assert.ok(tank.best.points.hp >= 16 && tank.best.points.def >= 16);
+// An exact HP reading above the default max HP requires a legal lower
+// bound on HP investment. It does not justify assuming 32 HP points.
+const exactSlide = {...slide,beforeHP:183,afterHP:93};
+const higherHP = run([exactSlide],dragon);
+assert.equal(higherHP.best.points.hp,17);
+assert.equal(run([exactSlide],{...dragon,points:TURN_PRIOR.Dragonite.points}).best,null);
+// An exact 168 HP can be a full bar or 168/169. These require different
+// damage distributions, even with identical defence and nature.
+const scale = {...dragon,ability:'Multiscale'};
+for (const [beforeHP,damage,hp] of [[166,72,0],[168,72,2],[168,144,3],[197,144,32]]) {
+  const observed = {...outgoing,foe:scale,beforeHP,afterHP:beforeHP-damage};
+  const result = run([observed],scale);
+  assert.equal(result.best.points.hp,hp);
+  for (const c of [result.best,...result.extremes]) {
+    const target = C.effective({...scale,...c,currentHP:beforeHP});
+    const hit = B.calculate(C.effective(me),target,observed.move);
+    assert.ok(hit.maxHP>=beforeHP && hit.rolls.includes(damage));
+  }
+}
 const glide = {...order,me:{species:'Rillaboom',nature:'Adamant',hpPercent:100},
   ownMove:'Grassy Glide',field:{terrain:'Grassy'}};
 const ignored = [

@@ -60,14 +60,14 @@ const rilla = mon('Rillaboom', ['Grassy Glide', 'Wood Hammer', 'Knock Off', 'Hig
 const rotom = { species: 'Rotom-Heat', hpPercent: 70 };
 const scenario = run(rilla, rotom, grass);
 assert(!scenario['High Horsepower'], 'Levitate');
-assert.equal(scenario['Grassy Glide'].text, '21~43.3%');
-assert.equal(scenario['Wood Hammer'].text, '46.4~70%');
-assert.equal(scenario['Wood Hammer'].koFloor, 0);
+assert.equal(scenario['Grassy Glide'].text, '36.2~43.3%');
+assert.equal(scenario['Wood Hammer'].text, '70%');
+assert.equal(scenario['Wood Hammer'].koFloor, 1);
 assert.equal(scenario['Wood Hammer'].koCeiling, 1);
 assert.equal(scenario['Wood Hammer'].reference, '70%');
-assert.equal(scenario['Wood Hammer'].penalty, 0, 'Unsupported max bulk is a bound, not a ranking penalty');
+assert.equal(scenario['Wood Hammer'].penalty, 0, 'Use the top spread for damage and KO');
 assert.equal(scenario['Grassy Glide'].reference, '36.2~43.3%');
-assert.match(scenario['Wood Hammer'].note, /이론 46.4~93.7%/);
+assert.match(scenario['Wood Hammer'].note, /이론 79.5~93.7%/);
 assert.match(scenario['Knock Off'].note, /도구 없음/);
 const bulky = target(rotom.species, {
   hpPercent: 70,
@@ -98,21 +98,23 @@ assert(
 );
 assert(run(rilla, { ...bulky, abilityState: 'suppressed' }, grass)['High Horsepower']);
 assert(run(rilla, { ...rotom, points: {} }, grass)['Grassy Glide'].low > scenario['Grassy Glide'].low);
-assert(run(rilla, { ...rotom, nature: 'Timid' }, grass)['Grassy Glide'].low > scenario['Grassy Glide'].low);
+assert.equal(run(rilla, { ...rotom, nature: 'Timid' }, grass)['Grassy Glide'].low, scenario['Grassy Glide'].low);
 console.log(
   'Rotom-Heat: hit ranges, current HP ceiling, defensive investment, item removal, boosts and screens passed',
 );
 
 const gengar = mon('Gengar', ['Shadow Ball', 'Will-O-Wisp']);
 const ghost = (foe, f) => run(gengar, foe, f)['Shadow Ball'];
-assert.match(ghost(rotom).note, /특방.*돌격조끼/);
+assert.match(ghost(rotom).note, /사용률 1위 배분/);
+assert.doesNotMatch(ghost(rotom).note, /돌격조끼/);
+assert.equal(ghost(rotom).text, ghost({...rotom,...TURN_PRIOR['Rotom-Heat'],moves:[]}).text);
 assert.doesNotMatch(ghost({ ...rotom, moves: ['Will-O-Wisp'] }).note, /돌격조끼/);
 assert.doesNotMatch(ghost(rotom, { isMagicRoom: true }).note, /돌격조끼/);
 assert.doesNotMatch(ghost({ ...rotom, item: 'none' }).note, /돌격조끼/);
 assert.doesNotMatch(ghost({ ...rotom, item: 'Leftovers', itemState: 'removed' }).note, /돌격조끼/);
 assert(ghost({ ...bulky, item: 'Assault Vest' }).high < ghost(bulky).high);
 const psyshock = run(mon('Raichu-Alola', ['Psyshock']), rotom).Psyshock;
-assert.match(psyshock.note, /방어/);
+assert.equal(psyshock.text,run(mon('Raichu-Alola',['Psyshock']),{...rotom,points:TURN_PRIOR[rotom.species].points}).Psyshock.text);
 assert.doesNotMatch(psyshock.note, /특방|돌격조끼/);
 const chomp = mon('Garchomp', ['Earthquake', 'Swords Dance']);
 const vs = (name, opts) => run(chomp, target(name, opts)).Earthquake;

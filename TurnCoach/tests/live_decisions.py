@@ -7,7 +7,7 @@ from upgrade_ui import ROOT, URL, session
 
 
 def run(browser):
-    app = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.9.apk')
+    app = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.10.apk')
     ctx, page, js, click, _, errors = session(browser, app)
     ctx.add_init_script("""window.Turn={
         expand:()=>{},pause:v=>{window.paused=v},ready:()=>{},keyboard:()=>{}
@@ -156,15 +156,31 @@ def run(browser):
         S.foe={...blank('Gyarados',33),boosts:{spe:1}};
         render();
     }""")
-    assert js("first().name==='Extreme Speed' && first().choice==='spread'")
-    assert '공격형이면 1타 가능' in page.locator('.recommend small').inner_text()
-    assert '선공 1타 예상' not in page.locator('.recommend small').inner_text()
-    compact('conditional')
+    assert js("first().name==='Snorlax' && first().choice==='counter'")
+    assert js("rank().opponent.points.hp===31 && rank().opponent.points.def===20")
+    assert '공격형이면' not in page.locator('.recommend small').inner_text()
+    compact('usage')
+    js("""()=>{
+        const me=mon('Garchomp',['Dragon Claw'],100,{nature:'Jolly',points:{hp:2,atk:32,spe:32}});
+        const foe=blank('Gyarados',100);
+        const row={kind:'damage',me,foe,field:{},side:'own',move:'Dragon Claw',before:100,after:48};
+        S.tracker.rivals={Gyarados:{rows:[row],moves:[]}};
+        render();
+    }""")
+    assert js("first().name==='Extreme Speed' && first().choice==='chance' && !S.foe.points")
+    assert '선공 1타 가능' in page.locator('.recommend small').inner_text()
+    compact('recalibrated')
+    js("()=>{delete S.tracker.rivals;render()}")
+    assert js("first().choice==='counter'")
+    js("()=>{S.foe.hpPercent=23;render()}")
+    assert js("first().name==='Extreme Speed' && first().choice==='finish'")
     click('unfold')
-    assert 'HP 2·방어 0' in page.locator('.hero').inner_text()
+    assert '사용률 1위 배분' in page.locator('.hero').inner_text()
+    js("()=>{S.foe.hpPercent=33;S.foe.points={hp:2,atk:32,spe:32};render()}")
+    assert js("first().choice==='finish'")
+    assert '직접 입력' in page.locator('.hero').inner_text()
     js("()=>{S.foe.points={hp:31,atk:15,def:20};render()}")
     assert js("first().kind==='switch' && first().choice==='counter'")
-    assert '공격형이면 1타' not in page.locator('.hero').inner_text()
     print('Priority finish and explicit bulk correction passed in the floating overlay')
     assert not errors, errors
     print('Live finish, possible finish, survival switch and speed boost reranking passed')

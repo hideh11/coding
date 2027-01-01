@@ -32,7 +32,8 @@ window.RivalPanel = (() => {
       .filter(r => r.visit === (entry.visit || 0))
       .map(r => r.foeMove || (r.side==='foe' && r.move))].filter(n=>db.moves.has(n)));
   }
-  let cached, frame, prediction, previous;
+  const estimates = new WeakMap();
+  let frame, prediction, previous;
   function fit(raw) {
     const rows = ledger(raw.species)?.rows;
     if (!rows?.length || !sp(raw.species)) return null;
@@ -41,6 +42,7 @@ window.RivalPanel = (() => {
     if (currentMoves(raw).size>1 && !S.field.isMagicRoom) known.choiceHint=null;
     for (const k of ['hpPercent','currentHP','boosts','lastUsed','firstTurn','status']) delete known[k];
     const key = JSON.stringify([known, rows, S.field]);
+    const cached = estimates.get(rows);
     if (cached?.key === key) return cached.result;
     let result;
     try {
@@ -49,7 +51,7 @@ window.RivalPanel = (() => {
       console.error(e);
       result = { reason: '추정 실패 · 기록과 배분을 확인해 주세요.', used: 0 };
     }
-    cached = {key, result};
+    estimates.set(rows, {key, result});
     return result;
   }
   function informed(raw) {
@@ -64,15 +66,17 @@ window.RivalPanel = (() => {
         likelyRepeat: choice ? [...recent][0] : '',
         species: raw.species, best: solved.best, used: solved.used,
         stats: solved.stats || [], samples: solved.extremes || solved.candidates || [],
-        closest: solved.candidates || [],
       };
     }
     return foe;
   }
   function decorate(ctx) {
-    if (!ctx.foe?.species || S.rivalOn === false) return ctx;
+    // Only the live adapter can supply confirmed reserve builds. Never
+    // expose a simulator's hidden team or turn an estimate into a fact.
     const foe = informed(ctx.foe);
-    return foe === ctx.foe ? ctx : { ...ctx, foe, observedMoves: foe.observedMoves };
+    const reserve = p => !p?.species || B.dead(p) || p.pendingFaint ? p : informed(p);
+    const seen = Object.fromEntries(Object.entries(ctx.seen || {}).map(([k,p])=>[k,reserve(p)]));
+    return { ...ctx, foe, seen, lastFoe:reserve(ctx.lastFoe), liveRoster:true, observedMoves:foe?.observedMoves };
   }
   function snapshot() {
     const me = mine(), foe = current();
@@ -227,7 +231,7 @@ window.RivalPanel = (() => {
     const line = rows.slice(0,2).map(r=>h(labelOf(r))).join(' · ');
     const solved = S.rivalOn !== false && fit(S.foe);
     const note = S.rivalOn === false ? '보정 꺼짐' : S.foe.formGuess ? '폼 확인 필요'
-      : solved?.best ? '관측 '+solved.used+'건 반영' : solved?.conflicts ? '관측 확인 필요' : '기본 추정';
+      : solved?.best ? '관측 '+solved.used+'건 반영' : solved?.conflicts ? '관측 확인 필요' : ranked.spreadSource || '기본 추정';
     return `<button data-a="rival" class="rv-link">
       <span><strong>${line || '행동 후보 확인'}</strong>
       <small>상대 기술·노력치 추정 · ${note}</small></span>${icon('arrow',16)}</button>`;
@@ -249,15 +253,20 @@ window.RivalPanel = (() => {
       <small>기술 채용 정보와 현재 대면으로 정한 순위입니다. 피해는 지금 내 포켓몬이 맞을 때 최대 HP 기준입니다.${guess.reference?' 선후공은 내 '+h(mn(guess.reference))+' 기준입니다.':''}</small>`;
   }
   function statsText(points) {
-    return Object.entries(stats).filter(([k])=>points?.[k]).map(([k,n])=>n+' '+points[k]).join(' · ') || '배분 없음';
+    return ['atk','spa','spe'].map(k => stats[k]+' '+(points?.[k] || 0)).join(' · ');
   }
   function estimate(raw, result) {
-    const build = (!raw.formGuess && result?.best) || Coach.opponent(raw,S.field,S.seen).foe;
+    const {foe:build, spreadSource} = Coach.opponent(informed(raw), S.field, S.seen);
+    const pts = build.points;
+    const bulk = 'HP ' + (pts.hp || 0) + ' · 방어 ' + (pts.def || 0) + ' · 특방 ' + (pts.spd || 0);
     const range = k => result.ranges[k][0]===result.ranges[k][1] ? result.ranges[k][0] : result.ranges[k].join('~');
-    const observed = result?.best && !raw.formGuess;
-    const note = !observed ? raw.formGuess ? '상대 폼을 확인한 뒤 보정할 수 있습니다.' :
+    const observed = result?.best && !raw.formGuess && raw.species === build.species;
+    const note = S.rivalOn === false ? '직접 입력한 값과 기본 배분으로 계산합니다.' : !observed ? raw.formGuess ? '상대 폼을 확인한 뒤 보정할 수 있습니다.' :
       result?.reason || '같은 턴의 두 기술 또는 한 번의 공격 전후 HP가 필요합니다.' :
-      '관측 '+result.used+'건과 일치하는 대표 조합입니다. 근거가 부족한 잔여 포인트는 미배정으로 남을 수 있습니다.';
+      '관측 '+result.used+'건과 일치하는 대표 조합입니다. ' +
+      (result.stats.some(k=>['hp','def','spd'].includes(k))
+        ? '피해로 추정한 포인트는 아래 범위에서 달라질 수 있습니다.'
+        : '상대가 받은 피해 기록이 없어 내구는 간접 추정입니다.');
     const item = itemName(build.item) + (raw.itemState==='removed' ? ' (제거)' :
       raw.itemState==='used' || raw.itemConsumed ? ' (소모)' : '');
     const lines = observed && result.stats?.length ?
@@ -265,9 +274,13 @@ window.RivalPanel = (() => {
     const seen = evidence(raw);
     return `<h3>노력치·성격·도구</h3>
       <div class="rv-build">
-      <div class="rv-top"><b>${observed?'보정한 대표 후보':'현재 계산 기준'}</b>${badge(observed?'추정':'기본값','violet')}</div>
+      <div class="rv-top"><b>${observed?'보정한 대표 후보':'현재 계산 기준'}</b>${badge(observed?'추정':build.species!==raw.species?'폼 가정':shortName(build.species),'violet')}</div>
       <strong>${h(natureName(build.nature))} · ${h(item)}</strong>
+      <p>내구 기준 · ${h(spreadSource)}</p>
+      <strong>${h(bulk)}</strong>
       <p>${h(statsText(build.points))}</p></div>
+      ${!observed && !raw.points && !raw.evs && Coach.topSpread(build.species)
+        ? '<small>'+h(shortName(build.species))+' · 2026년 11월 M-C 싱글 성격·포인트 조합 기준입니다. 도구는 별도로 추정합니다.</small>' : ''}
       <small>${h(note)}${result?.ignored?' 제외 '+result.ignored+'건.':''}</small>
       ${lines ? '<p><b>일치한 포인트 범위</b><br>'+h(lines)+'</p>' : ''}
       ${observed ? `<details><summary>성격·도구 후보와 표본 보기</summary>
@@ -296,7 +309,8 @@ window.RivalPanel = (() => {
         <p>상대 · ${h(ranks(raw))}</p>
         <small>플로팅에서 능력치 변화 문구를 읽어 갱신합니다. 빠진 값은 게임의 상태 확인에서 맞출 수 있습니다.</small>
       </details>
-      ${on ? estimate(raw,fit(raw)) : '<p>관측 수집과 보정을 멈췄습니다. 보정을 켜면 이 대전의 기록이 다시 반영됩니다.</p>'}
+      ${estimate(raw,on ? fit(raw) : null)}
+      ${on ? '' : '<p>관측 수집과 보정을 멈췄습니다. 보정을 켜면 이 대전의 기록이 다시 반영됩니다.</p>'}
       <h3>관측 기록 · ${rows.length}건</h3>
       ${on && fit(raw)?.conflicts ? '<p class="rv-risk">관측이 서로 맞지 않거나 표본에 없는 조합입니다. 입력값과 아래 기록을 확인하세요.</p>' : ''}
       ${list?'<ul>'+list+'</ul>':'<small>플로팅에서 기술과 HP 변화가 함께 확인되면 여기에 쌓입니다.</small>'}

@@ -85,43 +85,86 @@
 
   // Always keep the species prior. Joint samples retune two dimensions
   // (including HP plus the matching defence) without spending over 66 points.
-  function spreads(prior, stats, fixed, mixedOrder) {
+  function spreads(prior, stats, fixed, speeds, knownFloor) {
     if (fixed) return [prior];
     const map = new Map();
+    const hpFloor = knownFloor ?? 0;
+    // Exact HP at the upper envelope can be either full HP or partial HP
+    // one point above it. Multiscale distinguishes those even off the grid.
+    const grid = (k, values) => k === 'hp' && knownFloor != null
+      ? distinct([...values,hpFloor,Math.min(hpFloor+1,32)]) : values;
     // Leave unassigned points unknown. Inferring a slower opponent or a
     // weaker attack says nothing about where the remaining points went.
-    // If the budget is exceeded, trim unmeasured stats before measured ones.
-    const trim = [...keys.filter(k => !stats.includes(k)), ...keys.filter(k => stats.includes(k))];
-    const add = changes => {
-      const p = { ...prior, ...changes };
+    // When an investment must increase, spend unobserved offence/speed
+    // before cutting bulk. Keep observed stats last and honour known HP.
+    const order = ['atk','spa','spe','hp','def','spd'];
+    const trim = [...order.filter(k => !stats.includes(k)), ...order.filter(k => stats.includes(k))];
+    const record = changes => {
+      const p = { ...prior, hp: Math.max(prior.hp,hpFloor), ...changes };
+      if (p.hp < hpFloor) return;
       let excess = sum(p) - 66;
       for (const k of trim) {
         if (excess <= 0) break;
         if (k in changes) continue;
-        const take = Math.min(excess, p[k]);
+        const take = Math.min(excess, k === 'hp' ? p.hp-hpFloor : p[k]);
         p[k] -= take; excess -= take;
       }
       if (!legal(p)) return;
       const id = stats.map(k => p[k]).join(',');
       if (!map.has(id)) map.set(id, p);
     };
+    // Combine feasible speed boundaries with each sampled damage build.
+    // A tie at e.g. 26 points can coexist with a non-default defence.
+    const add = speeds ? changes => {
+      for (const spe of speeds) record({...changes,spe});
+    } : record;
+    const axes = stats.filter(k => k !== 'spe' || !speeds);
     add({});
-    for (const k of stats) for (const x of pointGrid) {
+    // A one-point adjustment can explain a hit. Before changing several
+    // axes at once, also test each exact bulk value on the prior build.
+    for (const k of axes) if (['hp','def','spd'].includes(k))
+      for (let n = 0; n <= 32; n++) add({[k]:n});
+    for (const k of axes) for (const x of grid(k,pointGrid)) {
       add({[k]:x});
-      for (const l of stats) if (l < k)
-        for (const y of pointGrid) add({[k]:x,[l]:y});
+      for (const l of axes) if (l < k)
+        for (const y of grid(l,pointGrid)) add({[k]:x,[l]:y});
     }
-    // Opposite orders can both be correct at a speed tie between grid
-    // points. Test every speed investment against the unchanged prior.
-    if (mixedOrder) for (let spe = 0; spe <= 32; spe++) add({spe});
-    if (stats.length >= 3) {
+    if (axes.length >= 3) {
       // Cover mixed endurance, offence and speed when three or more
       // independent constraints meet. This is a sample, not an EV solver.
-      for (let i=0; i<stats.length; i++) for (let j=0; j<i; j++) for (let l=0; l<j; l++)
-        for (const x of [0,16,32]) for (const y of [0,16,32]) for (const z of [0,16,32])
-          if (x+y+z <= 66) add({[stats[i]]:x,[stats[j]]:y,[stats[l]]:z});
+      for (let i=0; i<axes.length; i++) for (let j=0; j<i; j++) for (let l=0; l<j; l++)
+        for (const x of grid(axes[i],[0,16,32])) for (const y of grid(axes[j],[0,16,32]))
+          for (const z of grid(axes[l],[0,16,32]))
+          if (x+y+z <= 66) add({[axes[i]]:x,[axes[j]]:y,[axes[l]]:z});
     }
     return [...map.values()];
+  }
+
+  // The order evaluator caches equivalent natures/items. Only the two ends
+  // of each compatible interval and the prior are needed for the nearest
+  // build. A tie has its own weight, so preserve its boundaries as well.
+  function speedSamples(prior, checks, names, pool) {
+    if (!checks.length) return null;
+    const values = new Set([prior.spe]);
+    const trial = {...points(),hp:prior.hp};
+    for (const n of names) for (const it of pool) {
+      let last = 0;
+      for (let spe=0; spe<=32; spe++) {
+        trial.spe = spe;
+        let weight = 1;
+        for (const check of checks) {
+          weight *= check(trial,n,it);
+          if (!weight) break;
+        }
+        if (last !== weight) {
+          if (last) values.add(spe-1);
+          if (weight) values.add(spe);
+        }
+        last = weight;
+      }
+      if (last) values.add(32);
+    }
+    return [...values];
   }
 
   function itemPool(raw, base, s, rows) {
@@ -171,8 +214,11 @@
       }
       const table = effects.get(observed);
       const n = natures.get(nature);
-      const index = p[stat]*3 + (n.plus === stat ? 1 : n.minus === stat ? 2 : 0);
       if (ours && r.exact && r.before > maxHP(p)) return 0;
+      // With an exact reading, different HP investments can put the same
+      // hit at full or partial HP (e.g. Multiscale).
+      const full = ours && r.exact && r.before === maxHP(p);
+      const index = (full ? 99 : 0) + p[stat]*3 + (n.plus === stat ? 1 : n.minus === stat ? 2 : 0);
       if (table[index] === undefined) {
         const foe = C.effective({ ...r.foe, item:observed, points:p, nature });
         let value;
@@ -280,7 +326,7 @@
     if (!Array.isArray(rows) || !rows.length) return blank('피해 또는 행동 순서 관측 대기',0);
     const s = dex.get(raw?.species);
     if (!s) return blank('상대 폼 확인 필요',rows.length);
-    const base = g.TURN_PRIOR?.[s.name === 'Aegislash-Blade' ? 'Aegislash-Shield' : s.name] || {};
+    const base = C.topSpread(s.name) || {};
     const fixed = raw.points || raw.evs;
     const prior = points(fixed || base.points);
     const nature = raw.nature || base.nature || 'Serious';
@@ -298,12 +344,19 @@
     if (!prepared.length) return blank('같은 우선도의 행동 순서 또는 단일 타격의 HP 변화가 필요합니다',rows.length);
     const out = blank('',rows.length-prepared.length);
     out.used = prepared.length;
-    out.stats = distinct(prepared.flatMap(r => r.ours && !r.exact ? ['hp',r.stat] : [r.stat]));
+    out.stats = distinct(prepared.flatMap(r => r.ours ? ['hp',r.stat] : [r.stat]));
     const pool = itemPool(raw,base,s,prepared);
-    const mixedOrder = prepared.some(r => r.first === 'own') && prepared.some(r => r.first === 'foe');
-    const list = spreads(prior,out.stats,fixed,mixedOrder);
     const names = raw.nature ? [raw.nature] : distinct([nature,'Serious',
       ...[...natures.values()].filter(x=>x.plus).map(x=>x.name)]);
+    // A change of Speed nature need not lower Defence. When the evidence
+    // cannot tell natures apart, keep unobserved modifiers closest to TOP 1.
+    const unmeasured = ['def','spd','atk','spa','spe'].filter(k => !out.stats.includes(k));
+    const direction = (n,k) => n.plus === k ? 1 : n.minus === k ? -1 : 0;
+    const unmeasuredBulk = unmeasured.filter(k => k === 'def' || k === 'spd');
+    const drift = (name,stats) => stats.reduce((d,k) =>
+      d + Number(direction(natures.get(name),k) !== direction(natures.get(nature),k)), 0);
+    names.sort((a,b) => drift(a,unmeasuredBulk)-drift(b,unmeasuredBulk) ||
+      drift(a,unmeasured)-drift(b,unmeasured));
     const hp = new Map();
     const maxima = p => {
       if (!hp.has(p.hp)) hp.set(p.hp, B.priorityContext({species:s.name,points:p},{}).maxHP);
@@ -318,6 +371,16 @@
           t !== r && t.ours === r.ours && t.stat === r.stat);
         return (p,n,it) => check(p,n,it,repeated);
       });
+    const orders = prepared.filter(r => r.kind === 'order').length;
+    const speeds = fixed ? null : speedSamples(prior,evaluate.slice(0,orders),names,pool);
+    // An absolute HP reading is a lower bound on max HP, not proof that
+    // the opponent was at full HP. Never infer less than this bound.
+    const observedHP = Math.max(0,...prepared.filter(r=>r.ours && r.exact).map(r=>r.before));
+    let hpFloor = 0;
+    if (observedHP && !fixed) {
+      while (hpFloor < 32 && maxima({...points(),hp:hpFloor}) < observedHP) hpFloor++;
+    }
+    const list = spreads(prior,out.stats,fixed,speeds,observedHP ? hpFloor : null);
     const accepted = [];
     let fewest = prepared.length;
     for (const p of list) {
@@ -368,7 +431,7 @@
   function eligible(row) {
     const raw = row?.foe, s = dex.get(raw?.species);
     if (!s) return false;
-    const base = g.TURN_PRIOR?.[s.name === 'Aegislash-Blade' ? 'Aegislash-Shield' : s.name] || {};
+    const base = C.topSpread(s.name) || {};
     try { return !!prepare(row,raw,s,base,row.field || {}); } catch { return false; }
   }
   g.OpponentFit = Object.freeze({solve,eligible});

@@ -5,7 +5,7 @@ from upgrade_ui import ROOT, URL, session
 
 
 def run(browser):
-    ctx, page, js, click, upgrade, errors = session(browser, os.environ.get('QA_APK', ROOT/'dist/TurnCoach-1.14.9.apk'))
+    ctx, page, js, click, upgrade, errors = session(browser, os.environ.get('QA_APK', ROOT/'dist/TurnCoach-1.14.10.apk'))
     ctx.add_init_script('window.Turn={expand:()=>{},pause:()=>{},keyboard:()=>{},ready:()=>{}}')
     js("""()=>{
       S.team[0].item='none'; S.example=false;S.source='직접 입력';
@@ -37,6 +37,8 @@ def run(browser):
     click('rival')
     bounds()
     assert '노력치·성격·도구' in js('el("veil").innerText')
+    assert '내구 기준 · 사용률 1위 배분' in js('el("veil").innerText')
+    assert 'HP 31 · 방어 20 · 특방 0' in js('el("veil").innerText')
     record('hp',49)
     assert js("rank().opponent.item==='Choice Band' && rank().opponent.points.atk===32"), js('el("veil").innerText')
     assert js("!S.foe.item && !S.foe.points && !S.foe.nature && mine().hpPercent===100 && !S.foe.choiceMove")
@@ -45,7 +47,10 @@ def run(browser):
     assert '일치' in js('el("veil").innerText') or '맞는' in js('el("veil").innerText')
     click('rvRemove',0)
     assert js("rank().opponent.item==='Choice Scarf' && rank().speed.attacker < rank().speed.defender")
+    assert 'HP 31 · 방어 20 · 특방 0' in js('el("veil").innerText')
     record('own',48)
+    assert '내구 기준 · 관측 2건 반영' in js('el("veil").innerText')
+    assert js("rank().opponent.points.def<20 && !S.foe.points")
     record('hp',101)
     assert js("RivalPanel.informed(S.foe).liveFit.used===3 && rank().opponent.item==='Choice Scarf'")
     assert '행동 순서 반영' in js("rank().speedText")
@@ -53,6 +58,7 @@ def run(browser):
     bounds()
     click('rvToggle')
     assert js("S.rivalOn===false && rank().opponent.item!=='Choice Scarf'")
+    assert 'HP 31 · 방어 20 · 특방 0' in js('el("veil").innerText')
     click('rvToggle')
     assert js("S.rivalOn===true && rank().opponent.item==='Choice Scarf'")
     click('rvForm')
@@ -120,7 +126,15 @@ def run(browser):
     bounds()
     click('back')
     click('back')
-    js("()=>{recall('Lucario',100);recall('Gyarados',48);render()}")
+    js("()=>{window.knownBulk=rank().opponent.points;recall('Lucario',100);render()}")
+    assert js("""()=>{
+      const ctx=RivalPanel.decorate(ForecastPanel.context());
+      const target=TurnForecast.roster(ctx).targets.find(t=>t.species==='Gyarados');
+      return !!target?.liveFit && !S.seen.Gyarados.liveFit &&
+        JSON.stringify(Coach.opponent(target).foe.points)===JSON.stringify(knownBulk);
+    }""")
+    js("()=>{recall('Gyarados',48);render()}")
+    assert js("JSON.stringify(rank().opponent.points)===JSON.stringify(knownBulk)")
     assert js("rank().opponent.item==='Choice Scarf' && !RivalPanel.informed(S.foe).liveFit.likelyRepeat")
     js("()=>{restart();plate();plate(55);foeAction()}")
     assert js("logRows().length===1 && logRows()[0].side==='foe'")

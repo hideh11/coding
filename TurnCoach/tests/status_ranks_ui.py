@@ -62,7 +62,7 @@ FIXTURES = """()=>{
 
 
 def run(browser):
-    apk = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.9.apk')
+    apk = os.getenv('QA_APK', ROOT / 'dist/TurnCoach-1.14.10.apk')
     ctx, page, js, click, _, errors = session(browser, apk)
     ctx.add_init_script("window.Turn={expand:()=>{},pause:()=>{},ready:()=>{},keyboard:()=>{}}")
     js("""()=>{
@@ -90,7 +90,7 @@ def run(browser):
     assert js("mine().species==='Floette-Mega' && S.foe.species==='Gyarados'")
     baseline = js("document.querySelector('.recommend').innerText")
     assert '52.2~61.6%' in baseline, baseline
-    assert js("rank().actions.find(a=>a.name==='Moonblast').detail.includes('25.2~61.6%')")
+    assert js("rank().actions.find(a=>a.name==='Moonblast').detail.includes('내구 기준 · 사용률 1위 배분')")
     js("""()=>{
       window.snapshot=()=>JSON.stringify([S.active, mine().species, mine().hpPercent,
         S.foe.species,S.foe.hpPercent,S.tracker.turn,S.field,S.tracker.timers]);

@@ -1,6 +1,5 @@
-/* Live board only. Compare legal defensive builds without editing the observed
- * match, replay features, simulation policy or forecast. These are sensitivity
- * bounds for the listed builds, not quantiles from an opponent population. */
+/* Use the board's representative spread for each damage roll and knockout
+ * decision. Other compatible point distributions belong in the estimate panel. */
 (function (g) {
   'use strict';
   const B = g.BattleEngine,
@@ -49,65 +48,13 @@
   }
 
   function builds(input, inferred, a, m, field) {
-    const def = defenseKey(m);
-    const hpKnown = !!(input.points || input.evs);
-    const statsKnown = hpKnown && !!input.nature;
     const base = C.effective(inferred);
     const out = [{ target: base, label: '' }];
-    const fit = input.liveFit;
-    const measured = fit?.species === base.species && fit.stats.includes(def);
-    if (measured) {
-      for (const sample of fit.samples) {
-        const target = C.effective({ ...base, ...sample });
-        if (!hpKnown && Number.isFinite(input.hpPercent)) delete target.currentHP;
-        out.push({target, label:'관측에 맞는 내구 후보'});
-      }
-    }
-    const bulk = { ...base };
-    // The two changed stats cost 64 points in total. Never copy a full
-    // offensive 66-point spread on top of that; never overwrite known stats.
-    if (!measured && !statsKnown) {
-      if (!hpKnown) bulk.points = { hp: 32, [def]: 32 };
-      if (!input.nature) bulk.nature = def === 'def' ? 'Bold' : 'Calm';
-      const label = [
-        !hpKnown && 'HP·' + (def === 'def' ? '방어' : '특방') + ' 32',
-        !input.nature && (def === 'def' ? '방어↑' : '특방↑'),
-      ]
-        .filter(Boolean)
-        .join(' ');
-      out.push({ target: bulk, label, limitOnly: true });
-      // Shell Side Arm can change damage category as either side's stages
-      // change. Evaluate a physical build as well and let the engine choose.
-      if (m.name === 'Shell Side Arm') {
-        const physical = { ...base };
-        if (!hpKnown) physical.points = { hp: 32, def: 32 };
-        if (!input.nature) physical.nature = 'Bold';
-        out.push({ target: physical, label: '물리 내구', limitOnly: true });
-      }
-    }
-    const unknownItem =
-      !input.item &&
-      !dex.get(base.species)?.requiredItem &&
-      !input.itemState &&
-      !input.itemLost &&
-      !input.itemConsumed;
-    if (unknownItem && !measured) {
-      // A removable item is a prerequisite for the Knock Off boost. For
-      // special attacks compare an Assault Vest only when consistent with
-      // the *observed* moves. Do not use imputed moves to exclude this build.
-      if (m.name === 'Knock Off' && base.item) {
-        out.push({ target: { ...bulk, item: '' }, label: '도구 없음', limitOnly: true });
-      } else if (
-        def === 'spd' &&
-        base.item !== 'Assault Vest' &&
-        ![...(input.moves || []), ...(input.observedMoves || [])].some((n) => moves.get(n)?.category === 'Status')
-      ) {
-        const target = { ...bulk, item: 'Assault Vest' };
-        if (C.itemActive(target, field)) out.push({ target, label: '돌격조끼', limitOnly: true });
-      } else if (base.item === 'Assault Vest' || base.item?.endsWith(' Berry')) {
-        out.push({ target: { ...base, item: '' }, label: '도구 없음' });
-      }
-    }
+    // Keep the point spread fixed even if losing an item would change a move.
+    const unknownItem = !input.item && !dex.get(base.species)?.requiredItem &&
+      !input.itemState && !input.itemLost && !input.itemConsumed;
+    if (unknownItem && m.name === 'Knock Off' && base.item && C.itemActive(base, field))
+      out.push({ target: { ...base, item: '' }, label: '도구 없음', limitOnly: true });
     // Don't silently assume every unrevealed Clefable or Dondozo has
     // Unaware. Compare the same legal spreads on both sides of that choice.
     const possible = dex.get(base.species)?.abilities || [];
@@ -265,52 +212,6 @@
       band: band && ko > 0,
     };
   }
-  // A priority KO on a different, plausible build is a conditional play.
-  // A best-case roll against a synthetic maximum/minimum never makes the
-  // reference KO certain. Where bulk was measured, keep joint matches only.
-  function fatalCost(a, input, m, field) {
-    if (a.ability === 'Magic Guard') return false;
-    const { currentHP, maxHP } = B.priorityContext(a, field);
-    const item = C.itemActive(a,field) && a.item;
-    const b = C.effective(input);
-    let cost = 0;
-    if (m.flags?.contact && a.ability !== 'Long Reach' && item !== 'Protective Pads') {
-      if (b.item === 'Rocky Helmet' && C.itemActive(b, field)) cost += Math.max(1, Math.floor(maxHP / 6));
-      if (['Iron Barbs','Rough Skin'].includes(b.ability)) cost += Math.max(1, Math.floor(maxHP / 8));
-    }
-    if (item === 'Life Orb' && !(a.ability === 'Sheer Force' && m.secondaries?.length))
-      cost += Math.max(1, Math.floor(maxHP / 10));
-    return cost >= currentHP;
-  }
-  function priorityWindow(input, base, a, m, field, ref) {
-    if (!(ref.priority > 0) || ref.ko > 0 || input.points || input.evs ||
-        Number.isFinite(input.currentHP) || field.isWonderRoom || m.overrideOffensivePokemon ||
-        fixed.has(m.name) || fatalCost(a, input, m, field)) return null;
-    const defense = defenseKey(m);
-    const fit = input.liveFit?.species === base.species && input.liveFit;
-    const observed = fit && (fit.stats.includes('hp') || fit.stats.includes(defense));
-    const targets = observed
-      ? (fit.closest || []).map(sample => C.effective({ ...base, ...sample }))
-      : [C.offensiveAlternative(input, base, defense)];
-    let lowRollOnly = null;
-    for (const target of targets) {
-      if (!target) continue;
-      const hit = evaluate(a, target, m.name, m, field);
-      if (!(hit?.ko > 0)) continue;
-      const option = {
-        label: observed ? '다른 관측 후보' : '공격형',
-        points: 'HP ' + (target.points.hp || 0) + '·' + (defense === 'def' ? '방어 ' : '특방 ') +
-          (target.points[defense] || 0),
-        text: span(hit.low, hit.high),
-        ko: hit.ko,
-      };
-      // Closest matches are ordered by fit, not by their KO chance.
-      // A rare high roll must not hide a later actionable comparison.
-      if (hit.ko >= 0.5) return option;
-      lowRollOnly ||= option;
-    }
-    return lowRollOnly;
-  }
   function assess(ctx, ranked) {
     const results = new Map();
     const own = ctx?.team?.[ctx.active ?? 0],
@@ -354,7 +255,6 @@
       }
       if (!evaluated.length) continue;
       const ref = evaluated[0];
-      const alternative = priorityWindow(input, C.effective(b), a, m, field, ref);
       const low = Math.min(...evaluated.map((x) => x.low)),
         high = Math.max(...evaluated.map((x) => x.high));
       const rawLow = Math.min(...evaluated.map((x) => x.rawLow));
@@ -364,17 +264,15 @@
       const notes = ['명중 시'];
       const stages = stageSummary(a, b, m, ref, !input.ability);
       if (stages) notes.push(stages);
-      if (alternative) notes.push(alternative.label + ' (' + alternative.points + ')이면 ' + alternative.text +
-        ' · 해당 배분에서 1타 ' + Math.floor(100 * alternative.ko + 1e-8) + '%');
-      if (labels.length) notes.push('내구에 따른 피해 ' + span(low, high) + ' (' + labels.join(' 및 ') + ' 가정 포함)');
+      if (!fixed.has(m.name) && ranked.spreadSource) notes.push('내구 기준 · ' + ranked.spreadSource);
+      if (labels.length) notes.push('조건에 따른 피해 ' + span(low, high) + ' (' + labels.join(' 및 ') + ' 가정 포함)');
       if (ref.disguise) notes.push('탈 첫 타 흡수');
       if (ref.sash) notes.push('첫 타 생존 반영');
       if (ref.band) notes.push('기합의머리띠 생존 가능');
       if (ref.hitsLimited) notes.push('접촉 피해로 연타 중단');
       if (evaluated.some((x) => x.capped)) notes.push('남은 HP 한도 · 이론 ' + span(rawLow, rawHigh));
       if (koFloor < 1 - 1e-8 && koCeiling > 0 && labels.length) notes.push('기절 불확실');
-      // Maximum investment and a hypothetical Vest are sensitivity checks.
-      // Do not assign half the decision weight to an unsupported extreme.
+      // Do not penalize a move solely for the unconfirmed absence of an item.
       const value = (r) => 53 * r.loss + 68 * r.ko;
       const limit = Math.min(...evaluated.filter(v => !v.limitOnly).map(value));
       const original =
@@ -385,7 +283,6 @@
       results.set(action, {
         text: span(low, high) + suffix,
         reference: span(ref.low, ref.high) + suffix,
-        alternative,
         note: notes.join(' · '),
         penalty: Math.round(penalty * 100) / 100,
         low,

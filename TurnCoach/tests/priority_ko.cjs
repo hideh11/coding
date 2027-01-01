@@ -32,18 +32,19 @@ function check(changes={},field={},own=me) {
   return {top:result.actions[0],row:result.actions.find(x=>x.name===key),calc};
 }
 const start=check();
-assert.equal(start.top.name,'Extreme Speed');
-assert.equal(start.top.choice,'spread');
-assert.match(start.top.reason,/공격형이면 1타 가능.*23.8~28.3%/);
-assert.match(start.top.detail,/HP 2·방어 0/);
+assert.equal(start.top.name,'Snorlax');
+assert.equal(start.top.choice,'counter');
+assert.equal(start.calc.reference,'23.8~28.3%');
+assert.match(start.row.detail,/내구 기준 · 사용률 1위 배분/);
 assert.equal(start.calc.koBase,0);
-assert.equal(start.calc.alternative.ko,1);
-assert.equal(check({hpPercent:36}).calc.alternative.ko,11/16);
+assert.equal(start.calc.koCeiling,0);
+assert.equal(check({hpPercent:23}).top.choice,'finish');
+assert.equal(check({hpPercent:26}).top.choice,'chance');
+assert.equal(check({hpPercent:26}).calc.koBase,9/16);
 assert.equal(check({hpPercent:39}).top.choice,'counter');
-assert.equal(check({hpPercent:39}).calc.alternative.ko,2/16);
 for(const confirmed of [{points:actual},{evs:actual},{currentHP:67},{nature:'Impish'}]) {
   const known=check(confirmed);
-  assert(!known.calc.alternative);
+  assert.equal(known.calc.koCeiling,0);
   assert.equal(known.top.choice,'counter');
 }
 assert.equal(check({points:lean,nature:'Adamant'}).top.choice,'finish');
@@ -51,36 +52,35 @@ assert.equal(check({boosts:{spe:1,def:2}}).top.choice,'counter');
 assert.equal(check({},{defenderSide:{isReflect:true}}).top.choice,'counter');
 assert(!check({},{}, {...me,disabledMoves:['Extreme Speed']}).row);
 assert(!check({},{}, {...me,item:'Choice Band',choiceMove:'Ice Spinner'}).row);
-assert.notEqual(check({},{},{...me,status:'slp'}).row.choice,'spread');
+assert.equal(check({hpPercent:23},{},{...me,status:'slp'}).row.choice,'');
 assert.equal(check({item:'Rocky Helmet'},{},{...me,hpPercent:2}).top.choice,'counter');
-assert.equal(check({item:'Rocky Helmet'},{isMagicRoom:true},{...me,hpPercent:2}).top.choice,'spread');
+assert.equal(check({item:'Rocky Helmet',hpPercent:23},{isMagicRoom:true},{...me,hpPercent:2}).top.choice,'finish');
 const target=Coach.opponent(foe).foe;
 const best={points:actual,nature:target.nature,item:target.item};
-const liveFit={best,stats:['hp','def'],species:foe.species,used:1,samples:[best],closest:[best]};
-assert(!check({liveFit}).calc.alternative);
+const liveFit={best,stats:['hp','def'],species:foe.species,used:1,samples:[best]};
+assert.equal(check({liveFit}).top.choice,'counter');
 const other={...best,points:lean};
-const alt=check({liveFit:{...liveFit,samples:[best,other],closest:[best,other]}});
-assert.equal(alt.top.choice,'spread');
-assert.match(alt.top.reason,/배분에 따라/);
-assert.equal(alt.calc.alternative.label,'다른 관측 후보');
-const mid={...best,points:{hp:18,def:6}};
-const multi=check({liveFit:{...liveFit,samples:[best,mid,other],closest:[best,mid,other]}});
-assert.equal(multi.top.choice,'spread');
-assert.equal(multi.calc.alternative.ko,1);
-const speed={...liveFit,stats:['spe']};
-const v=Coach.offensiveAlternative({...foe,liveFit:speed},target,'def');
-assert.equal(v.points.spe,target.points.spe);
-assert(BattleEngine.validatePokemon(v).valid);
-assert(Object.values(v.points).reduce((a,b)=>a+b,0)<=66);
+// Outliers in either direction must not change the representative.
+const alt=check({liveFit:{...liveFit,samples:[best,other]}});
+assert.equal(alt.top.choice,'counter');
+assert.equal(alt.calc.koCeiling,0);
+const fitted=check({liveFit:{...liveFit,best:other,samples:[best,other]}});
+assert.equal(fitted.top.name,'Extreme Speed');
+assert.equal(fitted.top.choice,'finish');
+assert.equal(fitted.calc.koFloor,1);
+assert.match(fitted.top.detail,/관측 1건 반영/);
+assert.equal(check({liveFit:{...liveFit,best:other,species:'Gyarados-Mega'}}).top.choice,'counter');
+assert.equal(check({liveFit:{...liveFit,stats:['spe']}}).top.choice,'counter');
 // Never bypass a grounded target's priority immunity or higher priority.
 assert(!check({species:'Garchomp'},{terrain:'Psychic'}).row);
 assert(!check({species:'Farigiraf',ability:'Armor Tail'}).row);
 const rilla=mon('Rillaboom',['Grassy Glide','Knock Off'],{ability:'Grassy Surge',points:{hp:28,atk:32,spe:6},
   nature:'Adamant',item:'Choice Band',hpPercent:20});
-const glide=check({hpPercent:66},{terrain:'Grassy'},rilla);
-assert.equal(glide.top.choice,'spread');
+assert.equal(check({hpPercent:66},{terrain:'Grassy'},rilla).top.choice,'counter');
+const glide=check({hpPercent:49},{terrain:'Grassy'},rilla);
+assert.equal(glide.top.choice,'finish');
 assert.equal(glide.top.name,'Grassy Glide');
-assert.notEqual(check({hpPercent:66},{},rilla).row.choice,'spread');
-assert.notEqual(check({species:'Dragonite',moves:['Extreme Speed'],hpPercent:14},
-  {terrain:'Grassy'},rilla).row.choice,'spread');
-console.log('Priority KO: baseline, alternative, observed matches, speed, screens, immunity, lock and low roll passed.');
+assert.equal(check({hpPercent:49},{},rilla).row.choice,'');
+assert.equal(check({species:'Dragonite',moves:['Extreme Speed'],hpPercent:14},
+  {terrain:'Grassy'},rilla).row.choice,'');
+console.log('Priority KO: usage prior, observed matches, speed, screens, immunity, lock and low roll passed.');

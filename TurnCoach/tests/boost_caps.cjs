@@ -33,9 +33,9 @@ const action = (p, boosts, name, foe = physical, field = {}) => {
 // The observed HP alone does not identify the actual training points.
 assert.equal(BattleEngine.priorityContext(floette, {}).maxHP, 171);
 for (const [stage, min, max, rawLow, rawHigh, text] of [
-  [0, 105, 124, 25.2, 61.6, '25.2~61.6%'],
-  [1, 157, 186, 37.6, 92.5, '37.6~92.5%'],
-  [6, 418, 493, 100, 245.2, '100%'],
+  [0, 105, 124, 52.2, 61.6, '52.2~61.6%'],
+  [1, 157, 186, 78.1, 92.5, '78.1~92.5%'],
+  [6, 418, 493, 207.9, 245.2, '100%'],
 ]) {
   const me = { ...floette, boosts: { atk: -2, spa: stage, spd: stage } };
   const ctx = { team: [me], foe: { species: 'Gyarados', hpPercent: 100 } };
