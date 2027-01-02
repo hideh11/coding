@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WiView · 무선 화면 연결</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/ui.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9 9a3 3 0 1 1 4.2 2.8c-1 .4-1.2.9-1.2 1.8m0 3h.01" />
+      </symbol>
+      <symbol id="power" viewBox="0 0 24 24"><path d="M12 3v9m-5-7a9 9 0 1 0 10 0" /></symbol>
+      <symbol id="phone" viewBox="0 0 24 24">
+        <rect x="5.5" y="2" width="13" height="20" rx="3" />
+        <path d="M11 18.5h2" />
+      </symbol>
+      <symbol id="tune" viewBox="0 0 24 24">
+        <path d="M3 7h3m5 0h10M3 17h10m5 0h3" />
+        <circle cx="8.5" cy="7" r="2.5" />
+        <circle cx="15.5" cy="17" r="2.5" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6" /></symbol>
+      <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 5v6h-6m6 0a8 8 0 1 0-1.3 6" /></symbol>
+      <symbol id="shield" viewBox="0 0 24 24">
+        <path d="M12 2c2 2 6 3.5 8 4 0 8-1 12-8 16C5 18 4 14 4 6c2-.5 6-2 8-4Z" />
+        <path d="m8 12 3 3 5-6" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></symbol>
+    </svg>
+    <header>
+      <nav>
+        <div class="brand"><img src="/mark.svg" alt="" />WiView<span>1.0.0</span></div>
+        <button class="plain" id="guideBtn">
+          <svg><use href="#help" /></svg>사용 방법
+        </button>
+        <button class="plain" id="quit">
+          <svg><use href="#power" /></svg>종료
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section class="banner">
+        <div>
+          <div class="status"><i></i><span id="status">도구 준비 중</span></div>
+          <h1 id="heading">휴대폰 화면을 PC에서</h1>
+          <p id="subtitle">같은 Wi-Fi에 연결하고 휴대폰에서 무선 디버깅을 켜세요.</p>
+        </div>
+        <img src="/devices.svg" alt="" />
+      </section>
+      <div id="panel" class="grid">
+        <section class="card">
+          <h2>
+            <svg><use href="#phone" /></svg>휴대폰 연결
+          </h2>
+          <div id="loading" role="status">
+            <strong id="phase">연결 도구를 확인하고 있습니다.</strong>
+            <progress id="progress" max="100"></progress>
+            <p id="downloadTip">
+              처음 실행할 때 GitHub에서 공식 scrcpy 5.2를 받습니다. 약 11.6 MB이며 다음부터는 저장된 파일을
+              사용합니다.
+            </p>
+            <button class="primary" id="retry" hidden>다시 시도</button>
+          </div>
+          <div id="ready" hidden>
+            <fieldset id="connection">
+              <div id="tabs" class="segmented">
+                <button data-tab="pair" aria-pressed="true">처음 연결</button>
+                <button data-tab="scan" aria-pressed="false">QR 코드</button>
+                <button data-tab="again" aria-pressed="false">다시 연결</button>
+              </div>
+              <form id="pair" autocomplete="off">
+                <p class="instruction">
+                  휴대폰의 <b>무선 디버깅 → 페어링 코드로 기기 페어링</b>을 누르세요. 이 PC에 디버깅 권한을
+                  허용하려면 팝업의 정보를 입력하세요.
+                </p>
+                <div class="fields">
+                  <label
+                    >페어링 IP 및 포트<input
+                      id="pairAddress"
+                      placeholder="192.168.0.12:37121"
+                      spellcheck="false"
+                      maxlength="21"
+                      required
+                  /></label>
+                  <label
+                    >6자리 코드<input
+                      id="code"
+                      placeholder="000000"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="one-time-code"
+                      maxlength="6"
+                      pattern="[0-9]{6}"
+                      required
+                  /></label>
+                </div>
+                <button class="primary">
+                  페어링하기<svg><use href="#arrow" /></svg>
+                </button>
+              </form>
+              <div id="scan" hidden>
+                <p class="instruction">
+                  휴대폰의 <b>무선 디버깅 → QR 코드로 기기 페어링</b>을 선택하고 이 화면의 코드를 스캔하세요.
+                </p>
+                <canvas id="qrCode" aria-label="휴대폰 등록용 일회성 QR 코드" hidden></canvas>
+                <p id="qrHint">
+                  같은 Wi-Fi에서 기기 검색이 가능해야 합니다. 코드를 다른 사람에게 보여주지 마세요.
+                </p>
+                <button id="generate" class="primary">QR 코드 만들기</button>
+              </div>
+              <form id="again" autocomplete="off" hidden>
+                <div class="line">
+                  <strong>연결된 기기</strong
+                  ><button class="link" id="refresh" type="button">
+                    <svg><use href="#refresh" /></svg>새로고침
+                  </button>
+                </div>
+                <div id="devices"></div>
+                <div id="manual">
+                  <p id="connectHelp" class="instruction">
+                    무선 디버깅 <b>기본 화면</b>의 IP 주소와 포트를 입력하세요. 페어링 팝업에 표시된 포트와
+                    다릅니다.
+                  </p>
+                  <label
+                    >연결 IP 및 포트<input
+                      id="address"
+                      placeholder="192.168.0.12:39531"
+                      maxlength="21"
+                      spellcheck="false"
+                      required
+                  /></label>
+                </div>
+                <button class="primary">
+                  미러링 시작<svg><use href="#arrow" /></svg>
+                </button>
+              </form>
+            </fieldset>
+            <div id="live" hidden>
+              <div class="liveRow"><span></span><strong id="activePhone"></strong></div>
+              <p class="instruction">
+                별도로 열린 미러링 창에서 휴대폰 화면을 확인하세요. 화질이나 조작 방식을 바꾸려면 미러링을
+                중지하세요.
+              </p>
+              <button class="primary" id="stop">미러링 중지</button>
+              <button class="outline" id="disconnectLive">중지하고 기기 연결 끊기</button>
+            </div>
+            <p id="message" role="status" hidden></p>
+          </div>
+        </section>
+        <section class="card settings">
+          <h2>
+            <svg><use href="#tune" /></svg>미러링 설정
+          </h2>
+          <fieldset id="settings">
+            <strong>화질</strong>
+            <div id="quality" class="segmented">
+              <button data-q="light" aria-pressed="false">가볍게</button>
+              <button data-q="balanced" aria-pressed="true">균형</button>
+              <button data-q="sharp" aria-pressed="false">선명하게</button>
+            </div>
+            <p class="quiet" id="qualityInfo">긴 변 최대 1,600px · 60fps · 6Mbps</p>
+            <label class="mode"
+              >조작 방식<select id="input">
+                <option value="sdk">마우스와 키보드</option>
+                <option value="uhid">마우스와 물리 키보드 (UHID)</option>
+                <option value="view">보기 전용</option>
+              </select></label
+            >
+            <p id="keyboardHint" class="quiet" hidden>왼쪽 Alt + K를 눌러 한국어 키보드를 설정하세요.</p>
+            <label class="switch">PC에서 소리 듣기<input id="audio" type="checkbox" role="switch" /></label>
+            <label class="switch"
+              >미러링 창 항상 위에 표시<input id="topmost" type="checkbox" role="switch"
+            /></label>
+          </fieldset>
+        </section>
+      </div>
+      <aside id="tips">
+        <svg><use href="#shield" /></svg
+        ><span>신뢰하는 Wi-Fi에서만 사용하세요. 사용 후에는 휴대폰의 무선 디버깅을 끄세요.</span
+        ><button class="link" id="shortcuts">
+          조작 단축키<svg><use href="#arrow" /></svg>
+        </button>
+      </aside>
+      <noscript>설정 창을 열려면 이 브라우저에서 JavaScript를 허용하세요.</noscript>
+    </main>
+    <dialog id="guide">
+      <div class="line">
+        <h2>WiView 사용 방법</h2>
+        <button class="plain" aria-label="닫기" id="closeGuide">
+          <svg><use href="#close" /></svg>
+        </button>
+      </div>
+      <div class="scroll">
+        <h3>처음 연결할 때</h3>
+        <ol>
+          <li>
+            Android 11 이상 휴대폰과 Windows PC를 같은 Wi-Fi에 연결합니다. 갤럭시의 경우
+            <b>설정 → 휴대전화 정보 → 소프트웨어 정보 → 빌드번호</b>를 7번 누르면 개발자 옵션을 켤 수
+            있습니다.
+          </li>
+          <li>
+            <b>설정 → 개발자 옵션 → 무선 디버깅</b>을 켜고 항목 이름을 눌러 상세 화면을 엽니다. 이 PC에 휴대폰
+            디버깅 권한이 부여되므로 개인 기기에서만 진행하세요.
+          </li>
+          <li>
+            휴대폰에서 페어링 코드를 열고 <b>팝업의 IP와 포트</b>, 6자리 코드를 PC의 처음 연결 탭에
+            입력하세요. QR 코드 탭에서 직접 스캔해도 됩니다.
+          </li>
+          <li>
+            등록을 마치면 <b>다시 연결</b>에서 기기를 선택하고 미러링을 시작하세요. 목록이 비어 있으면
+            <b>무선 디버깅 기본 화면의 IP와 포트</b>를 입력하세요. 포트는 바뀔 수 있습니다.
+          </li>
+        </ol>
+        <h3 id="keys">미러링 창에서 조작하기</h3>
+        <dl>
+          <dt>터치 · 스와이프</dt>
+          <dd>왼쪽 클릭 · 드래그</dd>
+          <dt>뒤로 · 홈</dt>
+          <dd>우클릭 · 휠 클릭</dd>
+          <dt>최근 앱</dt>
+          <dd>왼쪽 Alt + S</dd>
+          <dt>전체 화면 전환</dt>
+          <dd>F11</dd>
+          <dt>확대 · 축소</dt>
+          <dd>Ctrl + 왼쪽 드래그</dd>
+          <dt>미러링 종료</dt>
+          <dd>왼쪽 Alt + Q</dd>
+        </dl>
+        <p>
+          한글을 입력하려면 조작 방식에서 물리 키보드(UHID)를 선택하고 미러링 창에서 왼쪽 Alt + K로 휴대폰의
+          키보드 언어를 설정하세요. 지원하지 않는 기기에서는 기본 조작 방식으로 돌아가세요.
+        </p>
+        <h3>연결과 권한</h3>
+        <p>
+          게스트 Wi-Fi 또는 회사·학교 네트워크에서는 기기 간 통신이 차단될 수 있습니다. 기기가 보이지 않으면
+          무선 디버깅 기본 화면의 사설 IPv4 주소와 연결 포트를 직접 입력하세요.
+        </p>
+        <p>
+          보호된 화면은 검게 표시될 수 있습니다. PC 소리는 앱에 따라 지원되지 않을 수 있고 Android 11은 연결할
+          때 잠금을 풀어야 합니다.
+        </p>
+        <p>
+          미러링 중지는 영상 창만 닫습니다. 설정 창에서 종료를 눌러 WiView 연결을 정리하세요. PC 등록도
+          지우려면 휴대폰의 무선 디버깅에서 해당 PC를 선택해 삭제하세요.
+        </p>
+      </div>
+    </dialog>
+  </body>
+</html>
